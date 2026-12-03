@@ -2,7 +2,14 @@
 
 Run: python3 -I -m unittest discover -s tests/python
 """
-import importlib, json, math, os, sys, tempfile, unittest
+
+import importlib
+import json
+import math
+import os
+import sys
+import tempfile
+import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "pipeline"))
@@ -26,16 +33,22 @@ class GeneticCode(unittest.TestCase):
 
     def test_gff_attributes_are_unescaped(self):
         g = fresh("build_genome", tempfile.gettempdir())
-        self.assertEqual(g.parse_attrs("ID=gene-HBB;Name=HBB;note=a%3Bb;empty"), {"ID": "gene-HBB", "Name": "HBB", "note": "a;b"})
+        self.assertEqual(
+            g.parse_attrs("ID=gene-HBB;Name=HBB;note=a%3Bb;empty"), {"ID": "gene-HBB", "Name": "HBB", "note": "a;b"}
+        )
 
 
 class SearchIndex(unittest.TestCase):
     def test_files_cover_every_gene_and_word(self):
         g = fresh("build_genome", tempfile.gettempdir())
         g.SEARCH_ROWS, g.SEARCH_POSTINGS = 2, 3
-        rows = [["HBB", "11", 5, 9, "hemoglobin subunit beta", "protein_coding"], ["hba1", "16", 1, 4, "hemoglobin subunit alpha 1", "protein_coding"],
-                ["TP53", "17", 7, 8, "tumor protein p53", "protein_coding"], ["BRCA2", "13", 2, 3, "BRCA2 DNA repair associated", "protein_coding"],
-                ["HBB", "Y", 0, 1, "", "pseudogene"]]
+        rows = [
+            ["HBB", "11", 5, 9, "hemoglobin subunit beta", "protein_coding"],
+            ["hba1", "16", 1, 4, "hemoglobin subunit alpha 1", "protein_coding"],
+            ["TP53", "17", 7, 8, "tumor protein p53", "protein_coding"],
+            ["BRCA2", "13", 2, 3, "BRCA2 DNA repair associated", "protein_coding"],
+            ["HBB", "Y", 0, 1, "", "pseudogene"],
+        ]
         files = g.search_index(rows)
         idx = files["index.json"]
         self.assertEqual((idx["genes"], idx["rows"], idx["names"]), (5, 2, ["brca2", "hbb", "tp53"]))
@@ -47,7 +60,7 @@ class SearchIndex(unittest.TestCase):
         found = dict(entries)
         self.assertEqual(found["hemoglobin"], [1, 2])
         self.assertEqual(found["brca2"], [0])
-        self.assertNotIn("1", found)                      # single characters are not words
+        self.assertNotIn("1", found)  # single characters are not words
         for word, numbers in entries:
             for k in numbers:
                 self.assertIn(word, g.search_words(ordered[k][4]))
@@ -83,7 +96,7 @@ class Relatives(unittest.TestCase):
             for d in ("Altai", "Denisova", "Altai_vs_Denisova"):
                 os.makedirs(os.path.join(counts, d))
             with open(os.path.join(counts, "Altai", "21.tsv"), "w") as f:
-                f.write("21\t9\t1000\t4\t1\n21\t10\t3000\t2\t2\n")          # 4000 letters, 6 one-copy, 3 both-copy
+                f.write("21\t9\t1000\t4\t1\n21\t10\t3000\t2\t2\n")  # 4000 letters, 6 one-copy, 3 both-copy
             with open(os.path.join(counts, "Altai_vs_Denisova", "21.tsv"), "w") as f:
                 f.write("21\t9\t2000\t3.0\t4.0\t2.50\t1\t2\n")
             os.makedirs(os.path.join(tmp, "build", "v0", "archaic"))
@@ -97,13 +110,38 @@ class Relatives(unittest.TestCase):
             with open(os.path.join(tmp, "build", "v0", "archaic", "genome.json")) as f:
                 out = json.load(f)
         a = out["individuals"]["Altai"]
-        self.assertEqual((a["chromosomes_done"], a["confident_letters"], a["one_copy"], a["both_copies"]), (1, 4000, 6, 3))
+        self.assertEqual(
+            (a["chromosomes_done"], a["confident_letters"], a["one_copy"], a["both_copies"]), (1, 4000, 6, 3)
+        )
         self.assertEqual(a["per_1000_vs_reference"], round(1000 * (3 + 6 / 2) / 4000, 3))
         self.assertEqual(a["own_copies_differ_per_1000"], 1.5)
         self.assertNotIn("Denisova", out["individuals"], "an empty folder is not an individual")
         p = out["pairs"]["Altai_vs_Denisova"]
-        self.assertEqual(p["per_1000"], {"Altai_vs_reference": 1.5, "Denisova_vs_reference": 2.0, "Altai_vs_Denisova": 1.25})
+        self.assertEqual(
+            p["per_1000"], {"Altai_vs_reference": 1.5, "Denisova_vs_reference": 2.0, "Altai_vs_Denisova": 1.25}
+        )
         self.assertEqual(p["own_copies_differ_per_1000"], {"Altai": 0.5, "Denisova": 1.0})
+
+
+class Synteny(unittest.TestCase):
+    def test_blocks_are_split_at_window_edges(self):
+        s = fresh("build_synteny", tempfile.gettempdir())
+        lines = [
+            "##matrix=axtChain 16 90,-330",
+            "0 chr2 999001 1001000 chr2A 5 2004 + 1000",  # 2,000 letters across the first window edge
+            "ACGT",
+            "ACGT",
+            "",
+            "1 chr2 1500001 1500500 chr2B 1 500 - 100",
+            "2 chr2_gl000201_random 1 50 chr2B 1 50 + 1",  # unplaced pieces are ignored
+            "3 chr1 1 10 chrUn_NW_1 1 10 + 1",
+        ]
+        t = s.tally(lines)
+        self.assertEqual(t, {"2": {0: {"2A": 1000}, 1: {"2A": 1000, "2B": 500}}})
+        out = s.summarise(t)["2"]
+        self.assertEqual(out["windows"], 2)
+        self.assertEqual(out["bins"], [[["2A", 1000]], [["2A", 1000], ["2B", 500]]])
+        self.assertEqual(out["totals"], {"2A": 2000, "2B": 500})
 
 
 if __name__ == "__main__":
