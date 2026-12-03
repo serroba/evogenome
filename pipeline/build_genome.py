@@ -164,7 +164,8 @@ def write_search(out, rows):
 def search_only(slug):
     """Rebuild the search index of an organism that is already built, from its genes/ files."""
     out = os.path.join(BUILD, slug)
-    meta = json.load(open(os.path.join(out, "meta.json")))
+    with open(os.path.join(out, "meta.json")) as f:
+        meta = json.load(f)
     rows = []
     for c in meta["chromosomes"]:
         with open(os.path.join(out, "genes", c["name"] + ".json")) as f:
@@ -186,7 +187,9 @@ def find(dirpath, suffix):
 def read_report(path):
     """Return (header dict, list of chromosome dicts) for assembled molecules only."""
     header, chroms = {}, []
-    for line in open(path, encoding="utf-8"):
+    with open(path, encoding="utf-8") as f:
+        lines = f.readlines()
+    for line in lines:
         if line.startswith("#"):
             if ":" in line:
                 k, v = line[1:].split(":", 1)
@@ -261,7 +264,9 @@ def guide_lengths(slug):
     out = {}
     gdir = os.path.join(BUILD, slug, "genes")
     for f in os.listdir(gdir):
-        for g in json.load(open(os.path.join(gdir, f))):
+        with open(os.path.join(gdir, f)) as fh:
+            genes = json.load(fh)
+        for g in genes:
             cds = g.get("tx", {}).get("cds")
             if cds and g["tx"].get("mane"):
                 out[g["n"]] = sum(e - s for s, e in cds)
@@ -380,7 +385,8 @@ def verify(genes_by_chrom, prots, seqdir):
     """Translate each representative CDS and compare it with NCBI's protein record."""
     stats = dict(checked=0, matched=0, skipped_exceptions=0)
     for chrom, genes in genes_by_chrom.items():
-        seq = open(os.path.join(seqdir, chrom + ".seq"), "rb").read().decode("ascii")
+        with open(os.path.join(seqdir, chrom + ".seq"), "rb") as f:
+            seq = f.read().decode("ascii")
         for g in genes:
             tx = g.get("tx")
             if not tx or not tx["cds"] or tx["pid"] not in prots:
@@ -463,7 +469,10 @@ def build(slug):
         json.dump(meta, f, separators=(",", ":"))
 
     cat_path = os.path.join(BUILD, "catalog.json")
-    cat = json.load(open(cat_path)) if os.path.exists(cat_path) else []
+    cat = []
+    if os.path.exists(cat_path):
+        with open(cat_path) as f:
+            cat = json.load(f)
     cat = [o for o in cat if o["slug"] != slug]
     cat.append(
         {
@@ -484,7 +493,8 @@ def build(slug):
     )
     cat[-1]["chromosomes"] = len(chroms)  # not dict | dict: the NAS runs Python 3.8
     cat.sort(key=lambda o: o["order"])
-    json.dump(cat, open(cat_path, "w"), indent=1)
+    with open(cat_path, "w") as f:
+        json.dump(cat, f, indent=1)
     log(f"   done: {meta['length']:,} bp, {sum(counts.values()):,} genes")
 
 

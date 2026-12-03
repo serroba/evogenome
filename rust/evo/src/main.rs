@@ -11,7 +11,7 @@ mod gzip;
 mod vcf;
 mod zarr;
 
-use std::io::{self, BufWriter, Write};
+use std::io::{self, BufWriter, Read, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -28,18 +28,18 @@ fn take_opt(args: &mut Vec<String>, name: &str) -> Option<String> {
     v
 }
 
-fn run() -> Result<(), String> {
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
+/// Runs one command. `args` excludes the program name; `input` is standard input, `out` standard output.
+fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), String> {
     let window = match take_opt(&mut args, "--window") {
         Some(w) => w.parse::<u64>().ok().filter(|&w| w > 0).ok_or("--window needs a positive whole number")?,
         None => vcf::DEFAULT_WINDOW,
     };
     let individuals = take_opt(&mut args, "--individuals");
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let mut out = BufWriter::new(io::stdout().lock());
+    let mut out = BufWriter::new(out);
     let result = match args.as_slice() {
-        ["vcf", "count"] => vcf::count(io::stdin().lock(), window, &mut out),
-        ["vcf", "pair", other] => vcf::pair(io::stdin().lock(), other, window, &mut out),
+        ["vcf", "count"] => vcf::count(input, window, &mut out),
+        ["vcf", "pair", other] => vcf::pair(input, other, window, &mut out),
         ["zarr", "archaic", counts, dest] => {
             let who = individuals.ok_or("--individuals is required")?;
             let who: Vec<&str> = who.split(',').filter(|s| !s.is_empty()).collect();
@@ -54,11 +54,78 @@ fn run() -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
-    match run() {
+    match run(std::env::args().skip(1).collect(), io::stdin().lock(), io::stdout().lock()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(msg) => {
             eprintln!("{msg}");
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn go(args: &str, input: &str) -> Result<String, String> {
+        let mut out = Vec::new();
+        run(args.split_whitespace().map(String::from).collect(), input.as_bytes(), &mut out)?;
+        Ok(String::from_utf8(out).unwrap())
+    }
+
+    #[test]
+    fn take_opt_removes_the_option_and_its_value() {
+        let mut a: Vec<String> = ["x", "--w", "5", "y", "--last"].map(String::from).to_vec();
+        assert_eq!(take_opt(&mut a, "--w").as_deref(), Some("5"));
+        assert_eq!(take_opt(&mut a, "--nope"), None);
+        assert_eq!(take_opt(&mut a, "--last"), None, "an option with no value");
+        assert_eq!(a, ["x", "y"]);
+    }
+
+    #[test]
+    fn wrong_commands_print_the_usage() {
+        for args in ["", "vcf", "vcf count extra", "zarr archaic only-one"] {
+            assert_eq!(go(args, "").unwrap_err(), USAGE, "{args:?}");
+        }
+    }
+
+    #[test]
+    fn options_are_checked() {
+        for w in ["0", "-1", "ten"] {
+            assert_eq!(go(&format!("vcf count --window {w}"), "").unwrap_err(), "--window needs a positive whole number");
+        }
+        assert_eq!(go("zarr archaic a b", "").unwrap_err(), "--individuals is required");
+    }
+
+    #[test]
+    fn vcf_count_reads_input_and_writes_output() {
+        let line = "22\t15\t.\tA\tG\t.\t.\t.\tGT:GQ\t1/1:50\n";
+        assert_eq!(go("vcf count --window 10", line).unwrap(), "22\t0\t0\t0\t0\n22\t1\t1\t0\t1\n");
+    }
+
+    #[test]
+    fn failures_are_reported_with_the_program_name() {
+        let e = go("vcf pair /nonexistent/b.vcf.gz", "").unwrap_err();
+        assert!(e.starts_with("evo: gzip -dc /nonexistent/b.vcf.gz failed"), "{e}");
+        let d = std::env::temp_dir().join(format!("evo-main-{}", std::process::id()));
+        let e = go(&format!("zarr archaic {} {} --individuals A", d.join("none").display(), d.join("out").display()), "");
+        // no counts at all is not an error: an empty store
+        assert_eq!(e, Ok(String::new()));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_closed_output_is_not_an_error() {
+        struct Closed;
+        impl Write for Closed {
+            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                Err(io::ErrorKind::BrokenPipe.into())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Err(io::ErrorKind::BrokenPipe.into())
+            }
+        }
+        let line = "22\t15\t.\tA\tG\t.\t.\t.\tGT:GQ\t1/1:50\n";
+        assert_eq!(run(vec!["vcf".into(), "count".into()], line.as_bytes(), Closed), Ok(()));
     }
 }
