@@ -22,6 +22,11 @@ def fresh(module, data_dir):
     return importlib.import_module(module)
 
 
+def read_json(path):
+    with open(path) as f:
+        return json.load(f)
+
+
 class GeneticCode(unittest.TestCase):
     def test_hbb_and_sickle(self):
         g = fresh("build_genome", tempfile.gettempdir())
@@ -70,8 +75,8 @@ class SearchIndex(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             n = g.write_search(tmp, [["HBB", "11", 5, 9, "hemoglobin subunit beta", "protein_coding"]])
             self.assertEqual(n, 3)
-            self.assertEqual(json.load(open(os.path.join(tmp, "search", "n", "0.json")))[0][0], "HBB")
-            self.assertEqual(json.load(open(os.path.join(tmp, "search", "index.json")))["genes"], 1)
+            self.assertEqual(read_json(os.path.join(tmp, "search", "n", "0.json"))[0][0], "HBB")
+            self.assertEqual(read_json(os.path.join(tmp, "search", "index.json"))["genes"], 1)
 
 
 class Superpose(unittest.TestCase):

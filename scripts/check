@@ -2,12 +2,24 @@
 # Runs every test and linter. Exit status is non-zero if anything fails.
 #   ./scripts/check          everything
 #   ./scripts/check --fix    also let rustfmt, eslint and ruff fix what they can first
-# Needs: cargo (with rustfmt and clippy), node 20+, eslint, shellcheck, python3, and uv (which fetches the
-# pinned ruff and zarr-python below from PyPI on first use, then works from its cache).
+# Needs: cargo (with rustfmt and clippy) and cargo-llvm-cov, node 22.15+ with the packages from `npm ci`, shellcheck,
+# python3, and uv (which fetches the pinned ruff, coverage and zarr-python below from PyPI on first use, then works
+# from its cache).
 set -u
 cd "$(dirname "$0")/.." || exit 1
 RUFF="ruff@0.17.6"     # Python linter and formatter
 ZARR="zarr==3.4.2"     # the reference Zarr implementation, to check our stores are standard
+COVERAGE="coverage==7.17.3"
+# Line coverage floors, per language. Raise them as tests are added; never lower them. The goal is 90 everywhere.
+MIN_TS=13
+MIN_RUST=95
+MIN_PY=90
+# Rust coverage needs LLVM tools matching rustc. rustup has them (llvm-tools component); Homebrew's rust does not, so
+# use Homebrew's llvm of the same major version if it is there.
+llvm=$(rustc -vV 2>/dev/null | sed -n 's/^LLVM version: \([0-9]*\).*/\1/p')
+if [ -z "${LLVM_COV:-}" ] && [ -n "$llvm" ] && [ -x "/opt/homebrew/opt/llvm@$llvm/bin/llvm-cov" ]; then
+  export LLVM_COV="/opt/homebrew/opt/llvm@$llvm/bin/llvm-cov" LLVM_PROFDATA="/opt/homebrew/opt/llvm@$llvm/bin/llvm-profdata"
+fi
 fix=0; [ "${1:-}" = "--fix" ] && fix=1
 failed=()
 
@@ -20,7 +32,7 @@ need() { command -v "$1" > /dev/null || { echo "!! $1 is not installed"; return 
 
 if [ "$fix" = 1 ]; then
   cargo fmt --manifest-path rust/Cargo.toml
-  eslint --fix . || true
+  npx eslint --fix . || true
   uvx -q "$RUFF" format . && uvx -q "$RUFF" check --fix . || true
 fi
 
@@ -28,13 +40,20 @@ step "rust: format"  cargo fmt --manifest-path rust/Cargo.toml --check
 step "rust: clippy"  cargo clippy --quiet --manifest-path rust/Cargo.toml --release --all-targets -- -D warnings
 step "rust: tests"   cargo test --quiet --manifest-path rust/Cargo.toml --release
 step "rust: build"   cargo build --quiet --manifest-path rust/Cargo.toml --release
-step "js: eslint"    sh -c 'command -v eslint > /dev/null && eslint .'
-step "js: syntax"    sh -c 'for f in web/js/*.js; do node --check "$f" || exit 1; done'
-step "js: tests"     sh -c 'node --test tests/js/*.test.mjs'
+step "rust: coverage" bash -o pipefail -c "cargo llvm-cov --version > /dev/null 2>&1 || { echo 'cargo-llvm-cov is not installed'; exit 1; }
+  cargo llvm-cov --quiet --manifest-path rust/Cargo.toml --release --summary-only --fail-under-lines $MIN_RUST 2>&1 | grep -E '^TOTAL|error' "
+step "ts: types"     sh -c 'npx tsc -p tsconfig.json --noEmit && npx tsc -p tests/tsconfig.json --noEmit'
+step "ts: eslint"    npx eslint --max-warnings 0 .
+step "ts: build"     npx tsc -p tsconfig.json
+step "ts: tests and coverage" npx c8 --all --src web/src --include 'web/src/**' --extension .ts --reporter text-summary \
+  --check-coverage --lines "$MIN_TS" node --experimental-strip-types --no-warnings=ExperimentalWarning --test 'tests/js/*.test.ts'
 step "python: ruff lint"   sh -c "command -v uvx > /dev/null && uvx -q $RUFF check ."
 step "python: ruff format" sh -c "command -v uvx > /dev/null && uvx -q $RUFF format --check ."
 step "python: compile" python3 -I -m py_compile pipeline/*.py tools/*.py
-step "python: tests" python3 -I -m unittest discover -q -s tests/python
+step "python: tests and coverage" bash -o pipefail -c "command -v uv > /dev/null && uv run -q --no-project --with '$COVERAGE' python -I -m coverage run --branch --source pipeline,tools \
+  -m unittest discover -q -s tests/python -p 'test_*.py' && uv run -q --no-project --with '$COVERAGE' python -I -m coverage report --fail-under $MIN_PY | tail -1"
+step "python: tests on 3.8 (the NAS)" sh -c "command -v uv > /dev/null && uv run -q --no-project --python 3.8 python -I -W error \\
+  -m unittest discover -q -s tests/python -p 'test_*.py'"
 step "zarr-python reads our stores" sh -c "command -v uv > /dev/null && uv run -q --no-project --python '>=3.12' --with '$ZARR' \
   python -I -m unittest discover -q -s tests/python -p test_zarr_interop.py"
 step "shell: shellcheck" sh -c 'command -v shellcheck > /dev/null && shellcheck -S warning scripts/*.sh scripts/downloads scripts/check'

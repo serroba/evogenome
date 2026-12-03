@@ -75,7 +75,8 @@ INDIVIDUALS = {
 
 def tabix_start(tbi_path, pos):
     """Virtual file offset of the first record at or after `pos`, from the 16 kb linear index."""
-    d = gzip.open(tbi_path, "rb").read()
+    with gzip.open(tbi_path, "rb") as f:
+        d = f.read()
     assert d[:4] == b"TBI\x01", "not a tabix index"
     (n_ref,) = struct.unpack_from("<i", d, 4)
     (l_nm,) = struct.unpack_from("<i", d, 32)
@@ -129,7 +130,8 @@ def build_gene(who, sym, human_genes, seq_handles):
     if not (os.path.exists(vcf) and os.path.exists(vcf + ".tbi")):
         return None, f"chr{chrom} not downloaded yet"
     if chrom not in human_genes:
-        human_genes[chrom] = json.load(open(os.path.join(BUILD, "human", "genes", chrom + ".json")))
+        with open(os.path.join(BUILD, "human", "genes", chrom + ".json")) as f:
+            human_genes[chrom] = json.load(f)
         seq_handles[chrom] = open(os.path.join(BUILD, "human", "seq", chrom + ".seq"), "rb")
     gene = next((g for g in human_genes[chrom] if g["n"] == sym), None)
     if not gene:
@@ -218,20 +220,25 @@ def main():
     out = os.path.join(BUILD, "archaic", who)
     os.makedirs(out, exist_ok=True)
     human_genes, seq_handles, index = {}, {}, []
-    for sym in GENES:
-        res, why = build_gene(who, sym, human_genes, seq_handles)
-        if res is None:
-            print(f"   -- {sym}: skipped ({why})", flush=True)
-            continue
-        json.dump(res, open(os.path.join(out, sym + ".json"), "w"), separators=(",", ":"))
-        index.append(sym)
-        print(
-            f"   ok {sym}: shift {res['hg19_shift']:+,}, {res['anchors']} anchors, "
-            f"coding bases called {res['cds_called']}/{res['cds_length']}, "
-            f"{len(res['variants'])} differences ({sum(v['cds'] for v in res['variants'])} coding), "
-            f"{res['reference_mismatches']} hg19/GRCh38 mismatches",
-            flush=True,
-        )
+    try:
+        for sym in GENES:
+            res, why = build_gene(who, sym, human_genes, seq_handles)
+            if res is None:
+                print(f"   -- {sym}: skipped ({why})", flush=True)
+                continue
+            with open(os.path.join(out, sym + ".json"), "w") as f:
+                json.dump(res, f, separators=(",", ":"))
+            index.append(sym)
+            print(
+                f"   ok {sym}: shift {res['hg19_shift']:+,}, {res['anchors']} anchors, "
+                f"coding bases called {res['cds_called']}/{res['cds_length']}, "
+                f"{len(res['variants'])} differences ({sum(v['cds'] for v in res['variants'])} coding), "
+                f"{res['reference_mismatches']} hg19/GRCh38 mismatches",
+                flush=True,
+            )
+    finally:
+        for h in seq_handles.values():
+            h.close()
     meta = dict(
         INDIVIDUALS[who],
         id=who,
@@ -241,7 +248,8 @@ def main():
         terms="Freely available; MPI-EVA asks users to observe the Fort Lauderdale principles. No formal licence.",
         built_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     )
-    json.dump(meta, open(os.path.join(out, "index.json"), "w"), indent=1)
+    with open(os.path.join(out, "index.json"), "w") as f:
+        json.dump(meta, f, indent=1)
 
 
 if __name__ == "__main__":

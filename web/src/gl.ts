@@ -37,42 +37,68 @@ void main() {
   o = vec4(mix(c, uFog, far) * uAlpha, uAlpha);
 }`;
 
-function sphere(seg = 18, rings = 12) {
-  const v = [], at = (i, j) => { const t = (i / rings) * Math.PI, f = (j / seg) * 2 * Math.PI; v.push(Math.sin(t) * Math.cos(f), Math.cos(t), Math.sin(t) * Math.sin(f)); };
+function sphere(seg = 18, rings = 12): Float32Array<ArrayBuffer> {
+  const v: number[] = [], at = (i: number, j: number): void => { const t = (i / rings) * Math.PI, f = (j / seg) * 2 * Math.PI; v.push(Math.sin(t) * Math.cos(f), Math.cos(t), Math.sin(t) * Math.sin(f)); };
   for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { at(i, j); at(i + 1, j); at(i, j + 1); at(i, j + 1); at(i + 1, j); at(i + 1, j + 1); }
   return new Float32Array(v);
 }
-function rod(seg = 16) {
-  const v = [], c = (j) => [Math.cos((j / seg) * 2 * Math.PI), Math.sin((j / seg) * 2 * Math.PI)];
+function rod(seg = 16): Float32Array<ArrayBuffer> {
+  const v: number[] = [], c = (j: number): [number, number] => [Math.cos((j / seg) * 2 * Math.PI), Math.sin((j / seg) * 2 * Math.PI)];
   for (let j = 0; j < seg; j++) { const [a, b] = c(j), [d, e] = c(j + 1); v.push(a, b, 0, d, e, 0, a, b, 1, a, b, 1, d, e, 0, d, e, 1,
     0, 0, -1, d, e, -1, a, b, -1, 0, 0, 2, a, b, 2, d, e, 2); }
   return new Float32Array(v);
 }
 
-export function perspective(fovy, aspect, near, far) {
+export function perspective(fovy: number, aspect: number, near: number, far: number): Float32Array<ArrayBuffer> {
   const f = 1 / Math.tan(fovy / 2);
   return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0]);
 }
 
-/** Returns null when the browser has no WebGL2. */
-export function createStage(canvas) {
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: true });
-  if (!gl) return null;
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+/** Flat lists of beads or rods, 10 numbers per item: ax ay az, bx by bz, radius, r g b. */
+export type Items = number[] | Float32Array<ArrayBuffer>;
+export interface DrawOptions {
+  beads?: Items; rods?: Items;
+  /** Projection matrix (4x4, column-major) and the camera's distance from the origin. */
+  proj: Float32Array<ArrayBuffer>; dist: number;
+  /** How far behind the origin things fade fully into the fog colour. */
+  depth: number; fog: readonly [number, number, number] | number[];
+  /** Turns everything about the origin (3x3, column-major). */
+  rot?: readonly number[];
+  /** Keeps thin things visible: no radius drawn smaller than this. */
+  minR?: number;
+  /** Cuts away whatever is nearer than this z. */
+  front?: number;
+  /** Fades a whole layer. */
+  alpha?: number; fogMax?: number;
+  /** Draws over the previous call instead of clearing. */
+  keep?: boolean;
+}
+export interface Stage { draw: (o: DrawOptions) => void; lose: () => void }
+
+/** Returns null when the browser has no WebGL2. Throws if the shaders do not compile. */
+export function createStage(canvas: HTMLCanvasElement): Stage | null {
+  const context = canvas.getContext('webgl2', { antialias: true, alpha: true });
+  if (!context) return null;
+  const gl: WebGL2RenderingContext = context;
+  const made = <T>(x: T | null, what: string): T => { if (x === null) throw new Error(`WebGL could not create ${what}`); return x; };
+  const sh = (type: number, src: string): WebGLShader => {
+    const s = made(gl.createShader(type), 'a shader'); gl.shaderSource(s, src); gl.compileShader(s);
+    if (gl.getShaderParameter(s, gl.COMPILE_STATUS) !== true) throw new Error(gl.getShaderInfoLog(s) ?? 'shader did not compile');
+    return s;
+  };
   const prog = gl.createProgram();
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-  const U = (n) => gl.getUniformLocation(prog, n);
-  const inst = gl.createBuffer();
-  const shape = (verts) => {
+  if (gl.getProgramParameter(prog, gl.LINK_STATUS) !== true) throw new Error(gl.getProgramInfoLog(prog) ?? 'program did not link');
+  const U = (n: string): WebGLUniformLocation | null => gl.getUniformLocation(prog, n);
+  const inst = made(gl.createBuffer(), 'a buffer');
+  const shape = (verts: Float32Array<ArrayBuffer>): { vao: WebGLVertexArrayObject; count: number } => {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, inst);
-    [[1, 3, 0], [2, 4, 12], [3, 3, 28]].forEach(([loc, n, off]) => {
+    for (const [loc, n, off] of [[1, 3, 0], [2, 4, 12], [3, 3, 28]] as const) {
       gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 40, off); gl.vertexAttribDivisor(loc, 1);
-    });
+    }
     return { vao, count: verts.length / 3 };
   };
   const bead = shape(sphere()), stick = shape(rod());
@@ -84,7 +110,7 @@ export function createStage(canvas) {
    * Optional: rot (3x3, column-major) turns everything about the origin; minR keeps thin things visible;
    * front cuts away what is nearer than that z; alpha fades a whole layer; keep draws over the previous call.
    */
-  function draw({ beads = [], rods = [], proj, dist, depth, fog, rot = IDENTITY, minR = 0, front = 1e30, alpha = 1, fogMax = 0.5, keep = false }) {
+  function draw({ beads = [], rods = [], proj, dist, depth, fog, rot = IDENTITY, minR = 0, front = 1e30, alpha = 1, fogMax = 0.5, keep = false }: DrawOptions): void {
     gl.viewport(0, 0, canvas.width, canvas.height);
     if (!keep) { gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
     gl.useProgram(prog);
@@ -93,13 +119,13 @@ export function createStage(canvas) {
     gl.uniform1f(U('uDepth'), depth); gl.uniform3fv(U('uFog'), fog);
     gl.uniformMatrix3fv(U('uRot'), false, rot); gl.uniform1f(U('uMinR'), minR);
     gl.uniform1f(U('uFront'), front); gl.uniform1f(U('uAlpha'), alpha); gl.uniform1f(U('uFogMax'), fogMax);
-    for (const [items, s, isRod] of [[beads, bead, 0], [rods, stick, 1]]) {
-      if (!items.length) continue;
+    for (const [items, s, isRod] of [[beads, bead, 0], [rods, stick, 1]] as const) {
+      if (items.length === 0) continue;
       gl.bindBuffer(gl.ARRAY_BUFFER, inst);
       gl.bufferData(gl.ARRAY_BUFFER, items instanceof Float32Array ? items : new Float32Array(items), gl.DYNAMIC_DRAW);
       gl.uniform1i(U('uRod'), isRod); gl.bindVertexArray(s.vao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, s.count, items.length / 10);
     }
   }
-  return { draw, lose: () => gl.getExtension('WEBGL_lose_context')?.loseContext() };
+  return { draw, lose: () => { gl.getExtension('WEBGL_lose_context')?.loseContext(); } };
 }

@@ -164,7 +164,8 @@ def write_search(out, rows):
 def search_only(slug):
     """Rebuild the search index of an organism that is already built, from its genes/ files."""
     out = os.path.join(BUILD, slug)
-    meta = json.load(open(os.path.join(out, "meta.json")))
+    with open(os.path.join(out, "meta.json")) as f:
+        meta = json.load(f)
     rows = []
     for c in meta["chromosomes"]:
         with open(os.path.join(out, "genes", c["name"] + ".json")) as f:
@@ -186,7 +187,9 @@ def find(dirpath, suffix):
 def read_report(path):
     """Return (header dict, list of chromosome dicts) for assembled molecules only."""
     header, chroms = {}, []
-    for line in open(path, encoding="utf-8"):
+    with open(path, encoding="utf-8") as f:
+        lines = f.readlines()
+    for line in lines:
         if line.startswith("#"):
             if ":" in line:
                 k, v = line[1:].split(":", 1)
@@ -209,29 +212,42 @@ def write_sequences(fna, chroms, outdir):
     proc = subprocess.Popen(["gzip", "-dc", fna], stdout=subprocess.PIPE, bufsize=1 << 20)
     out, written, cur = None, 0, None
     tmp = final = ""  # paths of the sequence being written
-    for line in proc.stdout:
-        if line[:1] == b">":
-            if out:
-                out.close()
-                os.replace(tmp, final)
-                assert written == cur["length"], (cur["name"], written, cur["length"])
-                log(f"   seq {cur['name']} {written:,} bp")
-            acc = line[1:].split()[0].decode()
-            cur, out, written = by_acc.get(acc), None, 0
-            if cur:
-                final = os.path.join(outdir, cur["name"] + ".seq")
-                tmp = final + ".tmp"
-                out = open(tmp, "wb", buffering=1 << 20)
-        elif out:
-            b = line.rstrip().upper()
-            out.write(b)
-            written += len(b)
-    if out:
+
+    def finish():
+        # check the length before the file takes its final name, so a short sequence is never left in place
         out.close()
+        if written != cur["length"]:
+            os.remove(tmp)
+            raise AssertionError((cur["name"], written, cur["length"]))
         os.replace(tmp, final)
-        assert written == cur["length"], (cur["name"], written, cur["length"])
         log(f"   seq {cur['name']} {written:,} bp")
-    proc.wait()
+
+    try:
+        for line in proc.stdout:
+            if line[:1] == b">":
+                if out:
+                    finish()
+                acc = line[1:].split()[0].decode()
+                cur, out, written = by_acc.get(acc), None, 0
+                if cur:
+                    final = os.path.join(outdir, cur["name"] + ".seq")
+                    tmp = final + ".tmp"
+                    out = open(tmp, "wb", buffering=1 << 20)
+            elif out:
+                b = line.rstrip().upper()
+                out.write(b)
+                written += len(b)
+        if out:
+            finish()
+    finally:
+        if out and not out.closed:
+            out.close()
+        proc.stdout.close()
+        if proc.poll() is None:
+            proc.kill()
+        code = proc.wait()
+    if code != 0:
+        raise RuntimeError(f"gzip -dc {fna} exited with {code}")
 
 
 def parse_attrs(s):
@@ -248,7 +264,9 @@ def guide_lengths(slug):
     out = {}
     gdir = os.path.join(BUILD, slug, "genes")
     for f in os.listdir(gdir):
-        for g in json.load(open(os.path.join(gdir, f))):
+        with open(os.path.join(gdir, f)) as fh:
+            genes = json.load(fh)
+        for g in genes:
             cds = g.get("tx", {}).get("cds")
             if cds and g["tx"].get("mane"):
                 out[g["n"]] = sum(e - s for s, e in cds)
@@ -367,7 +385,8 @@ def verify(genes_by_chrom, prots, seqdir):
     """Translate each representative CDS and compare it with NCBI's protein record."""
     stats = dict(checked=0, matched=0, skipped_exceptions=0)
     for chrom, genes in genes_by_chrom.items():
-        seq = open(os.path.join(seqdir, chrom + ".seq"), "rb").read().decode("ascii")
+        with open(os.path.join(seqdir, chrom + ".seq"), "rb") as f:
+            seq = f.read().decode("ascii")
         for g in genes:
             tx = g.get("tx")
             if not tx or not tx["cds"] or tx["pid"] not in prots:
@@ -450,7 +469,10 @@ def build(slug):
         json.dump(meta, f, separators=(",", ":"))
 
     cat_path = os.path.join(BUILD, "catalog.json")
-    cat = json.load(open(cat_path)) if os.path.exists(cat_path) else []
+    cat = []
+    if os.path.exists(cat_path):
+        with open(cat_path) as f:
+            cat = json.load(f)
     cat = [o for o in cat if o["slug"] != slug]
     cat.append(
         {
@@ -467,11 +489,12 @@ def build(slug):
                 "length",
                 "genes",
             )
-        }
-        | {"chromosomes": len(chroms)}
+        },
     )
+    cat[-1]["chromosomes"] = len(chroms)  # not dict | dict: the NAS runs Python 3.8
     cat.sort(key=lambda o: o["order"])
-    json.dump(cat, open(cat_path, "w"), indent=1)
+    with open(cat_path, "w") as f:
+        json.dump(cat, f, indent=1)
     log(f"   done: {meta['length']:,} bp, {sum(counts.values()):,} genes")
 
 

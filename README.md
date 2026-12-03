@@ -14,11 +14,11 @@ range requests.
 
 | Path | What it is |
 |---|---|
-| `web/` | The site: plain JavaScript modules and our own WebGL2 renderer, no frameworks |
+| `web/` | The site: strict TypeScript in `web/src` (compiled to `web/js`) and our own WebGL2 renderer, no frameworks or runtime dependencies |
 | `rust/` | `evo`, the native data tool: VCF counting, a gzip writer, and a Zarr v3 writer |
 | `pipeline/` | Python build steps that turn downloaded data into the files the site reads |
 | `scripts/` | Download scripts (resumable, checksum-verified) and `scripts/check` |
-| `tests/` | JavaScript (`node --test`) and Python (`unittest`) tests, including a zarr-python interoperability test |
+| `tests/` | TypeScript (`node --test`) and Python (`unittest`) tests, including a zarr-python interoperability test |
 | `tools/serve.py` | A small local server with range-request support |
 | `reports/`, `research_notes/` | The background research behind the design |
 
@@ -32,6 +32,7 @@ are kept outside the repository. Point `EVOGENOME_DATA_DIR` at a folder with ple
 export EVOGENOME_DATA_DIR=/path/to/evogenome-data
 scripts/fetch_reference_genomes.sh          # NCBI RefSeq genomes
 python3 -I pipeline/build_genome.py         # all organisms, or name some: build_genome.py human
+npm ci && npm run build                     # compile web/src to web/js (or `npm run watch` while editing)
 python3 tools/serve.py                      # http://127.0.0.1:8737
 ```
 
@@ -41,13 +42,22 @@ each explains its own usage at the top.
 ## Checks
 
 ```sh
-./scripts/check        # Rust format, clippy, tests; eslint and JS tests; ruff and Python tests; shellcheck
+./scripts/check        # formats, linters, types, tests and coverage floors for Rust, TypeScript and Python; shellcheck
 ./scripts/check --fix  # let rustfmt, eslint and ruff fix what they can first
 ```
 
-The same script runs on every push and pull request (`.github/workflows/check.yml`). It needs cargo with rustfmt
-and clippy, Node 20 or later, eslint, shellcheck, Python 3, and [uv](https://docs.astral.sh/uv/), which runs the
-pinned versions of ruff (Python lint and format) and zarr-python. The zarr-python test checks that the Zarr stores
+The same script runs on every push and pull request (`.github/workflows/check.yml`). It needs cargo with rustfmt,
+clippy and [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov), Node 22.15 or later with `npm ci` run,
+shellcheck, Python 3, and [uv](https://docs.astral.sh/uv/), which runs the pinned versions of ruff (Python lint and
+format), coverage.py and zarr-python.
+
+**Types.** The browser code is TypeScript with every strictness option on (`strict`, `noUncheckedIndexedAccess`,
+`exactOptionalPropertyTypes` and the rest; see `tsconfig.json`), linted with typescript-eslint's strict type-checked
+rules, which also forbid `any`, non-null assertions and `@ts-` comments. Data fetched as JSON is checked against a
+schema when it arrives (`web/src/check.ts`), so its types are earned, not assumed.
+
+**Coverage.** `scripts/check` fails if line coverage falls below a floor for each language (`MIN_TS`, `MIN_RUST`,
+`MIN_PY` at its top). The floors only go up; the goal is 90% everywhere. The zarr-python test checks that the Zarr stores
 our Rust tool writes can be read by the reference implementation, not only by our own reader.
 
 ## Data sources

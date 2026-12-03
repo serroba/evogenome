@@ -46,7 +46,9 @@ THREE = {
 
 def parse(path):
     chains, hemes, title, models = {}, {}, [], 0
-    for line in open(path):
+    with open(path) as f:
+        lines = f.readlines()
+    for line in lines:
         rec = line[:6]
         if rec == "TITLE ":
             title.append(line[10:80].strip())

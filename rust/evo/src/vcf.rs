@@ -192,8 +192,12 @@ pub fn pair(input: impl Read, other_gz: &str, size: u64, out: &mut impl Write) -
         h_a[k] += (a1 != a2) as u64;
         h_b[k] += (b1 != b2) as u64;
     }
-    drop(rb); // stop reading B; gzip may exit with SIGPIPE, which is expected
-    let _ = child.wait();
+    drop(rb); // stop reading B; if A ended first, gzip may exit with SIGPIPE, which is expected
+    let status = child.wait()?;
+    if b_done && !status.success() {
+        // B was read to its end, so a failing gzip means B itself could not be read (missing or corrupt)
+        return Err(io::Error::other(format!("gzip -dc {other_gz} failed ({status})")));
+    }
 
     let chrom = String::from_utf8_lossy(&chrom);
     for k in 0..maxbin.map_or(0, |m| m + 1) {
@@ -240,5 +244,82 @@ mod tests {
         assert_eq!((r.pos, r.gq, r.g1, r.g2), (5, 0.0, b'0', b'.'));
         assert!(parse(b"#CHROM\tPOS").is_none());
         assert!(parse(b"1\t2\t3").is_none());
+    }
+
+    fn row(pos: u64, r: &str, a: &str, gt: &str, gq: u32) -> String {
+        format!("21\t{pos}\t.\t{r}\t{a}\t.\t.\t.\tGT:GQ\t{gt}:{gq}\n")
+    }
+
+    /// Runs `pair` with A as text and B written gzipped to a temporary file.
+    fn run_pair(name: &str, a: &str, b: &str, size: u64) -> io::Result<String> {
+        let path = std::env::temp_dir().join(format!("evo-pair-{name}-{}.vcf.gz", std::process::id()));
+        std::fs::write(&path, crate::gzip::gzip(format!("{HEAD}{b}").as_bytes())).unwrap();
+        let mut out = Vec::new();
+        let r = pair(format!("{HEAD}{a}").as_bytes(), path.to_str().unwrap(), size, &mut out);
+        std::fs::remove_file(&path).unwrap();
+        r.map(|_| String::from_utf8(out).unwrap())
+    }
+
+    #[test]
+    fn pair_compares_only_sites_confident_in_both() {
+        let a = [
+            row(5, "A", "G", "0/1", 40),   // both confident: A het, B hom alt
+            row(7, "C", ".", "0/0", 40),   // not in B
+            row(9, "T", "C", "1/1", 10),   // A not confident
+            row(11, "G", "T", "1/1", 50),  // B not confident
+            row(13, "A", "AT", "1/1", 50), // an indel in A
+            row(15, "C", "A", "1/1", 50),  // B says the reference letter is different
+            row(1_000_020, "G", ".", "0/0", 50),
+            row(300_000_000, "G", ".", "0/0", 50), // past every chromosome: ignored
+        ]
+        .concat();
+        let b = [
+            row(3, "A", ".", "0/0", 99), // only in B
+            row(5, "A", "G", "1/1", 60),
+            row(9, "T", "C", "1/1", 60),
+            row(11, "G", "T", "1/1", 20),
+            row(13, "A", "T", "1/1", 50),
+            row(15, "G", "A", "1/1", 50),
+            row(1_000_020, "G", "C", "0/1", 50),
+            row(300_000_000, "G", ".", "0/0", 50),
+        ]
+        .concat();
+        let out = run_pair("mix", &a, &b, DEFAULT_WINDOW).unwrap();
+        // window 0: one site; A differs from the reference on one copy of two, B on both,
+        // A vs B: copies (A,G) vs (G,G) differ in 2 of 4 pairings; A is mixed, B is not
+        // window 1: A matches the reference, B is mixed
+        assert_eq!(out, "21\t0\t1\t0.5\t1.0\t0.50\t1\t0\n21\t1\t1\t0.0\t0.5\t0.50\t0\t1\n");
+    }
+
+    #[test]
+    fn pair_stops_when_b_ends_and_handles_empty_inputs() {
+        let a = [row(5, "A", ".", "0/0", 40), row(2_000_000, "A", ".", "0/0", 40)].concat();
+        let b = row(5, "A", ".", "0/0", 40);
+        assert_eq!(run_pair("short", &a, &b, DEFAULT_WINDOW).unwrap(), "21\t0\t1\t0.0\t0.0\t0.00\t0\t0\n");
+        assert_eq!(run_pair("emptyb", &a, "", DEFAULT_WINDOW).unwrap(), "");
+        // A ends long before B: B is not read to the end, and that is fine
+        let long_b: String = (1..20_000).map(|p| row(p, "A", ".", "0/0", 40)).collect();
+        assert_eq!(run_pair("emptya", "", &long_b, 10).unwrap(), "");
+    }
+
+    #[test]
+    fn pair_reports_a_b_file_it_cannot_read() {
+        let mut out = Vec::new();
+        let e = pair(HEAD.as_bytes(), "/nonexistent/evo-test.vcf.gz", DEFAULT_WINDOW, &mut out).unwrap_err();
+        assert!(e.to_string().contains("gzip -dc /nonexistent/evo-test.vcf.gz failed"), "{e}");
+    }
+
+    #[test]
+    fn count_skips_far_positions_and_uses_the_window_size() {
+        let body = [row(5, "A", "G", "0/1", 40), row(25, "A", "G", "1/1", 40), row(300_000_000, "A", "G", "1/1", 40)].concat();
+        let mut out = Vec::new();
+        count(format!("{HEAD}{body}").as_bytes(), 10, &mut out).unwrap();
+        assert_eq!(String::from_utf8(out).unwrap(), "21\t0\t1\t1\t0\n21\t1\t0\t0\t0\n21\t2\t1\t0\t1\n");
+    }
+
+    #[test]
+    fn leading_numbers_stop_at_the_first_other_character() {
+        assert_eq!((leading_u64(b"123abc"), leading_u64(b"")), (123, 0));
+        assert_eq!((leading_f64(b"45.5\n"), leading_f64(b"x"), leading_f64(b"1e")), (45.5, 0.0, 0.0));
     }
 }
