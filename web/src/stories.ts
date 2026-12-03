@@ -2,7 +2,8 @@
 // Every entry is checked against the real data at run time and is hidden if it does not match.
 
 // Guided experiments in the gene reader: { organism: { gene: {...} } }. `codon` is 1-based.
-export const STORIES = {
+export interface Story { button: string; codon: number; from: string; to: string; text: string }
+export const STORIES: Readonly<Record<string, Readonly<Record<string, Story>>>> = {
   human: {
     HBB: {
       button: 'Make the sickle-cell change',
@@ -14,7 +15,8 @@ export const STORIES = {
 };
 
 // The same protein in distant relatives: { title, members: { organism: gene name } }.
-export const FAMILIES = [
+export interface Family { title: string; members: Readonly<Record<string, string>> }
+export const FAMILIES: readonly Family[] = [
   { title: 'cytochrome c, part of how cells release energy from food',
     members: { human: 'CYCS', bonobo: 'CYCS', fly: 'Cyt-c-p', yeast: 'CYC1', arabidopsis: 'CYTC-1' } },
   { title: 'GAPDH, an enzyme that breaks down sugar',
@@ -26,7 +28,7 @@ export const FAMILIES = [
 ];
 
 // Good first genes to open, per organism.
-export const STARTERS = {
+export const STARTERS: Readonly<Record<string, readonly string[]>> = {
   human: ['HBB', 'INS', 'MC1R', 'FOXP2', 'CYCS', 'GAPDH'],
   bonobo: ['FOXP2', 'MC1R', 'CYCS'],
   fly: ['w', 'Cyt-c-p', 'Act5C'],
@@ -35,4 +37,4 @@ export const STARTERS = {
   ecoli: ['lacZ', 'gapA', 'recA'],
 };
 
-export const ARCHAIC = ['Altai', 'Denisova', 'Vindija33.19'];
+export const ARCHAIC: readonly string[] = ['Altai', 'Denisova', 'Vindija33.19'];

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { complement, revcomp, codonTable, translate, AMINO, mutationEffect, align } from '../../web/js/genetics.js';
+import { complement, revcomp, codonTable, translate, AMINO, mutationEffect, align } from '../../web/src/genetics.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 // The start of human HBB, as used by the "Inside a cell" chapter.
@@ -35,13 +35,15 @@ test('HBB translates, and the sickle-cell change swaps Glu for Val at block 7', 
 });
 
 test('mitochondrial code differs where it should', () => {
-  assert.equal(codonTable(2).TGA, 'W');
-  assert.equal(codonTable(2).AGA, '*');
-  assert.equal(codonTable(1).TGA, '*');
+  assert.equal(codonTable(2)['TGA'], 'W');
+  assert.equal(codonTable(2)['AGA'], '*');
+  assert.equal(codonTable(1)['TGA'], '*');
 });
 
 test('alignment pads with gaps and keeps the letters', () => {
-  const [a, b] = align('MVHLTPEEK', 'MVHLPEEK');
+  const pair = align('MVHLTPEEK', 'MVHLPEEK');
+  assert.ok(pair);
+  const [a, b] = pair;
   assert.equal(a.length, b.length);
   assert.equal(a.replaceAll('-', ''), 'MVHLTPEEK');
   assert.equal(b.replaceAll('-', ''), 'MVHLPEEK');
@@ -55,6 +57,6 @@ sys.path.insert(0, ${JSON.stringify(ROOT + 'pipeline')})
 import build_genome as g
 print(json.dumps({t: dict(g.STANDARD, **g.TABLE_DIFFS.get(t, {})) for t in (1, 2, 3, 4, 5)}))
 `], { encoding: 'utf8' });
-  const tables = JSON.parse(py);
-  for (const tt of [1, 2, 3, 4, 5]) assert.deepEqual({ ...codonTable(tt) }, tables[tt], `table ${tt}`);
+  const tables = JSON.parse(py) as Record<string, Record<string, string>>;   // checked by the deepEqual below
+  for (const tt of [1, 2, 3, 4, 5]) assert.deepEqual({ ...codonTable(tt) }, tables[String(tt)], `table ${String(tt)}`);
 });
