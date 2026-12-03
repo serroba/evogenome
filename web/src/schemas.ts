@@ -2,7 +2,15 @@
 // They live together so tests/js/contract.test.ts can check what the pipeline writes against exactly
 // what the browser code expects (see tests/contract/build_fixtures.py).
 
-import { arr, bool, int, num, obj, optional, record, str, tuple, type Infer } from './check.ts';
+import { arr, bool, int, nullable, num, obj, optional, record, str, tuple, type Infer } from './check.ts';
+
+// ----- provenance (pipeline/provenance.py): the exact input files and code a metadata file was built from -----
+export const provenanceSchema = obj({
+  built_utc: str,
+  code: obj({ script: str, sha256: str, git: nullable(str), git_dirty: nullable(bool) }),
+  inputs: arr(obj({ file: str, bytes: int, md5: str, source_url: nullable(str), retrieved_utc: nullable(str) })),
+});
+export type Provenance = Infer<typeof provenanceSchema>;
 
 // ----- the shapes of the files pipeline/build_genome.py writes -----
 const geneCounts = record(int);
