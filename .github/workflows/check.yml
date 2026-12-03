@@ -31,6 +31,7 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt,clippy
           npm install --global eslint@10.0.1
+          pipx install uv==0.10.2   # runs the pinned ruff and zarr-python from scripts/check
           shellcheck --version | head -2
           python3 --version
       - name: Cache Rust build
