@@ -43,6 +43,7 @@ fetch "$S3/release/20130502/supporting/accessible_genome_masks/20141020.strict_m
 while IFS=$'\t' read -r key size; do
   fetch "$S3/$key" "$d/$(basename "$key")" "$size"
 done < "$d/files.tsv"
-echo "   $(ls "$d" | grep -c 'genotypes.vcf.gz$') of $(wc -l < "$d/files.tsv") 1000 Genomes files complete"
+n=0; for f in "$d"/*genotypes.vcf.gz; do [ -e "$f" ] && n=$((n + 1)); done
+echo "   $n of $(wc -l < "$d/files.tsv") 1000 Genomes files complete"
 [ "$fail" = 0 ] && echo "done"
 exit $fail

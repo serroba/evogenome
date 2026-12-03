@@ -5,7 +5,8 @@
 #
 #   ssh "$EVOGENOME_NAS" evogenome-data/scripts/nas_start_downloads.sh
 set -u
-export EVOGENOME_DATA_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+EVOGENOME_DATA_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+export EVOGENOME_DATA_DIR
 cd "$EVOGENOME_DATA_DIR" || exit 1
 
 # The NAS has no pgrep.

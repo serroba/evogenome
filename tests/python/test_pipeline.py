@@ -1,0 +1,78 @@
+"""Unit tests for the Python build pipeline (standard library only).
+
+Run: python3 -I -m unittest discover -s tests/python
+"""
+import importlib, json, math, os, sys, tempfile, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "pipeline"))
+
+
+def fresh(module, data_dir):
+    """Import a pipeline module with EVOGENOME_DATA_DIR pointing at data_dir (it is read at import)."""
+    os.environ["EVOGENOME_DATA_DIR"] = data_dir
+    sys.modules.pop(module, None)
+    return importlib.import_module(module)
+
+
+class GeneticCode(unittest.TestCase):
+    def test_hbb_and_sickle(self):
+        g = fresh("build_genome", tempfile.gettempdir())
+        hbb = "ATGGTGCATCTGACTCCTGAGGAGAAG"
+        self.assertEqual(g.translate(hbb, 1), "MVHLTPEEK")
+        self.assertEqual(g.translate(hbb[:19] + "T" + hbb[20:], 1)[6], "V")
+        self.assertEqual(g.translate("TGA", 2), "W")
+        self.assertEqual(g.translate("TGA", 1), "*")
+
+    def test_gff_attributes_are_unescaped(self):
+        g = fresh("build_genome", tempfile.gettempdir())
+        self.assertEqual(g.parse_attrs("ID=gene-HBB;Name=HBB;note=a%3Bb;empty"), {"ID": "gene-HBB", "Name": "HBB", "note": "a;b"})
+
+
+class Superpose(unittest.TestCase):
+    def test_recovers_a_known_turn_and_shift(self):
+        s = fresh("build_structures", tempfile.gettempdir())
+        P = [[1.0, 0.2, 0.0], [0.0, 1.5, 0.3], [-0.7, 0.1, 1.1], [0.4, -0.9, -0.5], [2.0, 1.0, -1.0]]
+        a = 0.7
+        R = [[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]]
+        t = [0.5, -2.0, 3.0]
+        Q = [[sum(R[i][j] * p[j] for j in range(3)) + t[i] for i in range(3)] for p in P]
+        move, _turn, rmsd = s.superpose(P, Q)
+        self.assertLess(rmsd, 1e-6)
+        for p, q in zip(P, Q):
+            for x, y in zip(move(p), q):
+                self.assertAlmostEqual(x, y, places=6)
+
+
+class Relatives(unittest.TestCase):
+    def test_genome_wide_numbers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            counts = os.path.join(tmp, "counts")
+            for d in ("Altai", "Denisova", "Altai_vs_Denisova"):
+                os.makedirs(os.path.join(counts, d))
+            with open(os.path.join(counts, "Altai", "21.tsv"), "w") as f:
+                f.write("21\t9\t1000\t4\t1\n21\t10\t3000\t2\t2\n")          # 4000 letters, 6 one-copy, 3 both-copy
+            with open(os.path.join(counts, "Altai_vs_Denisova", "21.tsv"), "w") as f:
+                f.write("21\t9\t2000\t3.0\t4.0\t2.50\t1\t2\n")
+            os.makedirs(os.path.join(tmp, "build", "v0", "archaic"))
+            r = fresh("build_relatives", tmp)
+            with open(os.devnull, "w") as quiet:
+                stdout, sys.stdout = sys.stdout, quiet
+                try:
+                    r.main(counts)
+                finally:
+                    sys.stdout = stdout
+            with open(os.path.join(tmp, "build", "v0", "archaic", "genome.json")) as f:
+                out = json.load(f)
+        a = out["individuals"]["Altai"]
+        self.assertEqual((a["chromosomes_done"], a["confident_letters"], a["one_copy"], a["both_copies"]), (1, 4000, 6, 3))
+        self.assertEqual(a["per_1000_vs_reference"], round(1000 * (3 + 6 / 2) / 4000, 3))
+        self.assertEqual(a["own_copies_differ_per_1000"], 1.5)
+        self.assertNotIn("Denisova", out["individuals"], "an empty folder is not an individual")
+        p = out["pairs"]["Altai_vs_Denisova"]
+        self.assertEqual(p["per_1000"], {"Altai_vs_reference": 1.5, "Denisova_vs_reference": 2.0, "Altai_vs_Denisova": 1.25})
+        self.assertEqual(p["own_copies_differ_per_1000"], {"Altai": 0.5, "Denisova": 1.0})
+
+
+if __name__ == "__main__":
+    unittest.main()

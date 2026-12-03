@@ -3,6 +3,8 @@
 #
 #   ssh "$EVOGENOME_NAS" evogenome-data/scripts/nas_status.sh
 cd "$(dirname "$0")/.." || exit 1
+# how many files in directory $1 match the glob $2
+count() { local n=0 f; for f in "$1"/$2; do [ -e "$f" ] && n=$((n + 1)); done; echo "$n"; }
 gb() { awk -v b="$1" 'BEGIN{printf "%.1f GB", b/1e9}'; }
 bytes() { find "$@" -type f -print0 2>/dev/null | xargs -0 -r stat -c%s 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
 
@@ -20,7 +22,7 @@ report() {   # NAME SCRIPT LOG
 report "Altai, Denisova, GRCh37 reference" fetch_neandertal.sh fetch_archaic.nas.log
 for who in Altai Denisova; do
   d="raw/mpi-eva/VCF/$who"
-  echo "  $who: $(ls "$d" 2>/dev/null | grep -c 'vcf\.gz$') of 23 chromosome files complete, $(gb "$(bytes "$d")") on disk"
+  echo "  $who: $(count "$d" '*.vcf.gz') of 23 chromosome files complete, $(gb "$(bytes "$d")") on disk"
 done
 [ -f raw/1000genomes/GRCh37/human_g1k_v37.fasta.gz ] && echo "  GRCh37 reference: complete" || echo "  GRCh37 reference: not yet"
 
@@ -31,11 +33,11 @@ echo "  $(($(wc -l < "$d/manifest.tsv") - 1)) of $(wc -l < "$d/files.tsv") files
 report "Chimpanzee alignment and 1000 Genomes" fetch_relatives.sh fetch_relatives.nas.log
 [ -f raw/ucsc/hg19.panTro6/hg19.panTro6.net.axt.gz ] && echo "  chimpanzee alignment: complete" || echo "  chimpanzee alignment: not yet"
 d=raw/1000genomes/phase3
-[ -f "$d/files.tsv" ] && echo "  1000 Genomes: $(ls "$d" | grep -c 'genotypes.vcf.gz$') of $(wc -l < "$d/files.tsv") chromosome files complete, $(gb "$(bytes "$d")") on disk"
+[ -f "$d/files.tsv" ] && echo "  1000 Genomes: $(count "$d" '*genotypes.vcf.gz') of $(wc -l < "$d/files.tsv") chromosome files complete, $(gb "$(bytes "$d")") on disk"
 
 part=$(find raw -name '*.part' 2>/dev/null)
 if [ -n "$part" ]; then
-  a=$(bytes $part); sleep 20; b=$(bytes $part)
+  a=$(bytes "$part"); sleep 20; b=$(bytes "$part")
   echo "--- speed over the last 20 seconds: $(( (b - a) / 20 / 1024 )) KB/s across $(echo "$part" | wc -l) file(s) in progress"
 fi
 echo "--- free space: $(df -h . | awk 'NR==2{print $4}')"

@@ -1,6 +1,6 @@
 //! Counts over single-sample VCF files (the MPI-EVA archaic genomes: one row for every called site).
 //!
-//! `count`: per chromosome and 1 Mb window, confident calls (GQ >= 30), one-copy and two-copy differences
+//! `count`: per chromosome and window (1 Mb unless another size is given), confident calls (GQ >= 30), one-copy and two-copy differences
 //!          from the reference (single-letter sites only).
 //! `pair`:  walks two VCFs of the same chromosome together; per window: sites confident in both,
 //!          A-vs-reference, B-vs-reference, A-vs-B (averaged over the four pairings of their two copies),
@@ -9,9 +9,10 @@
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::process::{Command, Stdio};
 
-const MAXBIN: usize = 260;
 const MIN_GQ: f64 = 30.0;
-const WINDOW: u64 = 1_000_000;
+/// Positions at or beyond this are ignored (no human chromosome is this long).
+const MAX_POS: u64 = 260_000_000;
+pub const DEFAULT_WINDOW: u64 = 1_000_000;
 
 /// One parsed data row (the chromosome name is returned separately, borrowed from the line).
 struct Row {
@@ -68,7 +69,11 @@ fn leading_f64(s: &[u8]) -> f64 {
 }
 
 fn allele(g: u8, r: &Row) -> u8 {
-    if g == b'0' { r.reference } else { r.alt }
+    if g == b'0' {
+        r.reference
+    } else {
+        r.alt
+    }
 }
 
 /// Reads lines into `buf` (newline stripped). Returns false at end of input.
@@ -83,14 +88,22 @@ fn next_line(reader: &mut impl BufRead, buf: &mut Vec<u8>) -> io::Result<bool> {
     Ok(true)
 }
 
-fn window(pos: u64) -> Option<usize> {
-    let k = (pos / WINDOW) as usize;
-    (k < MAXBIN).then_some(k)
+fn window(pos: u64, size: u64) -> Option<usize> {
+    (pos < MAX_POS).then_some((pos / size) as usize)
 }
 
-pub fn count(input: impl Read, out: &mut impl Write) -> io::Result<()> {
+/// Makes every vector at least k + 1 long.
+fn grow<T: Default + Clone>(k: usize, vs: &mut [&mut Vec<T>]) {
+    for v in vs.iter_mut() {
+        if v.len() <= k {
+            v.resize(k + 1, T::default());
+        }
+    }
+}
+
+pub fn count(input: impl Read, size: u64, out: &mut impl Write) -> io::Result<()> {
     let mut reader = BufReader::with_capacity(1 << 20, input);
-    let (mut call, mut het, mut hom) = ([0u64; MAXBIN], [0u64; MAXBIN], [0u64; MAXBIN]);
+    let (mut call, mut het, mut hom) = (Vec::<u64>::new(), Vec::<u64>::new(), Vec::<u64>::new());
     let mut chrom = Vec::new();
     let mut maxbin: Option<usize> = None;
     let mut line = Vec::with_capacity(1 << 12);
@@ -99,11 +112,12 @@ pub fn count(input: impl Read, out: &mut impl Write) -> io::Result<()> {
         if a.gq < MIN_GQ {
             continue;
         }
-        let Some(k) = window(a.pos) else { continue };
+        let Some(k) = window(a.pos, size) else { continue };
         if chrom != name {
             chrom = name.to_vec();
         }
         maxbin = maxbin.max(Some(k));
+        grow(k, &mut [&mut call, &mut het, &mut hom]);
         call[k] += 1;
         if a.single {
             match (a.g1, a.g2) {
@@ -120,14 +134,13 @@ pub fn count(input: impl Read, out: &mut impl Write) -> io::Result<()> {
     Ok(())
 }
 
-pub fn pair(input: impl Read, other_gz: &str, out: &mut impl Write) -> io::Result<()> {
+pub fn pair(input: impl Read, other_gz: &str, size: u64, out: &mut impl Write) -> io::Result<()> {
     let mut child = Command::new("gzip").args(["-dc", other_gz]).stdout(Stdio::piped()).spawn()?;
     let mut rb = BufReader::with_capacity(1 << 20, child.stdout.take().expect("piped stdout"));
     let mut ra = BufReader::with_capacity(1 << 20, input);
 
-    let mut n = [0u64; MAXBIN];
-    let (mut h_a, mut h_b) = ([0u64; MAXBIN], [0u64; MAXBIN]);
-    let (mut a_ref, mut b_ref, mut a_b) = ([0f64; MAXBIN], [0f64; MAXBIN], [0f64; MAXBIN]);
+    let (mut n, mut h_a, mut h_b) = (Vec::<u64>::new(), Vec::<u64>::new(), Vec::<u64>::new());
+    let (mut a_ref, mut b_ref, mut a_b) = (Vec::<f64>::new(), Vec::<f64>::new(), Vec::<f64>::new());
     let mut chrom = Vec::new();
     let mut maxbin: Option<usize> = None;
     let (mut la, mut lb) = (Vec::with_capacity(1 << 12), Vec::with_capacity(1 << 12));
@@ -163,11 +176,13 @@ pub fn pair(input: impl Read, other_gz: &str, out: &mut impl Write) -> io::Resul
         if bb.pos != a.pos || a.gq < MIN_GQ || bb.gq < MIN_GQ || !a.single || !bb.single || a.reference != bb.reference {
             continue;
         }
-        let Some(k) = window(a.pos) else { continue };
+        let Some(k) = window(a.pos, size) else { continue };
         if chrom != name {
             chrom = name.to_vec();
         }
         maxbin = maxbin.max(Some(k));
+        grow(k, &mut [&mut n, &mut h_a, &mut h_b]);
+        grow(k, &mut [&mut a_ref, &mut b_ref, &mut a_b]);
         let (a1, a2, b1, b2) = (allele(a.g1, &a), allele(a.g2, &a), allele(bb.g1, bb), allele(bb.g2, bb));
         let ne = |x: u8, y: u8| (x != y) as u32 as f64;
         n[k] += 1;
@@ -195,7 +210,7 @@ mod tests {
 
     fn run_count(body: &str) -> String {
         let mut out = Vec::new();
-        count(format!("{HEAD}{body}").as_bytes(), &mut out).unwrap();
+        count(format!("{HEAD}{body}").as_bytes(), DEFAULT_WINDOW, &mut out).unwrap();
         String::from_utf8(out).unwrap()
     }
 

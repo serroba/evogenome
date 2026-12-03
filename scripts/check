@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Runs every test and linter. Exit status is non-zero if anything fails.
+#   ./scripts/check          everything
+#   ./scripts/check --fix    also let rustfmt and eslint fix what they can first
+# Needs: cargo (with rustfmt and clippy), node 20+, eslint, shellcheck, python3. No network access.
+set -u
+cd "$(dirname "$0")/.." || exit 1
+fix=0; [ "${1:-}" = "--fix" ] && fix=1
+failed=()
+
+step() {
+  local name="$1"; shift
+  printf '\n== %s\n' "$name"
+  if "$@"; then echo "   ok"; else echo "!! $name failed"; failed+=("$name"); fi
+}
+have() { command -v "$1" > /dev/null || { echo "!! $1 is not installed"; return 1; }; }
+
+if [ "$fix" = 1 ]; then
+  cargo fmt --manifest-path rust/Cargo.toml
+  eslint --fix . || true
+fi
+
+step "rust: format"  cargo fmt --manifest-path rust/Cargo.toml --check
+step "rust: clippy"  cargo clippy --quiet --manifest-path rust/Cargo.toml --release --all-targets -- -D warnings
+step "rust: tests"   cargo test --quiet --manifest-path rust/Cargo.toml --release
+step "rust: build"   cargo build --quiet --manifest-path rust/Cargo.toml --release
+step "js: eslint"    sh -c 'command -v eslint > /dev/null && eslint .'
+step "js: syntax"    sh -c 'for f in web/js/*.js; do node --check "$f" || exit 1; done'
+step "js: tests"     sh -c 'node --test tests/js/*.test.mjs'
+step "python: compile" python3 -I -m py_compile pipeline/*.py tools/*.py
+step "python: tests" python3 -I -m unittest discover -q -s tests/python
+step "shell: shellcheck" sh -c 'command -v shellcheck > /dev/null && shellcheck -S warning scripts/*.sh scripts/downloads scripts/check'
+have git > /dev/null && step "git: no data or NAS address tracked" sh -c '
+  ! git ls-files | grep -E "\.(vcf\.gz|bam|axt\.gz|pdb|seq)$|(^|/)(build|raw)/|\.local$" &&
+  ! git grep -nI -e "home\.arpa" -e "192\.168\." -- . ":!scripts/check"'
+
+echo
+if [ ${#failed[@]} -eq 0 ]; then echo "All checks passed."; else printf 'Failed: %s\n' "${failed[*]}"; exit 1; fi

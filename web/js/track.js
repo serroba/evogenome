@@ -100,7 +100,7 @@ export async function showChromosome(view, m, c, params) {
     }, el('b', {}, span(n)), el('span', {}, text)))));
 
   function clamp() {
-    let w = Math.min(c.length, Math.max(W / MAX_PX_PER_BASE, e - s));
+    const w = Math.min(c.length, Math.max(W / MAX_PX_PER_BASE, e - s));
     let mid = (s + e) / 2;
     mid = Math.min(c.length - w / 2, Math.max(w / 2, mid));
     s = mid - w / 2; e = mid + w / 2;
