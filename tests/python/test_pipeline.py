@@ -38,6 +38,42 @@ class GeneticCode(unittest.TestCase):
         )
 
 
+class SearchIndex(unittest.TestCase):
+    def test_files_cover_every_gene_and_word(self):
+        g = fresh("build_genome", tempfile.gettempdir())
+        g.SEARCH_ROWS, g.SEARCH_POSTINGS = 2, 3
+        rows = [
+            ["HBB", "11", 5, 9, "hemoglobin subunit beta", "protein_coding"],
+            ["hba1", "16", 1, 4, "hemoglobin subunit alpha 1", "protein_coding"],
+            ["TP53", "17", 7, 8, "tumor protein p53", "protein_coding"],
+            ["BRCA2", "13", 2, 3, "BRCA2 DNA repair associated", "protein_coding"],
+            ["HBB", "Y", 0, 1, "", "pseudogene"],
+        ]
+        files = g.search_index(rows)
+        idx = files["index.json"]
+        self.assertEqual((idx["genes"], idx["rows"], idx["names"]), (5, 2, ["brca2", "hbb", "tp53"]))
+        ordered = [r for i in range(3) for r in files[f"n/{i}.json"]]
+        self.assertEqual([r[0] for r in ordered], ["BRCA2", "hba1", "HBB", "HBB", "TP53"])
+        entries = [e for i in range(len(idx["words"])) for e in files[f"w/{i}.json"]]
+        self.assertEqual([e[0] for e in entries], sorted(e[0] for e in entries))
+        self.assertEqual(idx["words"], [files[f"w/{i}.json"][0][0] for i in range(len(idx["words"]))])
+        found = dict(entries)
+        self.assertEqual(found["hemoglobin"], [1, 2])
+        self.assertEqual(found["brca2"], [0])
+        self.assertNotIn("1", found)  # single characters are not words
+        for word, numbers in entries:
+            for k in numbers:
+                self.assertIn(word, g.search_words(ordered[k][4]))
+
+    def test_written_to_disk_with_the_index(self):
+        g = fresh("build_genome", tempfile.gettempdir())
+        with tempfile.TemporaryDirectory() as tmp:
+            n = g.write_search(tmp, [["HBB", "11", 5, 9, "hemoglobin subunit beta", "protein_coding"]])
+            self.assertEqual(n, 3)
+            self.assertEqual(json.load(open(os.path.join(tmp, "search", "n", "0.json")))[0][0], "HBB")
+            self.assertEqual(json.load(open(os.path.join(tmp, "search", "index.json")))["genes"], 1)
+
+
 class Superpose(unittest.TestCase):
     def test_recovers_a_known_turn_and_shift(self):
         s = fresh("build_structures", tempfile.gettempdir())

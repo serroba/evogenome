@@ -6,7 +6,7 @@ Input  (raw, on the NAS):   <raw>/ncbi/<assembly>/*_genomic.fna.gz, *_genomic.gf
 Output (build, on the NAS): <build>/<slug>/meta.json          organism + chromosome summary
                             <build>/<slug>/seq/<chrom>.seq     one byte per base, upper case
                             <build>/<slug>/genes/<chrom>.json  genes with one transcript each
-                            <build>/<slug>/search.json         gene name lookup
+                            <build>/<slug>/search/             gene search index, in small files (see search_index)
                             <build>/catalog.json               list of organisms
 
 Coordinates in every output file are 0-based, half-open [start, end).
@@ -18,12 +18,14 @@ coding sequence and compares it with NCBI's own protein record; the match rate
 is written to meta.json.
 
 Usage: build_genome.py <slug> [<slug> ...]      (slugs are keys of ORGANISMS)
+       build_genome.py --search-only [<slug> ...]   rebuild only the search index, from the built genes/ files
 Standard library only.
 """
 
 import gzip
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -82,6 +84,8 @@ ORGANISMS = {
 }
 
 BINS = 240  # gene-density bins per chromosome for the overview
+SEARCH_ROWS = 512  # genes per name file of the search index
+SEARCH_POSTINGS = 4096  # roughly this many gene numbers per word file
 
 BASES = "TCAG"
 STANDARD = dict(
@@ -105,6 +109,67 @@ COMP = str.maketrans("ACGTN", "TGCAN")
 def translate(cds, table):
     code = dict(STANDARD, **TABLE_DIFFS.get(table, {}))
     return "".join(code.get(cds[i : i + 3], "X") for i in range(0, len(cds) - 2, 3))
+
+
+def search_words(text):
+    """The words a description is found by. web/js/search.js splits what is typed the same way."""
+    return [w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 1]
+
+
+def search_index(rows):
+    """Split the gene list into small files so the browser fetches a few kilobytes per search, not the whole list.
+
+    rows: [name, chromosome, start, end, description, biotype] per gene. Returns {relative path: JSON value}:
+      n/<i>.json   SEARCH_ROWS genes each, sorted by lower-case name. A gene's number is its place in that order,
+                   so gene k is row k % SEARCH_ROWS of file k // SEARCH_ROWS.
+      w/<i>.json   [[word, [gene numbers, ascending]], ...] sorted by word: which genes have the word in their
+                   description.
+      index.json   the first name and first word of every file, so the right file is found by binary search.
+    """
+    rows = sorted(rows, key=lambda r: r[0].lower())
+    files, names, words = {}, [], []
+    for i in range(0, len(rows), SEARCH_ROWS):
+        names.append(rows[i][0].lower())
+        files[f"n/{len(names) - 1}.json"] = rows[i : i + SEARCH_ROWS]
+    postings = defaultdict(list)
+    for k, r in enumerate(rows):
+        for w in sorted(set(search_words(r[4]))):
+            postings[w].append(k)
+    group, held = [], 0
+    for w in sorted(postings):
+        group.append([w, postings[w]])
+        held += len(postings[w])
+        if held >= SEARCH_POSTINGS:
+            words.append(group[0][0])
+            files[f"w/{len(words) - 1}.json"] = group
+            group, held = [], 0
+    if group:
+        words.append(group[0][0])
+        files[f"w/{len(words) - 1}.json"] = group
+    files["index.json"] = dict(version=1, genes=len(rows), rows=SEARCH_ROWS, names=names, words=words)
+    return files
+
+
+def write_search(out, rows):
+    """Write the search index under <out>/search/. index.json goes last, so a reader never sees it before its files."""
+    files = search_index(rows)
+    for sub in ("n", "w"):
+        os.makedirs(os.path.join(out, "search", sub), exist_ok=True)
+    for rel in sorted(files, key=lambda p: p == "index.json"):
+        with open(os.path.join(out, "search", rel), "w") as f:
+            json.dump(files[rel], f, separators=(",", ":"))
+    return len(files)
+
+
+def search_only(slug):
+    """Rebuild the search index of an organism that is already built, from its genes/ files."""
+    out = os.path.join(BUILD, slug)
+    meta = json.load(open(os.path.join(out, "meta.json")))
+    rows = []
+    for c in meta["chromosomes"]:
+        with open(os.path.join(out, "genes", c["name"] + ".json")) as f:
+            rows += [[g["n"], c["name"], g["s"], g["e"], g["d"][:80], g["b"]] for g in json.load(f)]
+    log(f"== {slug}: search index for {len(rows):,} genes in {write_search(out, rows)} files")
 
 
 def log(msg):
@@ -361,8 +426,7 @@ def build(slug):
         c["density"] = bins
         with open(os.path.join(out, "genes", c["name"] + ".json"), "w") as f:
             json.dump(genes, f, separators=(",", ":"))
-    with open(os.path.join(out, "search.json"), "w") as f:
-        json.dump(search, f, separators=(",", ":"))
+    write_search(out, search)
 
     meta = dict(
         slug=slug,
@@ -412,9 +476,10 @@ def build(slug):
 
 
 if __name__ == "__main__":
-    slugs = sys.argv[1:] or list(ORGANISMS)
+    only = "--search-only" in sys.argv[1:]
+    slugs = [a for a in sys.argv[1:] if a != "--search-only"] or list(ORGANISMS)
     for s in slugs:
         if s not in ORGANISMS:
             raise SystemExit(f"unknown organism '{s}'; choose from {', '.join(ORGANISMS)}")
     for s in slugs:
-        build(s)
+        (search_only if only else build)(s)

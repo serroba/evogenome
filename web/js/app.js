@@ -148,8 +148,8 @@ async function showGenome(slug) {
       densityCanvas(c, peak * (c.length / c.density.length))),
     el('span', { class: 'num' }, `${bp(c.length)}, ${fmt(c.coding)} genes`)));
   const coding = m.genes.protein_coding || 0;
-  const idx = await data.searchIndex(slug);
-  const starters = (STARTERS[slug] || []).map((n) => idx.find((r) => r[0] === n)).filter(Boolean)
+  const starters = (await Promise.all((STARTERS[slug] || []).map((n) => data.search(slug).exact(n).catch(() => []))))
+    .map((found) => found[0]).filter(Boolean)
     .map((r) => el('a', { class: 'chip', href: link(slug, r[1], r[0]), title: r[4] }, r[0]));
   const chk = m.translation_check;
   put(view, 
@@ -174,17 +174,8 @@ function enableSearch(slug) {
   q.oninput = async () => {
     const term = q.value.trim().toLowerCase();
     if (term.length < 2) { hits.hidden = true; return; }
-    const idx = await data.searchIndex(slug);
+    const top = await data.search(slug).query(term);
     if (q.value.trim().toLowerCase() !== term) return;
-    const starts = [], contains = [];
-    for (const r of idx) {
-      const n = r[0].toLowerCase();
-      if (n === term) starts.unshift(r);
-      else if (n.startsWith(term)) starts.push(r);
-      else if (contains.length < 8 && r[4].toLowerCase().includes(term)) contains.push(r);
-      if (starts.length >= 40) break;
-    }
-    const top = [...starts, ...contains].slice(0, 8);
     put(hits, ...(top.length ? top.map((r) => el('li', {},
       el('a', { href: link(slug, r[1], r[0]) }, el('strong', {}, r[0]), ' ', r[4] || r[5])))
       : [el('li', { class: 'none' }, 'No gene with that name. Try another spelling, or a word from its description.')]));
