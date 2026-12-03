@@ -12,7 +12,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { arr, obj, parse, type Schema } from '../../web/src/check.ts';
+import { obj, parse } from '../../web/src/check.ts';
+import { JSON_FILES, SEQ, ZARR, checkFiles, walk } from './data-files.ts';
 import * as s from '../../web/src/schemas.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -20,33 +21,7 @@ type Data = typeof import('../../web/src/data.ts');
 type Zarr = typeof import('../../web/src/zarr.ts');
 let dir = '', built = '', files: string[] = [], data: Data, zarr: Zarr;
 
-// Which schema each JSON file must match, by its path under data/. Zarr metadata is checked by opening the store.
-const JSON_FILES: [RegExp, Schema<unknown>][] = [
-  [/^catalog\.json$/, arr(s.organismSchema)],
-  [/^[a-z]+\/meta\.json$/, s.metaSchema],
-  [/^[a-z]+\/genes\/[^/]+\.json$/, arr(s.geneSchema)],
-  [/^[a-z]+\/search\/index\.json$/, s.searchIndexSchema],
-  [/^[a-z]+\/search\/n\/\d+\.json$/, s.searchNameFileSchema],
-  [/^[a-z]+\/search\/w\/\d+\.json$/, s.searchWordFileSchema],
-  [/^archaic\/genome\.json$/, s.genomeSchema],
-  [/^archaic\/[^/.]+\/index\.json$/, s.archaicIndexSchema],
-  [/^archaic\/[^/.]+\/[^/]+\.json$/, s.archaicGeneSchema],
-  [/^chimp\/synteny\.json$/, s.syntenySchema],
-  [/^structures\/[^/]+\.json$/, s.structureSchema],
-  [/^compare\/index\.json$/, s.compareIndexSchema],
-  [/^compare\/[a-z]+__[a-z]+\.json$/, s.comparePairSchema],
-];
-const SEQ = /^[a-z]+\/seq\/[^/]+\.seq$/;
-// Working files of build_matches.py, kept so a rerun only redoes what changed. The site does not read them.
-const WORK = /^compare\/(raw\/[a-z]+__[a-z]+\.tsv|proteins\/[a-z]+\.fa)$/;
-const ZARR = /^archaic\/archaic\.zarr\/(.+\/)?(zarr\.json|c\/[\d/]+)$/;
 
-function walk(d: string, rel = ''): string[] {
-  return fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
-    const r = rel ? `${rel}/${e.name}` : e.name;
-    return e.isDirectory() ? walk(path.join(d, e.name), r) : [r];
-  });
-}
 const readJson = (rel: string): unknown => JSON.parse(fs.readFileSync(path.join(built, rel), 'utf8'));
 
 before(async () => {
@@ -73,12 +48,7 @@ test('every kind of output was built', () => {
 });
 
 test('every file is of a kind the site reads, and has the shape it expects', () => {
-  for (const f of files) {
-    if (SEQ.test(f) || ZARR.test(f) || WORK.test(f)) continue;
-    const rule = JSON_FILES.find(([re]) => re.test(f));
-    assert.ok(rule, `${f}: no schema for this file; add one to web/src/schemas.ts and to this test`);
-    parse(rule[1], readJson(f), f);
-  }
+  checkFiles(built, files);
 });
 
 test('every organism in the catalog has its chromosomes, genes, letters and search', async () => {
