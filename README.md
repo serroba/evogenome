@@ -18,7 +18,7 @@ range requests.
 | `rust/` | `evo`, the native data tool: VCF counting, a gzip writer, and a Zarr v3 writer |
 | `pipeline/` | Python build steps that turn downloaded data into the files the site reads |
 | `scripts/` | Download scripts (resumable, checksum-verified) and `scripts/check` |
-| `tests/` | JavaScript (`node --test`) and Python (`unittest`) tests |
+| `tests/` | JavaScript (`node --test`) and Python (`unittest`) tests, including a zarr-python interoperability test |
 | `tools/serve.py` | A small local server with range-request support |
 | `reports/`, `research_notes/` | The background research behind the design |
 
@@ -41,12 +41,14 @@ each explains its own usage at the top.
 ## Checks
 
 ```sh
-./scripts/check        # Rust format, clippy, tests; eslint and JS tests; Python tests; shellcheck
-./scripts/check --fix  # let rustfmt and eslint fix what they can first
+./scripts/check        # Rust format, clippy, tests; eslint and JS tests; ruff and Python tests; shellcheck
+./scripts/check --fix  # let rustfmt, eslint and ruff fix what they can first
 ```
 
 The same script runs on every push and pull request (`.github/workflows/check.yml`). It needs cargo with rustfmt
-and clippy, Node 20 or later, eslint, shellcheck and Python 3.
+and clippy, Node 20 or later, eslint, shellcheck, Python 3, and [uv](https://docs.astral.sh/uv/), which runs the
+pinned versions of ruff (Python lint and format) and zarr-python. The zarr-python test checks that the Zarr stores
+our Rust tool writes can be read by the reference implementation, not only by our own reader.
 
 ## Data sources
 

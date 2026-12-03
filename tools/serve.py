@@ -11,7 +11,11 @@ same mechanism the hosted version would use against object storage.
 Listens on 127.0.0.1 only unless --lan is given; read-only, and refuses paths outside the two roots.
 Usage: tools/serve.py [port] [--lan]   (default 8737)
 """
-import mimetypes, os, re, sys
+
+import mimetypes
+import os
+import re
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
 
@@ -27,7 +31,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def resolve(self):
         path = unquote(urlsplit(self.path).path)
-        base, rel = (DATA, path[len("/data/"):]) if path.startswith("/data/") else (WEB, path.lstrip("/"))
+        base, rel = (DATA, path[len("/data/") :]) if path.startswith("/data/") else (WEB, path.lstrip("/"))
         full = os.path.realpath(os.path.join(base, rel or "index.html"))
         if os.path.isdir(full):
             full = os.path.join(full, "index.html")
@@ -41,7 +45,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(404)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            if not head: self.wfile.write(body)
+            if not head:
+                self.wfile.write(body)
             return
         size = os.path.getsize(full)
         start, end, status = 0, size - 1, 200
@@ -71,21 +76,25 @@ class Handler(BaseHTTPRequestHandler):
             left = end - start + 1
             while left > 0:
                 chunk = f.read(min(left, 1 << 16))
-                if not chunk: break
-                self.wfile.write(chunk); left -= len(chunk)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
 
     def do_HEAD(self):
         self.do_GET(head=True)
 
     def log_message(self, fmt, *args):
-        if "-v" in sys.argv: super().log_message(fmt, *args)
+        if "-v" in sys.argv:
+            super().log_message(fmt, *args)
 
 
 if __name__ == "__main__":
     port = int(next((a for a in sys.argv[1:] if a.isdigit()), 8737))
     if not os.path.isdir(DATA):
         sys.exit(f"Data folder {DATA} not found - is the NAS mounted, and has pipeline/build_genome.py run?")
-    # --lan: also answer other devices on the local network (a phone, say). Read-only, no login: only use on a network you trust.
+    # --lan: also answer other devices on the local network (a phone, say).
+    # Read-only, no login: only use on a network you trust.
     host = "0.0.0.0" if "--lan" in sys.argv else "127.0.0.1"
     print(f"Explorer at http://{host}:{port}/   (data from {DATA})")
     ThreadingHTTPServer((host, port), Handler).serve_forever()
