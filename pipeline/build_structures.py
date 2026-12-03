@@ -13,11 +13,35 @@ PDB entries are released under CC0; the source entry is recorded in the output.
 Usage: python3 -I pipeline/build_structures.py 2HHB
        python3 -I pipeline/build_structures.py 2HBS --onto 2HHB
 """
-import json, math, os, sys
+
+import json
+import math
+import os
+import sys
 
 DATA = os.environ.get("EVOGENOME_DATA_DIR", "/Volumes/home/evogenome-data")
-THREE = {"ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C", "GLN": "Q", "GLU": "E", "GLY": "G", "HIS": "H", "ILE": "I",
-         "LEU": "L", "LYS": "K", "MET": "M", "PHE": "F", "PRO": "P", "SER": "S", "THR": "T", "TRP": "W", "TYR": "Y", "VAL": "V"}
+THREE = {
+    "ALA": "A",
+    "ARG": "R",
+    "ASN": "N",
+    "ASP": "D",
+    "CYS": "C",
+    "GLN": "Q",
+    "GLU": "E",
+    "GLY": "G",
+    "HIS": "H",
+    "ILE": "I",
+    "LEU": "L",
+    "LYS": "K",
+    "MET": "M",
+    "PHE": "F",
+    "PRO": "P",
+    "SER": "S",
+    "THR": "T",
+    "TRP": "W",
+    "TYR": "Y",
+    "VAL": "V",
+}
 
 
 def parse(path):
@@ -28,11 +52,13 @@ def parse(path):
             title.append(line[10:80].strip())
         elif rec == "MODEL ":
             models += 1
-            if models > 1: break
+            if models > 1:
+                break
         elif rec in ("ATOM  ", "HETATM"):
             name, res, ch, num = line[12:16].strip(), line[17:20], line[21], int(line[22:26])
             alt = line[16]
-            if alt not in " A": continue
+            if alt not in " A":
+                continue
             xyz = [float(line[30:38]) / 10, float(line[38:46]) / 10, float(line[46:54]) / 10]
             if rec == "ATOM  " and name == "CA" and res in THREE:
                 chains.setdefault(ch, []).append((num, THREE[res], xyz))
@@ -43,33 +69,48 @@ def parse(path):
 
 def normal(h):
     a, b, c, d = h["NA"], h["NB"], h["NC"], h["ND"]
-    u = [c[i] - a[i] for i in range(3)]; v = [d[i] - b[i] for i in range(3)]
+    u = [c[i] - a[i] for i in range(3)]
+    v = [d[i] - b[i] for i in range(3)]
     n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-    l = math.sqrt(sum(x * x for x in n)) or 1
-    return [round(x / l, 3) for x in n]
+    length = math.sqrt(sum(x * x for x in n)) or 1
+    return [round(x / length, 3) for x in n]
 
 
 def superpose(P, Q):
     """Rotation R and shift t that best carry points P onto points Q (Horn 1987)."""
     n = len(P)
-    cp = [sum(p[i] for p in P) / n for i in range(3)]; cq = [sum(q[i] for q in Q) / n for i in range(3)]
+    cp = [sum(p[i] for p in P) / n for i in range(3)]
+    cq = [sum(q[i] for q in Q) / n for i in range(3)]
     S = [[sum((p[a] - cp[a]) * (q[b] - cq[b]) for p, q in zip(P, Q)) for b in range(3)] for a in range(3)]
     (xx, xy, xz), (yx, yy, yz), (zx, zy, zz) = S
-    N = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz],
-         [zx - xz, xy + yx, -xx + yy - zz, yz + zy], [xy - yx, zx + xz, yz + zy, -xx - yy + zz]]
+    N = [
+        [xx + yy + zz, yz - zy, zx - xz, xy - yx],
+        [yz - zy, xx - yy - zz, xy + yx, zx + xz],
+        [zx - xz, xy + yx, -xx + yy - zz, yz + zy],
+        [xy - yx, zx + xz, yz + zy, -xx - yy + zz],
+    ]
     shift = sum(abs(v) for row in N for v in row)
     q = [1.0, 0.0, 0.0, 0.0]
-    for _ in range(2000):   # power iteration: the largest eigenvector of N is the best rotation
+    for _ in range(2000):  # power iteration: the largest eigenvector of N is the best rotation
         q = [sum((N[i][j] + (shift if i == j else 0)) * q[j] for j in range(4)) for i in range(4)]
-        l = math.sqrt(sum(v * v for v in q)); q = [v / l for v in q]
+        norm = math.sqrt(sum(v * v for v in q))
+        q = [v / norm for v in q]
     a, b, c, d = q
-    R = [[a*a + b*b - c*c - d*d, 2 * (b*c - a*d), 2 * (b*d + a*c)],
-         [2 * (b*c + a*d), a*a - b*b + c*c - d*d, 2 * (c*d - a*b)],
-         [2 * (b*d - a*c), 2 * (c*d + a*b), a*a - b*b - c*c + d*d]]
-    rot = lambda v: [sum(R[i][j] * v[j] for j in range(3)) for i in range(3)]
+    R = [
+        [a * a + b * b - c * c - d * d, 2 * (b * c - a * d), 2 * (b * d + a * c)],
+        [2 * (b * c + a * d), a * a - b * b + c * c - d * d, 2 * (c * d - a * b)],
+        [2 * (b * d - a * c), 2 * (c * d + a * b), a * a - b * b - c * c + d * d],
+    ]
+
+    def rot(v):
+        return [sum(R[i][j] * v[j] for j in range(3)) for i in range(3)]
+
     rc = rot(cp)
     t = [cq[i] - rc[i] for i in range(3)]
-    move = lambda v: [x + y for x, y in zip(rot(v), t)]
+
+    def move(v):
+        return [x + y for x, y in zip(rot(v), t)]
+
     rmsd = math.sqrt(sum(sum((x - y) ** 2 for x, y in zip(move(p), q)) for p, q in zip(P, Q)) / n)
     return move, rot, rmsd
 
@@ -90,14 +131,27 @@ def build(pdb_id, onto=None):
         note = f" | laid onto {onto}, mismatch {rmsd:.2f} nm"
         first = ref
     c = [sum(p[i] for p in first) / len(first) for i in range(3)]
-    r = lambda p: [round(v - c[i], 3) for i, v in enumerate(move(p))]
+
+    def r(p):
+        return [round(v - c[i], 3) for i, v in enumerate(move(p))]
+
     out = {
         "source": f"Protein Data Bank entry {pdb_id} (rcsb.org/structure/{pdb_id}), CC0",
         "title": title,
-        "chains": [{"id": ch, "start": chains[ch][0][0], "seq": "".join(a for _, a, _ in chains[ch]),
-                    "ca": [v for _, _, xyz in chains[ch] for v in r(xyz)]} for ch in ids],
-        "hemes": [{"chain": ch, "fe": r(h["FE"]), "normal": [round(v, 3) for v in turn(normal(h))]} for (ch, _), h in sorted(hemes.items())
-                  if all(k in h for k in ("FE", "NA", "NB", "NC", "ND"))],
+        "chains": [
+            {
+                "id": ch,
+                "start": chains[ch][0][0],
+                "seq": "".join(a for _, a, _ in chains[ch]),
+                "ca": [v for _, _, xyz in chains[ch] for v in r(xyz)],
+            }
+            for ch in ids
+        ],
+        "hemes": [
+            {"chain": ch, "fe": r(h["FE"]), "normal": [round(v, 3) for v in turn(normal(h))]}
+            for (ch, _), h in sorted(hemes.items())
+            if all(k in h for k in ("FE", "NA", "NB", "NC", "ND"))
+        ],
     }
     # the residue that differs in sickle-cell haemoglobin: position 6 of each beta chain
     for chn in out["chains"]:
@@ -108,12 +162,20 @@ def build(pdb_id, onto=None):
     os.makedirs(dest, exist_ok=True)
     with open(os.path.join(dest, f"{pdb_id}.json"), "w") as f:
         json.dump(out, f, separators=(",", ":"))
-    print(pdb_id, title, "|", ", ".join(f"{x['id']}:{len(x['seq'])}{' pos6=' + x['pos6'] if 'pos6' in x else ''}" for x in out["chains"]),
-          "| hemes", len(out["hemes"]), note)
+    print(
+        pdb_id,
+        title,
+        "|",
+        ", ".join(f"{x['id']}:{len(x['seq'])}{' pos6=' + x['pos6'] if 'pos6' in x else ''}" for x in out["chains"]),
+        "| hemes",
+        len(out["hemes"]),
+        note,
+    )
 
 
 if __name__ == "__main__":
     args = sys.argv[1:]
     onto = args[args.index("--onto") + 1] if "--onto" in args else None
     for a in args:
-        if a != "--onto" and a != onto: build(a, onto)
+        if a != "--onto" and a != onto:
+            build(a, onto)
