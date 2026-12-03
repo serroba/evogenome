@@ -13,7 +13,7 @@ COVERAGE="coverage==7.17.3"
 # Line coverage floors, per language. Raise them as tests are added; never lower them. The goal is 90 everywhere.
 MIN_TS=13
 MIN_RUST=64
-MIN_PY=28
+MIN_PY=90
 # Rust coverage needs LLVM tools matching rustc. rustup has them (llvm-tools component); Homebrew's rust does not, so
 # use Homebrew's llvm of the same major version if it is there.
 llvm=$(rustc -vV 2>/dev/null | sed -n 's/^LLVM version: \([0-9]*\).*/\1/p')
@@ -51,7 +51,9 @@ step "python: ruff lint"   sh -c "command -v uvx > /dev/null && uvx -q $RUFF che
 step "python: ruff format" sh -c "command -v uvx > /dev/null && uvx -q $RUFF format --check ."
 step "python: compile" python3 -I -m py_compile pipeline/*.py tools/*.py
 step "python: tests and coverage" bash -o pipefail -c "command -v uv > /dev/null && uv run -q --no-project --with '$COVERAGE' python -I -m coverage run --branch --source pipeline,tools \
-  -m unittest discover -q -s tests/python -p test_pipeline.py && uv run -q --no-project --with '$COVERAGE' python -I -m coverage report --fail-under $MIN_PY | tail -1"
+  -m unittest discover -q -s tests/python -p 'test_*.py' && uv run -q --no-project --with '$COVERAGE' python -I -m coverage report --fail-under $MIN_PY | tail -1"
+step "python: tests on 3.8 (the NAS)" sh -c "command -v uv > /dev/null && uv run -q --no-project --python 3.8 python -I -W error \\
+  -m unittest discover -q -s tests/python -p 'test_*.py'"
 step "zarr-python reads our stores" sh -c "command -v uv > /dev/null && uv run -q --no-project --python '>=3.12' --with '$ZARR' \
   python -I -m unittest discover -q -s tests/python -p test_zarr_interop.py"
 step "shell: shellcheck" sh -c 'command -v shellcheck > /dev/null && shellcheck -S warning scripts/*.sh scripts/downloads scripts/check'

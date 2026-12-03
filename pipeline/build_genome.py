@@ -209,29 +209,42 @@ def write_sequences(fna, chroms, outdir):
     proc = subprocess.Popen(["gzip", "-dc", fna], stdout=subprocess.PIPE, bufsize=1 << 20)
     out, written, cur = None, 0, None
     tmp = final = ""  # paths of the sequence being written
-    for line in proc.stdout:
-        if line[:1] == b">":
-            if out:
-                out.close()
-                os.replace(tmp, final)
-                assert written == cur["length"], (cur["name"], written, cur["length"])
-                log(f"   seq {cur['name']} {written:,} bp")
-            acc = line[1:].split()[0].decode()
-            cur, out, written = by_acc.get(acc), None, 0
-            if cur:
-                final = os.path.join(outdir, cur["name"] + ".seq")
-                tmp = final + ".tmp"
-                out = open(tmp, "wb", buffering=1 << 20)
-        elif out:
-            b = line.rstrip().upper()
-            out.write(b)
-            written += len(b)
-    if out:
+
+    def finish():
+        # check the length before the file takes its final name, so a short sequence is never left in place
         out.close()
+        if written != cur["length"]:
+            os.remove(tmp)
+            raise AssertionError((cur["name"], written, cur["length"]))
         os.replace(tmp, final)
-        assert written == cur["length"], (cur["name"], written, cur["length"])
         log(f"   seq {cur['name']} {written:,} bp")
-    proc.wait()
+
+    try:
+        for line in proc.stdout:
+            if line[:1] == b">":
+                if out:
+                    finish()
+                acc = line[1:].split()[0].decode()
+                cur, out, written = by_acc.get(acc), None, 0
+                if cur:
+                    final = os.path.join(outdir, cur["name"] + ".seq")
+                    tmp = final + ".tmp"
+                    out = open(tmp, "wb", buffering=1 << 20)
+            elif out:
+                b = line.rstrip().upper()
+                out.write(b)
+                written += len(b)
+        if out:
+            finish()
+    finally:
+        if out and not out.closed:
+            out.close()
+        proc.stdout.close()
+        if proc.poll() is None:
+            proc.kill()
+        code = proc.wait()
+    if code != 0:
+        raise RuntimeError(f"gzip -dc {fna} exited with {code}")
 
 
 def parse_attrs(s):
@@ -467,9 +480,9 @@ def build(slug):
                 "length",
                 "genes",
             )
-        }
-        | {"chromosomes": len(chroms)}
+        },
     )
+    cat[-1]["chromosomes"] = len(chroms)  # not dict | dict: the NAS runs Python 3.8
     cat.sort(key=lambda o: o["order"])
     json.dump(cat, open(cat_path, "w"), indent=1)
     log(f"   done: {meta['length']:,} bp, {sum(counts.values()):,} genes")
