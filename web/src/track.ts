@@ -1,23 +1,26 @@
 // One chromosome, continuously zoomable from the whole molecule down to single letters.
-import * as data from './data.js';
-import { el, put, fmt, link, chromLabel } from './app.js';
-import { complement } from './genetics.js';
-import { mountHelix } from './helix.js';
+import * as data from './data.ts';
+import type { Meta, Chromosome, Gene } from './data.ts';
+import { el, put, fmt, link, chromLabel } from './ui.ts';
+import { complement } from './genetics.ts';
+import { mountHelix, type Helix } from './helix.ts';
 
-const BASE_COLOR = { A: '#1f9d55', C: '#2466d6', G: '#c98a00', T: '#d63a3a', N: '#9aa7a0' };
-const KIND = {
+const BASE_COLOR: Readonly<Record<string, string>> = { A: '#1f9d55', C: '#2466d6', G: '#c98a00', T: '#d63a3a' };
+const NONE = '#9aa7a0';
+const baseColor = (b: string): string => BASE_COLOR[b] ?? NONE;
+const KIND: Readonly<Record<string, readonly [string, string]>> = {
   protein_coding: ['#14261f', 'makes a protein'],
   pseudogene: ['#9aa7a0', 'a broken copy of a gene'],
   lncRNA: ['#7a2e8e', 'makes RNA, not protein'],
 };
-const kindOf = (g) => KIND[g.b] || (/RNA/.test(g.b) ? ['#7a2e8e', 'makes RNA, not protein'] : ['#5c6f66', g.b.replace(/_/g, ' ')]);
+const kindOf = (g: Gene): readonly [string, string] => KIND[g.b] ?? (g.b.includes('RNA') ? ['#7a2e8e', 'makes RNA, not protein'] : ['#5c6f66', g.b.replace(/_/g, ' ')]);
 const H = 380, RULER = 30, LANE = 34, LANES = 6, GENE_TOP = 64, SEQ_TOP = H - 74;
 const MAX_PX_PER_BASE = 48, SEQ_SPAN = 40000;
 const SEQ_MARGIN = 1 << 15;   // letters kept ready on each side of the view, so moving along does not wait for them
 // Past the letters, the same zoom carries on into a 3D model: flat rows of letters at FLAT_AT pixels per letter, a full helix by HELIX_AT.
 const MOLECULE_AT = 14, FLAT_AT = 18, HELIX_AT = 40;
 
-function span(n) {
+function span(n: number): string {
   if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)} million letters`;
   if (n >= 1e3) return `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)} thousand letters`;
   return `${Math.round(n)} letters`;
@@ -25,7 +28,8 @@ function span(n) {
 
 // What each zoom level shows, why it is drawn that way, and what to try next.
 // Hand-written teaching text: not yet reviewed by a teacher or biologist.
-const STAGES = {
+type Stage = 'crowd' | 'genes' | 'parts' | 'stripes' | 'letters' | 'molecule';
+const STAGES: Readonly<Record<Stage, readonly [string, string, string, string]>> = {
   crowd: ['Where the genes are',
     'Each bar counts the genes in one stretch of this chromosome.',
     'There are far too many genes to draw one by one. Counting them first shows something you cannot see up close: genes bunch together in crowded regions, with long quiet stretches in between.',
@@ -53,30 +57,33 @@ const STAGES = {
     'Zoom out slowly and watch the helix untwist back into the rows of letters, then into stripes, then into genes.'],
 };
 // One consistent yardstick: if every letter were one millimetre wide.
-function stretch(n) {
+function stretch(n: number): string {
   if (n >= 1e6) return `${fmt(n / 1e6)} km`;
   if (n >= 1e3) return `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)} m`;
   return `${Math.round(n / 10)} cm`;
 }
 
-export async function showChromosome(view, m, c, params) {
+export async function showChromosome(view: HTMLElement, m: Meta, c: Chromosome, params: URLSearchParams): Promise<() => void> {
   const genes = await data.genesOn(m.slug, c.name);
   const longest = genes.reduce((x, g) => Math.max(x, g.e - g.s), 0);
   const coding = genes.filter((g) => g.b === 'protein_coding').map((g) => g.e - g.s).sort((a, b) => a - b);
-  const typical = coding[coding.length >> 1] || 1000;
+  const typical = coding[coding.length >> 1] ?? 1000;
 
-  let s = 0, e = c.length, selected = null, seqText = null, seqAt = 0, seqWanted = '', seqPending = null, boxes = [], W = 800;
-  if (params.has('s') && params.has('e')) { s = +params.get('s'); e = +params.get('e'); }
+  interface Box { gene: Gene; x0: number; x1: number; y0: number; y1: number }
+  let s = 0, e = c.length, selected: Gene | null = null, seqText: string | null = null, seqAt = 0, seqWanted = '';
+  let seqPending: [number, number] | null = null, boxes: Box[] = [], W = 800;
+  const ps = params.get('s'), pe = params.get('e');
+  if (ps !== null && pe !== null) { s = +ps; e = +pe; }
 
   const canvas = el('canvas', { class: 'track', tabindex: '0', role: 'img' });
   const where = el('p', { class: 'where', 'aria-live': 'polite' });
   const card = el('div', { class: 'genecard' });
   const guide = el('div', { class: 'guide', 'aria-live': 'polite' });
   const molecule = el('div', { class: 'molecule3d', hidden: true });
-  let helix = null;
-  let stage = '';
+  let helix: Helix | null = null;
+  let stage: Stage | '' = '';
   const rail = el('div', { class: 'rail' });
-  const btn = (label, title, fn) => el('button', { type: 'button', title, onclick: fn }, label);
+  const btn = (label: string, title: string, fn: () => void): HTMLButtonElement => el('button', { type: 'button', title, onclick: fn }, label);
   put(view, 
     el('section', { class: 'intro tight' },
       el('h1', {}, `${m.common}, ${chromLabel(c).toLowerCase()}`),
@@ -84,15 +91,16 @@ export async function showChromosome(view, m, c, params) {
     el('div', { class: 'stage' }, rail,
       el('div', { class: 'trackwrap' },
         el('div', { class: 'controls' }, where,
-          btn('Zoom in', 'Zoom in (+)', () => zoom(0.4)), btn('Zoom out', 'Zoom out (-)', () => zoom(2.5)),
-          btn('Show all', 'Show the whole chromosome', () => go(0, c.length))),
+          btn('Zoom in', 'Zoom in (+)', () => { zoom(0.4); }), btn('Zoom out', 'Zoom out (-)', () => { zoom(2.5); }),
+          btn('Show all', 'Show the whole chromosome', () => { go(0, c.length); })),
         el('div', { class: 'trackbox' }, canvas, molecule))),
     guide, card);
 
   // ----- depth gauge: how much DNA is on screen, on a log scale -----
   const top = Math.log10(c.length), bottom = Math.log10(16);
-  const marks = [[c.length, 'everything'], [typical * 20, 'a neighbourhood of genes'], [typical, 'one typical gene'],
-    [150, 'one coding piece'], [24, 'two turns of the helix']].filter(([n]) => n <= c.length && n >= 20);
+  const allMarks: [number, string][] = [[c.length, 'everything'], [typical * 20, 'a neighbourhood of genes'], [typical, 'one typical gene'],
+    [150, 'one coding piece'], [24, 'two turns of the helix']];
+  const marks = allMarks.filter(([n]) => n <= c.length && n >= 20);
   const pin = el('div', { class: 'pin' });
   rail.append(el('div', { class: 'railtitle' }, 'On screen'),
     el('div', { class: 'railbody' }, pin, marks.map(([n, text]) => el('button', {
@@ -100,16 +108,16 @@ export async function showChromosome(view, m, c, params) {
       onclick: () => { const mid = (s + e) / 2; go(mid - n / 2, mid + n / 2); },
     }, el('b', {}, span(n)), el('span', {}, text)))));
 
-  function clamp() {
+  function clamp(): void {
     const w = Math.min(c.length, Math.max(W / MAX_PX_PER_BASE, e - s));
     let mid = (s + e) / 2;
     mid = Math.min(c.length - w / 2, Math.max(w / 2, mid));
     s = mid - w / 2; e = mid + w / 2;
   }
-  function go(ns, ne) { s = ns; e = ne; clamp(); draw(); loadSeq(); later(); }
-  function zoom(f, at = 0.5) { const x = s + (e - s) * at; go(x - (x - s) * f, x + (e - x) * f); }
-  let timer;
-  function later() {
+  function go(ns: number, ne: number): void { s = ns; e = ne; clamp(); draw(); void loadSeq(); later(); }
+  function zoom(f: number, at = 0.5): void { const x = s + (e - s) * at; go(x - (x - s) * f, x + (e - x) * f); }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function later(): void {
     clearTimeout(timer);
     timer = setTimeout(() => {
       history.replaceState(null, '', `${link(m.slug, c.name)}?s=${Math.round(s)}&e=${Math.round(e)}`);
@@ -117,7 +125,7 @@ export async function showChromosome(view, m, c, params) {
   }
   // Keeps the letters around the view in memory. Called on every move: it asks for more as soon as less than
   // half the margin is left on a side, before the view gets there, and does nothing otherwise.
-  async function loadSeq() {
+  async function loadSeq(): Promise<void> {
     if (e - s > SEQ_SPAN) { seqText = null; seqWanted = ''; seqPending = null; return; }
     const pad = Math.max(e - s, SEQ_MARGIN);
     const lo = Math.max(0, s - pad / 2), hi = Math.min(c.length, e + pad / 2);
@@ -128,31 +136,32 @@ export async function showChromosome(view, m, c, params) {
     try {
       const t = await data.seq(m.slug, c.name, a, b);
       // an answer overtaken by a newer request is still used if it covers what is on screen now
-      if (seqWanted === key || (seqWanted && a <= s && b >= e)) { seqText = t; seqAt = a; draw(); }
-    } catch (err) { where.textContent = `The DNA letters could not be loaded (${err.message}).`; }
+      if (seqWanted === key || (seqWanted !== '' && a <= s && b >= e)) { seqText = t; seqAt = a; draw(); }
+    } catch (err: unknown) { where.textContent = `The DNA letters could not be loaded (${err instanceof Error ? err.message : String(err)}).`; }
     if (seqWanted === key) seqPending = null;
   }
 
-  function visible() {
+  function visible(): Gene[] {
     let lo = 0, hi = genes.length;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (genes[mid].s < s - longest) lo = mid + 1; else hi = mid; }
-    const out = [];
-    for (let i = lo; i < genes.length && genes[i].s < e; i++) if (genes[i].e > s) out.push(genes[i]);
+    while (lo < hi) { const mid = (lo + hi) >> 1; if ((genes[mid]?.s ?? Infinity) < s - longest) lo = mid + 1; else hi = mid; }
+    const out: Gene[] = [];
+    for (let i = lo; i < genes.length; i++) { const gn = genes[i]; if (!gn || gn.s >= e) break; if (gn.e > s) out.push(gn); }
     return out;
   }
 
-  function draw() {
-    const dpr = window.devicePixelRatio || 1;
-    W = canvas.clientWidth || 800;
+  function draw(): void {
+    const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+    W = canvas.clientWidth > 0 ? canvas.clientWidth : 800;
     if (canvas.width !== Math.round(W * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = H * dpr; }
     const g = canvas.getContext('2d');
+    if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
-    const bpp = (e - s) / W, x = (p) => (p - s) / bpp;
+    const bpp = (e - s) / W, x = (p: number): number => (p - s) / bpp;
     g.font = '12px ui-sans-serif, system-ui, sans-serif'; g.textBaseline = 'middle';
 
     // ruler
-    const step = [1, 2, 5].map((k) => k * 10 ** Math.floor(Math.log10(bpp * 110))).find((v) => v / bpp >= 90) || 10 ** Math.ceil(Math.log10(bpp * 110));
+    const step = [1, 2, 5].map((k) => k * 10 ** Math.floor(Math.log10(bpp * 110))).find((v) => v / bpp >= 90) ?? 10 ** Math.ceil(Math.log10(bpp * 110));
     g.fillStyle = '#5c6f66'; g.strokeStyle = '#c9d3cc'; g.lineWidth = 1;
     for (let t = Math.ceil(s / step) * step; t < e; t += step) {
       g.beginPath(); g.moveTo(x(t) + 0.5, RULER - 8); g.lineTo(x(t) + 0.5, RULER); g.stroke();
@@ -168,15 +177,15 @@ export async function showChromosome(view, m, c, params) {
       for (const gn of vis) {
         if (gn.b !== 'protein_coding') continue;
         const i = Math.floor(x((gn.s + gn.e) / 2) / col);
-        if (i >= 0 && i < n) counts[i]++;
+        if (i >= 0 && i < n) counts[i] = (counts[i] ?? 0) + 1;
       }
       const peak = Math.max(1, ...counts), base = H - 40, room = base - GENE_TOP;
       g.fillStyle = '#14261f';
-      counts.forEach((v, i) => { if (v) g.fillRect(i * col, base - (v / peak) * room, col - 1, (v / peak) * room); });
+      counts.forEach((v, i) => { if (v > 0) g.fillRect(i * col, base - (v / peak) * room, col - 1, (v / peak) * room); });
       g.fillStyle = '#5c6f66';
       g.fillText(`Each bar counts protein-coding genes. The tallest holds ${peak}. Zoom in to see them one by one.`, 8, H - 18);
     } else {
-      const lanes = [];
+      const lanes: number[] = [];
       let hidden = 0;
       for (const gn of vis) {
         const [color] = kindOf(gn);
@@ -192,7 +201,7 @@ export async function showChromosome(view, m, c, params) {
         g.lineWidth = 1; g.beginPath(); g.moveTo(x0, mid + 0.5); g.lineTo(x1, mid + 0.5); g.stroke();
         const tx = gn.tx;
         if (tx && bpp < 600) {
-          const cs = tx.cds.length ? tx.cds[0][0] : Infinity, ce = tx.cds.length ? tx.cds[tx.cds.length - 1][1] : -Infinity;
+          const cs = tx.cds[0]?.[0] ?? Infinity, ce = tx.cds.at(-1)?.[1] ?? -Infinity;
           for (const [a, b] of tx.ex) {
             if (b < s || a > e) continue;
             g.globalAlpha = 0.45; g.fillRect(x(a), mid - 3, Math.max(1, x(b) - x(a)), 7);
@@ -215,8 +224,8 @@ export async function showChromosome(view, m, c, params) {
         g.fillText(label, Math.max(x0, 2), y + 5);
         boxes.push({ gene: gn, x0: Math.max(x0, 0) - 3, x1: Math.max(x1, x0 + lw) + 3, y0: y - 4, y1: y + 30 });
       }
-      if (!vis.length) { g.fillStyle = '#5c6f66'; g.fillText('No annotated genes in this stretch.', 8, GENE_TOP + 20); }
-      if (hidden) { g.fillStyle = '#5c6f66'; g.fillText(`${hidden} more genes overlap here. Zoom in to see them.`, 8, GENE_TOP + LANES * LANE + 8); }
+      if (vis.length === 0) { g.fillStyle = '#5c6f66'; g.fillText('No annotated genes in this stretch.', 8, GENE_TOP + 20); }
+      if (hidden > 0) { g.fillStyle = '#5c6f66'; g.fillText(`${hidden} more genes overlap here. Zoom in to see them.`, 8, GENE_TOP + LANES * LANE + 8); }
     }
 
     // DNA letters
@@ -226,12 +235,12 @@ export async function showChromosome(view, m, c, params) {
       const letters = ppb >= 9;
       g.textAlign = 'center'; g.font = '600 13px ui-monospace, "SF Mono", Menlo, monospace';
       for (let p = from; p < to; p++) {
-        const ch = seqText[p - seqAt], px = x(p);
-        g.fillStyle = BASE_COLOR[ch] || BASE_COLOR.N;
+        const ch = seqText.charAt(p - seqAt), px = x(p);
+        g.fillStyle = baseColor(ch);
         if (letters) {
           g.globalAlpha = 0.16; g.fillRect(px + 0.5, SEQ_TOP, ppb - 1, 22); g.fillRect(px + 0.5, SEQ_TOP + 26, ppb - 1, 22);
           g.globalAlpha = 1; g.fillText(ch, px + ppb / 2, SEQ_TOP + 12);
-          g.fillStyle = BASE_COLOR[complement(ch)] || BASE_COLOR.N;
+          g.fillStyle = baseColor(complement(ch));
           g.globalAlpha = 0.6; g.fillText(complement(ch), px + ppb / 2, SEQ_TOP + 38); g.globalAlpha = 1;
         } else g.fillRect(px, SEQ_TOP, Math.max(1, ppb - (ppb > 3 ? 1 : 0)), 48);
       }
@@ -241,16 +250,16 @@ export async function showChromosome(view, m, c, params) {
     }
 
     // the molecule: the same stretch in 3D, twisting up as the zoom goes deeper
-    const have = seqText && seqAt <= s && seqAt + seqText.length >= e - 1;
-    const deep = ppb >= MOLECULE_AT && have;
+    const shown = seqText !== null && seqAt <= s && seqAt + seqText.length >= e - 1 ? seqText : null;
+    const deep = ppb >= MOLECULE_AT && shown !== null;
     molecule.hidden = !deep;
-    if (deep) {
-      helix ||= mountHelix(molecule, { embedded: true });
-      molecule.style.opacity = Math.min(1, (ppb - MOLECULE_AT) / (FLAT_AT - MOLECULE_AT) + 0.15);
-      helix.set(seqText, s - seqAt, e - seqAt, []);
+    if (shown !== null && deep) {
+      helix ??= mountHelix(molecule, { embedded: true });
+      molecule.style.opacity = String(Math.min(1, (ppb - MOLECULE_AT) / (FLAT_AT - MOLECULE_AT) + 0.15));
+      helix.set(shown, s - seqAt, e - seqAt, []);
       helix.untwist(1 - Math.min(1, Math.max(0, Math.log(ppb / FLAT_AT) / Math.log(HELIX_AT / FLAT_AT))));
     }
-    const now = (bpp > 2500 && vis.length > 60) ? 'crowd' : deep ? 'molecule' : ppb >= 9 ? 'letters' : ppb >= 1 ? 'stripes' : bpp < 600 ? 'parts' : 'genes';
+    const now: Stage = (bpp > 2500 && vis.length > 60) ? 'crowd' : deep ? 'molecule' : ppb >= 9 ? 'letters' : ppb >= 1 ? 'stripes' : bpp < 600 ? 'parts' : 'genes';
     if (now !== stage) {
       stage = now;
       const [title, what, why, next] = STAGES[now];
@@ -260,27 +269,28 @@ export async function showChromosome(view, m, c, params) {
           el('dt', {}, 'Try this'), el('dd', {}, next)),
         el('p', { class: 'fine yard' }));
     }
-    guide.querySelector('.yard').textContent =
+    const yard = guide.querySelector('.yard');
+    if (yard) yard.textContent =
       `For scale: if each letter were one millimetre wide, this view would be ${stretch(e - s)} across and the whole chromosome ${stretch(c.length)}.`;
     const inside = deep ? vis.filter((gn) => gn.s <= (s + e) / 2 && gn.e > (s + e) / 2).map((gn) => gn.n).slice(0, 2).join(' and ') : '';
-    where.textContent = `Showing ${span(e - s)}: position ${fmt(s + 1)} to ${fmt(e)} of ${fmt(c.length)}${inside ? `, inside the gene ${inside}` : ''}`;
+    where.textContent = `Showing ${span(e - s)}: position ${fmt(s + 1)} to ${fmt(e)} of ${fmt(c.length)}${inside !== '' ? `, inside the gene ${inside}` : ''}`;
     canvas.setAttribute('aria-label', `${chromLabel(c)}, ${where.textContent}. ${vis.length} genes in view.`);
     pin.style.top = `${Math.min(100, Math.max(0, ((top - Math.log10(e - s)) / (top - bottom)) * 100))}%`;
   }
 
-  function showCard(gn) {
+  function showCard(gn: Gene | null): void {
     selected = gn;
     if (!gn) { put(card, el('p', { class: 'hint' }, 'Choose a gene on the track to see what it is.')); return; }
     const [, what] = kindOf(gn);
     put(card, 
-      el('h2', {}, gn.n), el('p', {}, gn.d || 'No description in the annotation.'),
+      el('h2', {}, gn.n), el('p', {}, gn.d !== '' ? gn.d : 'No description in the annotation.'),
       el('p', { class: 'fine' }, `${span(gn.e - gn.s)} long, ${what}, read ${gn.st > 0 ? 'left to right' : 'right to left'}.`),
       el('p', {}, el('a', { class: 'go', href: link(m.slug, c.name, gn.n) }, `Open ${gn.n}`),
         el('button', { type: 'button', onclick: () => { const pad = (gn.e - gn.s) * 0.15 + 20; go(gn.s - pad, gn.e + pad); } }, 'Fit to screen')));
   }
-  const hit = (ev) => {
+  const hit = (ev: MouseEvent): Gene | null => {
     const r = canvas.getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top;
-    return boxes.find((b) => px >= b.x0 && px <= b.x1 && py >= b.y0 && py <= b.y1)?.gene || null;
+    return boxes.find((b) => px >= b.x0 && px <= b.x1 && py >= b.y0 && py <= b.y1)?.gene ?? null;
   };
 
   // ----- interaction -----
@@ -290,22 +300,22 @@ export async function showChromosome(view, m, c, params) {
     if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) { const d = ev.deltaX * (e - s) / W; go(s + d, e + d); }
     else zoom(Math.exp(ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0022)), (ev.clientX - r.left) / W);
   }, { passive: false });
-  const pts = new Map();
+  const pts = new Map<number, number>();
   let moved = 0, pinch = 0;
   canvas.addEventListener('pointerdown', (ev) => { canvas.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, ev.clientX); moved = 0; pinch = 0; });
   canvas.addEventListener('pointermove', (ev) => {
     if (!pts.has(ev.pointerId)) { canvas.style.cursor = hit(ev) ? 'pointer' : 'grab'; return; }
-    const before = pts.get(ev.pointerId); pts.set(ev.pointerId, ev.clientX);
+    const before = pts.get(ev.pointerId) ?? ev.clientX; pts.set(ev.pointerId, ev.clientX);
     if (pts.size === 2) {
-      const [a, b] = [...pts.values()], d = Math.abs(a - b), r = canvas.getBoundingClientRect();
-      if (pinch && d > 10) zoom(pinch / d, ((a + b) / 2 - r.left) / W);
+      const [a = 0, b = 0] = [...pts.values()], d = Math.abs(a - b), r = canvas.getBoundingClientRect();
+      if (pinch > 0 && d > 10) zoom(pinch / d, ((a + b) / 2 - r.left) / W);
       pinch = d; moved = 99;
     } else {
       const dx = ev.clientX - before; moved += Math.abs(dx);
       const d = -dx * (e - s) / W; go(s + d, e + d);
     }
   });
-  const up = (ev) => {
+  const up = (ev: PointerEvent): void => {
     if (pts.delete(ev.pointerId) && moved < 4 && ev.type === 'pointerup') { showCard(hit(ev)); draw(); }
     pinch = 0;
   };
@@ -320,9 +330,9 @@ export async function showChromosome(view, m, c, params) {
     else return;
     ev.preventDefault();
   });
-  const onResize = () => { clamp(); draw(); };
+  const onResize = (): void => { clamp(); draw(); };
   window.addEventListener('resize', onResize);
 
-  showCard(null); clamp(); draw(); loadSeq();
+  showCard(null); clamp(); draw(); void loadSeq();
   return () => { window.removeEventListener('resize', onResize); clearTimeout(timer); helix?.destroy(); };
 }

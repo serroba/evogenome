@@ -2,19 +2,33 @@
 // Everything is drawn by our own renderer. Sizes are typical textbook values; shapes are simplified models.
 // The letters at the bottom are real: the first 60 of the human gene HBB (GRCh38, chromosome 11, 5,226,961 to 5,227,021, reverse strand).
 // Hand-written teaching text: NOT yet reviewed by a teacher or a biologist.
-import { el, put, fmt, remember } from './app.js';
-import { createStage, perspective } from './gl.js';
-import { codonTable, AMINO } from './genetics.js';
-import * as data from './data.js';
+import { el, put, fmt, remember, hex } from './ui.ts';
+import { createStage, perspective, type DrawOptions, type Stage } from './gl.ts';
+import { codonTable, AMINO, type Group } from './genetics.ts';
+import * as data from './data.ts';
+import { arr, int, num, obj, str, tuple, type Infer } from './check.ts';
+
+type V3 = [number, number, number];
+type RGB = [number, number, number];
+
+/** xs[i], or a loud error if i is out of range (only used where the index is known to be inside). */
+function nth<T>(xs: readonly T[], i: number): T {
+  const x = xs[i];
+  if (x === undefined) throw new RangeError(`index ${String(i)} is outside a list of ${String(xs.length)}`);
+  return x;
+}
 
 const HBB = 'ATGGTGCATCTGACTCCTGAGGAGAAGTCTGCCGTTACTGCCCTGTGGGGCAAGGTGAACG';
-const PAIR = { A: 'T', T: 'A', C: 'G', G: 'C' };
+const PAIR: Readonly<Record<string, string>> = { A: 'T', T: 'A', C: 'G', G: 'C' };
+const pairOf = (b: string): string => PAIR[b] ?? 'N';
 const GAME = [25, 26, 27, 28, 29, 30];          // the partners the student fills in
 const RISE = 0.34, TWIST = (2 * Math.PI) / 10.5, GROOVE = (140 * Math.PI) / 180, FOV = (30 * Math.PI) / 180;
 const W_MAX = 125000, W_MIN = 5.6;              // width of the view, in millionths of a millimetre (nanometres)
 
 // One new idea per stop. `w` is how wide the view is at that stop.
-const STOPS = [
+// `play` marks the steps that play out on their own; `quiz` puts a question in place of `try`.
+interface Stop { w: number; name: string; size: string; see: string; why: string; try: string | null; play?: boolean; quiz?: boolean }
+const STOPS: readonly Stop[] = [
   { w: 110000, name: 'One cell', size: '0.06 mm across',
     see: 'A model of one cell from the inside of your cheek, the kind a cotton swab picks up. The dotted skin is its outer wall, cut open so you can look in. The purple ball is its nucleus.',
     why: 'A real cheek cell is flatter than this and crowded with machinery. Almost all of that is left out, so that one thing stands out: the nucleus, where the instructions for building you are kept. The small yellow rods are the cell\'s power stations.',
@@ -70,38 +84,51 @@ const STOPS = [
       + 'Both molecules are real, placed as they sit in a crystal of sickle haemoglobin (Protein Data Bank entry 2HBS). The long fibres are not shown.',
     try: 'Drag to turn the pair until you find the spot where the two molecules touch. One letter out of about three billion made that difference.' },
 ];
-const ZOOM = STOPS.findIndex((s) => s.play);
-const K_CHAINS = (prot) => prot.sickle.chains.slice(4);     // the second molecule in the sickle crystal     // how many stops are zoom levels
+const ZOOM = STOPS.findIndex((s) => s.play === true);     // how many stops are zoom levels
 
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const lerp = (a, b, t) => a + (b - a) * t;
-const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-const css = (name) => hex(getComputedStyle(document.documentElement).getPropertyValue(name).trim());
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const len = (a) => Math.hypot(a[0], a[1], a[2]);
-const unit = (a) => mul(a, 1 / (len(a) || 1));
-function rng(seed) {   // small repeatable random numbers, so the model looks the same on every visit
+// Haemoglobin structures (pipeline/build_structures.py): alpha-carbon positions, flat x y z, and the haem irons.
+const v3 = tuple(num, num, num);
+const structureSchema = obj({
+  chains: arr(obj({ id: str, start: int, seq: str, ca: arr(num) })),
+  hemes: arr(obj({ chain: str, fe: v3, normal: v3 })),
+});
+type Heme = Infer<typeof structureSchema>['hemes'][number];
+interface Chain { id: string; start: number; seq: string; pts: V3[]; beta: boolean }
+interface Molecule { chains: Chain[]; hemes: Heme[] }
+interface Protein { normal: Molecule; sickle: Molecule }
+const K_CHAINS = (prot: Protein): Chain[] => prot.sickle.chains.slice(4);     // the second molecule in the sickle crystal
+
+const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const css = (name: string): RGB => hex(getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+const mix = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = (a: V3): number => Math.hypot(a[0], a[1], a[2]);
+const unit = (a: V3): V3 => { const l = len(a); return mul(a, 1 / (l === 0 ? 1 : l)); };
+function rng(seed: number): () => number {   // small repeatable random numbers, so the model looks the same on every visit
   return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
 // ---------- the model, built once, in nanometres, centred on the spot we zoom into ----------
-const CELL = { c: [7000, -3000, 0], r: [30000, 21000, 12000] }, NUCLEUS = 4000;
-function buildModel(col) {
-  const rnd = rng(11), ball = () => unit([rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1]);
-  const item = (out, a, b, r, c) => out.push(a[0], a[1], a[2], b[0], b[1], b[2], r, c[0], c[1], c[2]);
-  const dots = (n, place, r, c) => { const out = [];
+const CELL: { c: V3; r: V3 } = { c: [7000, -3000, 0], r: [30000, 21000, 12000] }, NUCLEUS = 4000;
+interface Colours { ink: RGB; stain: RGB; A: RGB; C: RGB; G: RGB; T: RGB; skin: RGB; mito: RGB; spool: RGB; hidden: RGB; threads: RGB[] }
+type Model = Record<'skin' | 'mito' | 'shell' | 'threads' | 'chosen' | 'chosenJoints' | 'rope' | 'joints' | 'spools', Float32Array<ArrayBuffer>>;
+function buildModel(col: Colours): Model {
+  const rnd = rng(11), ball = (): V3 => unit([rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1]);
+  const item = (out: number[], a: V3, b: V3, r: number, c: RGB): void => { out.push(a[0], a[1], a[2], b[0], b[1], b[2], r, c[0], c[1], c[2]); };
+  const dots = (n: number, place: (d: V3) => V3, r: number, c: RGB): number[] => { const out: number[] = [];
     for (let i = 0; i < n; i++) { const y = 1 - (2 * (i + 0.5)) / n, q = Math.sqrt(1 - y * y), f = i * 2.39996;
       item(out, place([q * Math.cos(f), y, q * Math.sin(f)]), [0, 0, 0], r, c); }
     return out; };
 
   // the cell: its outer skin as dots, and a scatter of power stations
   const skin = dots(2600, (d) => add(CELL.c, [d[0] * CELL.r[0], d[1] * CELL.r[1], d[2] * CELL.r[2]]), 300, col.skin);
-  const mito = [];
+  const mito: number[] = [];
   while (mito.length < 90 * 10) {
     const d = mul(ball(), Math.cbrt(rnd()) * 0.86), p = add(CELL.c, [d[0] * CELL.r[0], d[1] * CELL.r[1], d[2] * CELL.r[2]]);
     if (len(p) < NUCLEUS + 2500) continue;
@@ -110,7 +137,7 @@ function buildModel(col) {
   const shell = dots(1100, (d) => mul(d, NUCLEUS), 70, col.stain);
 
   // 46 threads, each wandering inside its own patch of the nucleus. Thread 0 passes straight through the centre.
-  const walk = (from, dir, home, steps) => { const pts = [from]; let p = from;
+  const walk = (from: V3, dir: V3, home: V3, steps: number): V3[] => { const pts = [from]; let p = from;
     for (let i = 0; i < steps; i++) {
       dir = unit(add(add(mul(dir, 0.6), ball()), mul(sub(home, p), 0.9 / 1300)));
       p = add(p, mul(dir, 300));
@@ -118,30 +145,33 @@ function buildModel(col) {
       pts.push(p);
     }
     return pts; };
-  const round = (pts) => { const out = [pts[0]];           // cut the corners off a zigzag path
-    for (let i = 1; i < pts.length; i++) out.push(add(mul(pts[i - 1], 0.75), mul(pts[i], 0.25)), add(mul(pts[i - 1], 0.25), mul(pts[i], 0.75)));
-    return [...out, pts[pts.length - 1]]; };
-  const threads = [], chosen = [], chosenJoints = [], THREAD = 5.5;   // the thread is the beaded string, 11 across
+  const round = (pts: V3[]): V3[] => { const out = [nth(pts, 0)];           // cut the corners off a zigzag path
+    for (let i = 1; i < pts.length; i++) {
+      const a = nth(pts, i - 1), b = nth(pts, i);
+      out.push(add(mul(a, 0.75), mul(b, 0.25)), add(mul(a, 0.25), mul(b, 0.75)));
+    }
+    return [...out, nth(pts, pts.length - 1)]; };
+  const threads: number[] = [], chosen: number[] = [], chosenJoints: number[] = [], THREAD = 5.5;   // the thread is the beaded string, 11 across
   const one = [...round(round(walk([-400, 0, 0], [-1, 0, 0], [-500, 300, 0], 45))).reverse(), ...round(round(walk([400, 0, 0], [1, 0, 0], [500, -300, 0], 45)))];
-  for (let i = 1; i < one.length; i++) { item(chosen, one[i - 1], one[i], THREAD, col.stain); item(chosenJoints, one[i], [0, 0, 0], THREAD, col.stain); }
+  for (let i = 1; i < one.length; i++) { item(chosen, nth(one, i - 1), nth(one, i), THREAD, col.stain); item(chosenJoints, nth(one, i), [0, 0, 0], THREAD, col.stain); }
   for (let t = 1; t < 46; t++) {
-    let home; do { home = mul(ball(), Math.cbrt(rnd()) * 3000); } while (len(home) < 900);
-    const pts = round(walk(home, ball(), home, 70)), c = col.threads[t % col.threads.length];
-    for (let i = 1; i < pts.length; i++) item(threads, pts[i - 1], pts[i], THREAD, c);
+    let home: V3; do { home = mul(ball(), Math.cbrt(rnd()) * 3000); } while (len(home) < 900);
+    const pts = round(walk(home, ball(), home, 70)), c = nth(col.threads, t % col.threads.length);
+    for (let i = 1; i < pts.length; i++) item(threads, nth(pts, i - 1), nth(pts, i), THREAD, c);
   }
 
   // beads on a string: DNA wound 1.65 times round each spool, left-handed, then on to the next
-  const R = 4.2, TURNS = 1.65, PITCH = 2.7, rope = [], joints = [], spools = [];
-  const half = [[0, 0, 0]];                                  // the rope's path for x > 0; the other half is its mirror image
-  let exit = [0, 0, 0], exitDir = [1, 0, 0];
+  const R = 4.2, TURNS = 1.65, PITCH = 2.7, rope: number[] = [], joints: number[] = [], spools: number[] = [];
+  const half: V3[] = [[0, 0, 0]];                                  // the rope's path for x > 0; the other half is its mirror image
+  let exit: V3 = [0, 0, 0], exitDir: V3 = [1, 0, 0];
   for (let k = 1; k <= 44; k++) {
-    const c = [9 + 15.5 * (k - 1), R + (k % 2 ? 0 : -11) + 32 * Math.sin(0.19 * (k - 1)), 28 * Math.sin(0.13 * (k - 1)) + (k > 1 ? (rnd() - 0.5) * 8 : 0)];
-    const a = k === 1 ? [0, 0, 1] : unit([(rnd() - 0.5) * 0.9, (rnd() - 0.5) * 0.9, 1]);
+    const c: V3 = [9 + 15.5 * (k - 1), R + (k % 2 !== 0 ? 0 : -11) + 32 * Math.sin(0.19 * (k - 1)), 28 * Math.sin(0.13 * (k - 1)) + (k > 1 ? (rnd() - 0.5) * 8 : 0)];
+    const a: V3 = k === 1 ? [0, 0, 1] : unit([(rnd() - 0.5) * 0.9, (rnd() - 0.5) * 0.9, 1]);
     const u = unit(cross([0, 1, 0], a)), v = cross(a, u);
-    let phi;
+    let phi: number;
     if (k === 1) { phi = -Math.PI / 2; c[2] = (-PITCH * TURNS) / 2; }      // enters at the bottom, heading along x, exactly at (9, 0, 0)
     else { const P = sub(exit, c), pu = dot(P, u), pv = dot(P, v); phi = Math.atan2(pv, pu) + Math.acos(Math.min(1, R / Math.hypot(pu, pv))); }
-    const at = (f) => { const th = phi + f * TURNS * 2 * Math.PI;
+    const at = (f: number): V3 => { const th = phi + f * TURNS * 2 * Math.PI;
       return add(c, add(add(mul(u, R * Math.cos(th)), mul(v, R * Math.sin(th))), mul(a, PITCH * TURNS * (0.5 - f)))); };
     const entry = at(0), entryDir = unit(sub(at(0.02), entry)), d = len(sub(entry, exit)) * 0.45;
     for (let i = 1; i < 7; i++) {                             // the stretch between spools, as a smooth curve
@@ -153,15 +183,16 @@ function buildModel(col) {
     for (const s of [1, -1]) item(spools, [s * (c[0] - a[0] * 2.5), s * (c[1] - a[1] * 2.5), c[2] - a[2] * 2.5], [s * (c[0] + a[0] * 2.5), s * (c[1] + a[1] * 2.5), c[2] + a[2] * 2.5], 3.2, col.spool);
   }
   for (const s of [1, -1]) for (let i = 1; i < half.length; i++) {
-    const p = [s * half[i - 1][0], s * half[i - 1][1], half[i - 1][2]], q = [s * half[i][0], s * half[i][1], half[i][2]];
+    const h0 = nth(half, i - 1), h1 = nth(half, i);
+    const p: V3 = [s * h0[0], s * h0[1], h0[2]], q: V3 = [s * h1[0], s * h1[1], h1[2]];
     item(rope, p, q, 1, col.ink); item(joints, q, [0, 0, 0], 1, col.ink);
   }
-  const f32 = (a) => new Float32Array(a);
+  const f32 = (a: number[]): Float32Array<ArrayBuffer> => new Float32Array(a);
   return { skin: f32(skin), mito: f32(mito), shell: f32(shell), threads: f32(threads), chosen: f32(chosen), chosenJoints: f32(chosenJoints),
     rope: f32(rope), joints: f32(joints), spools: f32(spools) };
 }
 
-const LABELS = [   // [where, text, shown while the view is between these widths]
+const LABELS: readonly [V3, string, number, number][] = [   // [where, text, shown while the view is between these widths]
   [[CELL.c[0] - CELL.r[0], CELL.c[1], 0], 'outer skin of the cell', 30000, 1e9],
   [[0, NUCLEUS, 0], 'nucleus', 7000, 1e9],
   [[0, 0, 0], 'chromosome 11', 700, 5000],
@@ -171,86 +202,90 @@ const LABELS = [   // [where, text, shown while the view is between these widths
   [[1.2, 0, 0], 'rung', 8.6, 15],
 ];
 
-function widthText(w) {
+function widthText(w: number): string {
   if (w >= 1e5) return `${(w / 1e6).toFixed(2)} mm`;
   if (w >= 1e3) return `${fmt(w / 1e3)} thousandths of a millimetre`;
   return `${w >= 20 ? fmt(w) : w.toFixed(1)} millionths of a millimetre`;
 }
-function times(n) {
+function times(n: number): string {
   const r = Number(n.toPrecision(1));
   return r >= 1e6 ? `${fmt(r / 1e6)} million` : fmt(r);
 }
 
-export function showJourney(view, params) {
+export function showJourney(view: HTMLElement, params: URLSearchParams): (() => void) | null {
   const canvas = el('canvas', { class: 'helix', tabindex: '0', role: 'img' });
   const over = el('canvas', { class: 'helixover', 'aria-hidden': 'true' });
   const where = el('p', { class: 'where', 'aria-live': 'polite' });
   const panel = el('section', { class: 'step', 'aria-live': 'polite' });
   const rail = el('div', { class: 'rail' }), nav = el('span', { class: 'stepnav' });
-  const btn = (label, title, fn) => el('button', { type: 'button', title, onclick: fn }, label);
+  const btn = (label: string, title: string, fn: () => void): HTMLButtonElement => el('button', { type: 'button', title, onclick: fn }, label);
   put(view,
     el('section', { class: 'intro tight' },
       el('h1', {}, 'What is inside you?'),
       el('p', {}, 'Start with one cell from your cheek and zoom in. Each step uncovers one new thing, until you are reading the letters of your own DNA.')),
     el('div', { class: 'stage long' }, rail,
       el('div', { class: 'trackwrap' },
-        el('div', { class: 'controls' }, where, btn('+', 'Zoom in a little (+)', () => nudge(-0.25)), btn('−', 'Zoom out a little (-)', () => nudge(0.25)), nav),
+        el('div', { class: 'controls' }, where, btn('+', 'Zoom in a little (+)', () => { nudge(-0.25); }), btn('−', 'Zoom out a little (-)', () => { nudge(0.25); }), nav),
         el('div', { class: 'helixwrap journey' }, canvas, over))),
     panel);
 
-  let stage = null;
-  try { stage = createStage(canvas); } catch (e) { console.warn(e); }
-  if (!stage) {
+  let made: Stage | null = null;
+  try { made = createStage(canvas); } catch (e) { console.warn(e); }
+  const flatCtx = over.getContext('2d');
+  if (!made || !flatCtx) {
     put(panel, el('p', { class: 'warn' }, 'This zoom needs WebGL2, which this browser does not offer. You can still ',
       el('a', { href: '#/genomes' }, 'explore the real genomes'), '.'));
     return null;
   }
+  const stage = made, g2 = flatCtx;
 
-  const col = { ink: css('--ink'), stain: css('--stain'), A: css('--A'), C: css('--C'), G: css('--G'), T: css('--T'),
+  const col: Colours = { ink: css('--ink'), stain: css('--stain'), A: css('--A'), C: css('--C'), G: css('--G'), T: css('--T'),
     skin: hex('#7d9188'), mito: hex('#d9b25c'), spool: hex('#b9a0c8'), hidden: hex('#c9d3cc'),
     threads: ['#c9b9d4', '#b9c4d6', '#c4cfc0', '#d6c3bd', '#bfc9cf'].map(hex) };
   const model = buildModel(col);
   const inkCss = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const g2 = over.getContext('2d');
-  const solved = new Set();
+  const solved = new Set<number>();
+  const baseCol = (b: string): RGB => (b === 'A' ? col.A : b === 'C' ? col.C : b === 'G' ? col.G : b === 'T' ? col.T : col.hidden);
   const logs = STOPS.slice(0, ZOOM).map((s) => Math.log10(s.w));
-  let prot = null;        // haemoglobin: normal (2HHB) and sickle (2HBS, laid on top of it)
-  Promise.all(['2HHB', '2HBS'].map((id) => data.optionalJson(`structures/${id}.json`))).then(([n, k]) => {
+  let prot: Protein | null = null;        // haemoglobin: normal (2HHB) and sickle (2HBS, laid on top of it)
+  void Promise.all(['2HHB', '2HBS'].map((id) => data.optionalJson(`structures/${id}.json`, structureSchema))).then(([n, k]) => {
     if (!n || !k) return;
-    const pts = (c) => Array.from({ length: c.ca.length / 3 }, (_, i) => c.ca.slice(i * 3, i * 3 + 3));
-    const prep = (x) => ({ chains: x.chains.map((c) => ({ ...c, pts: pts(c), beta: c.seq.startsWith('VHL') })), hemes: x.hemes });
+    const pts = (ca: number[]): V3[] => Array.from({ length: Math.floor(ca.length / 3) }, (_, i): V3 => [nth(ca, i * 3), nth(ca, i * 3 + 1), nth(ca, i * 3 + 2)]);
+    const prep = (x: Infer<typeof structureSchema>): Molecule => ({
+      chains: x.chains.map((c) => ({ id: c.id, start: c.start, seq: c.seq, pts: pts(c.ca), beta: c.seq.startsWith('VHL') })), hemes: x.hemes });
     prot = { normal: prep(n), sickle: prep(k) }; dirty = true;
   });
-  const AA = HBB.slice(0, 21).match(/.../g).map((c) => codonTable(1)[c]);
-  const AA_COL = { oily: hex('#c98a00'), watery: hex('#1f9d55'), plus: hex('#2466d6'), minus: hex('#d63a3a'), special: hex('#5c6f66') };
+  const AA = (HBB.slice(0, 21).match(/.../g) ?? []).map((c) => codonTable(1)[c] ?? 'X');
+  const AA_COL: Record<Group, RGB> = { oily: hex('#c98a00'), watery: hex('#1f9d55'), plus: hex('#2466d6'), minus: hex('#d63a3a'), special: hex('#5c6f66'), stop: hex('#5c6f66') };
+  const aaColour = (a: string): RGB => AA_COL[AMINO[a]?.[2] ?? 'special'];
 
-  let proc = -1, p = 1, lw = logs[0], target = null, pitch = 0.45, yaw = 0, clock = 0, last = 0, raf = 0, dirty = true, stop = -1;
-  if (params.has('w')) lw = Math.log10(+params.get('w'));
-  else if (params.has('stop')) { const i = Math.min(STOPS.length, Math.max(1, +params.get('stop'))) - 1; lw = logs[Math.min(i, ZOOM - 1)]; if (i >= ZOOM) { proc = i; if (params.has('p')) p = Math.min(1, Math.max(0, +params.get('p'))); } }
+  let proc = -1, p = 1, lw = nth(logs, 0), target: number | null = null, pitch = 0.45, yaw = 0, clock = 0, last = 0, raf = 0, dirty = true, stop = -1;
+  if (params.has('w')) lw = Math.log10(Number(params.get('w')));
+  else if (params.has('stop')) { const i = Math.min(STOPS.length, Math.max(1, Number(params.get('stop')))) - 1; lw = nth(logs, Math.min(i, ZOOM - 1)); if (i >= ZOOM) { proc = i; if (params.has('p')) p = Math.min(1, Math.max(0, Number(params.get('p')))); } }
 
   // ----- the depth gauge: one mark per stop, evenly spaced -----
   const pin = el('div', { class: 'pin' });
   rail.append(el('div', { class: 'railtitle' }, 'How far in you are'),
     el('div', { class: 'railbody' }, pin, STOPS.map((s, i) => el('button', {
-      type: 'button', class: 'mark', style: `top:${(i / (STOPS.length - 1)) * 100}%`, onclick: () => goTo(i),
+      type: 'button', class: 'mark', style: `top:${(i / (STOPS.length - 1)) * 100}%`, onclick: () => { goTo(i); },
     }, el('b', {}, s.name), el('span', {}, s.size)))));
 
-  function goTo(i) {
+  function goTo(i: number): void {
     i = Math.min(STOPS.length - 1, Math.max(0, i));
     if (i >= ZOOM + 2 && proc < ZOOM + 2) { pitch = 0.25; yaw = 0; clock = 0; }
-    if (i >= ZOOM) { p = i > proc ? 0 : 1; proc = i; lw = logs[ZOOM - 1]; target = null; dirty = true; return; }
+    if (i >= ZOOM) { p = i > proc ? 0 : 1; proc = i; lw = nth(logs, ZOOM - 1); target = null; dirty = true; return; }
     proc = -1;
-    if (calm) { lw = logs[i]; target = null; } else target = logs[i];
+    if (calm) { lw = nth(logs, i); target = null; } else target = nth(logs, i);
     dirty = true;
   }
-  function nudge(d) {
+  function nudge(d: number): void {
     if (proc >= 0) { if (d <= 0) return; proc = -1; }   // zooming out leaves the played steps
     target = null; lw = Math.min(Math.log10(W_MAX), Math.max(Math.log10(W_MIN), lw + d)); dirty = true; }
 
-  function showStop(i) {
+  function showStop(i: number): void {
     stop = i;
-    const s = STOPS[i], lastStop = i === STOPS.length - 1;
+    const s = nth(STOPS, i), lastStop = i === STOPS.length - 1;
     history.replaceState(null, '', `#/cell?stop=${i + 1}`);
     remember('cell', i, STOPS.length, s.name);
     canvas.setAttribute('aria-label', `3D model, step ${i + 1} of ${STOPS.length}: ${s.name}. ${s.see}`);
@@ -260,48 +295,49 @@ export function showJourney(view, params) {
       el('div', { class: 'guide' }, el('dl', {},
         el('dt', {}, 'What you are looking at'), el('dd', {}, s.see),
         el('dt', {}, 'Why it is drawn this way'), el('dd', {}, s.why),
-        el('dt', {}, 'Try this'), el('dd', {}, s.quiz ? quiz() : s.try || game()))),
+        el('dt', {}, 'Try this'), el('dd', {}, s.quiz === true ? quiz() : s.try ?? game()))),
       lastStop ? onward() : null);
     put(nav,
-      i > 0 ? btn('Back', `Back to: ${STOPS[i - 1].name}`, () => goTo(i - 1)) : null,
-      s.play ? btn('Play again', 'Play this step again', () => { p = 0; dirty = true; }) : null,
-      lastStop ? null : el('button', { type: 'button', class: 'go', onclick: () => goTo(i + 1) }, `Next: ${STOPS[i + 1].name}`));
+      i > 0 ? btn('Back', `Back to: ${nth(STOPS, i - 1).name}`, () => { goTo(i - 1); }) : null,
+      s.play === true ? btn('Play again', 'Play this step again', () => { p = 0; dirty = true; }) : null,
+      lastStop ? null : el('button', { type: 'button', class: 'go', onclick: () => { goTo(i + 1); } }, `Next: ${nth(STOPS, i + 1).name}`));
   }
 
   // ----- the last stop: fill in the hidden partners -----
-  function game() {
+  function game(): HTMLElement {
     const box = el('div', { class: 'pairgame' }), say = el('p', { class: 'hint' });
-    const render = (msg) => {
+    const render = (msg?: string): void => {
       const next = GAME.find((i) => !solved.has(i));
-      say.textContent = msg || '';
+      say.textContent = msg ?? '';
       put(box,
         el('p', {}, next == null
           ? 'Every rung is complete. You have just done what a cell does when it copies its DNA: it splits the ladder down the middle, and each half says exactly what the other half must be.'
           : 'Six letters in the bottom row are hidden. A only fits with T, and C only fits with G. Fill them in from left to right.'),
-        next == null ? null : el('p', { class: 'pairbuttons' }, 'Which letter faces ', el('strong', {}, HBB[next]), '? ',
+        next == null ? null : el('p', { class: 'pairbuttons' }, 'Which letter faces ', el('strong', {}, HBB.charAt(next)), '? ',
           ['A', 'T', 'C', 'G'].map((ch) => el('button', { type: 'button', class: `base ${ch}`, 'aria-label': ch, onclick: () => {
-            if (ch === PAIR[HBB[next]]) { solved.add(next); render('Yes.'); dirty = true; }
-            else render(`Not that one. The letter above is ${HBB[next]}, and ${HBB[next]} only fits with ${PAIR[HBB[next]]}.`);
+            const above = HBB.charAt(next);
+            if (ch === pairOf(above)) { solved.add(next); render('Yes.'); dirty = true; }
+            else render(`Not that one. The letter above is ${above}, and ${above} only fits with ${pairOf(above)}.`);
           } }, ch))),
         say);
     };
     render();
     return box;
   }
-  function quiz() {
+  function quiz(): HTMLElement {
     const box = el('div'), say = el('p', { class: 'hint', 'aria-live': 'polite' });
-    const answers = {
-      147: 'That would be one letter for each block. Count the letters under one bead in the picture.',
-      441: 'Yes: three letters for each of the 147 blocks. Add one more group of three that means stop, and you get 444, exactly the length of the part of HBB that spells the protein.',
-      '1,470': 'Too many. Count the letters under one bead in the picture.',
-    };
+    const answers: [string, string][] = [
+      ['147', 'That would be one letter for each block. Count the letters under one bead in the picture.'],
+      ['441', 'Yes: three letters for each of the 147 blocks. Add one more group of three that means stop, and you get 444, exactly the length of the part of HBB that spells the protein.'],
+      ['1,470', 'Too many. Count the letters under one bead in the picture.'],
+    ];
     put(box,
       el('p', {}, 'The chain this gene spells has 147 building blocks. How many letters does it take to spell them?'),
-      el('p', { class: 'pairbuttons' }, Object.keys(answers).map((k) => el('button', { type: 'button', onclick: () => { say.textContent = answers[k]; } }, k))),
+      el('p', { class: 'pairbuttons' }, answers.map(([k, answer]) => el('button', { type: 'button', onclick: () => { say.textContent = answer; } }, k))),
       say);
     return box;
   }
-  function onward() {
+  function onward(): HTMLElement {
     return el('div', { class: 'genecard onward' },
       el('h3', {}, 'From a cheek cell to one letter'),
       el('p', {}, 'You have followed the whole path: a cell, its nucleus, a chromosome, the DNA, its letters, the copy, the chain and the folded protein, and seen how changing one letter changes a life. '
@@ -313,9 +349,9 @@ export function showJourney(view, params) {
         el('a', { href: '#/genomes' }, 'Compare with other living things')));
   }
 
-  function frame(now) {
+  function frame(now: number): void {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+    const elapsed = (now - last) / 1000, dt = Math.min(0.05, Number.isNaN(elapsed) ? 0 : elapsed); last = now;
     if (target != null) { lw += (target - lw) * (1 - Math.exp(-dt * 3.2)); if (Math.abs(target - lw) < 0.003) { lw = target; target = null; } dirty = true; }
     const playing = proc >= 0;
     if (playing && p < 1) { p = calm ? 1 : Math.min(1, p + dt / 7); dirty = true; }
@@ -330,14 +366,14 @@ export function showJourney(view, params) {
     dirty = false;
 
     let near = playing ? proc : 0;
-    if (!playing) for (let i = 1; i < logs.length; i++) if (Math.abs(logs[i] - lw) < Math.abs(logs[near] - lw)) near = i;
+    if (!playing) for (let i = 1; i < logs.length; i++) if (Math.abs(nth(logs, i) - lw) < Math.abs(nth(logs, near) - lw)) near = i;
     if (near !== stop) showStop(near);
     let pos = playing ? proc : logs.length - 1;
-    if (!playing) for (let i = 0; i < logs.length - 1; i++) if (lw >= logs[i + 1]) { pos = i + (logs[i] - lw) / (logs[i] - logs[i + 1]); break; }
+    if (!playing) for (let i = 0; i < logs.length - 1; i++) { const a = nth(logs, i), b = nth(logs, i + 1); if (lw >= b) { pos = i + (a - lw) / (a - b); break; } }
     pin.style.top = `${(Math.max(0, pos) / (STOPS.length - 1)) * 100}%`;
 
-    const dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w) return;
+    const dpr = Math.min(2, devicePixelRatio > 0 ? devicePixelRatio : 1), w = canvas.clientWidth, h = canvas.clientHeight;
+    if (w === 0) return;
     for (const c of [canvas, over]) if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     where.textContent = `This picture is ${widthText(W)} wide: about ${times((w * 0.2646 * 1e6) / W)} times life size.`;
 
@@ -345,10 +381,10 @@ export function showJourney(view, params) {
     const rx = pitch * free, ry = (yaw + 0.28 * Math.sin(clock * 0.3) * big) * free + (inProtein ? clock * 0.25 : 0);
     const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry);
     const rot = [cy, 0, -sy, sy * sx, cx, cy * sx, sy * cx, -sx, cy * cx];
-    const turn = ([x, y, z]) => [cy * x + sy * sx * y + sy * cx * z, cx * y - sx * z, -sy * x + cy * sx * y + cy * cx * z];
+    const turn = ([x, y, z]: V3): V3 => [cy * x + sy * sx * y + sy * cx * z, cx * y - sx * z, -sy * x + cy * sx * y + cy * cx * z];
     const aspect = w / h, tan = Math.tan(FOV / 2), dist = W / 2 / (tan * aspect), npp = W / w;
-    const base = { proj: perspective(FOV, aspect, dist * 0.05, dist * 40), dist, fog: [1, 1, 1], rot, keep: true, fogMax: 0.85 };
-    const layer = (alpha, o) => { if (alpha > 0.01) stage.draw({ ...base, alpha, ...o }); };
+    const base: DrawOptions = { proj: perspective(FOV, aspect, dist * 0.05, dist * 40), dist, depth: 1, fog: [1, 1, 1], rot, keep: true, fogMax: 0.85 };
+    const layer = (alpha: number, o: Partial<DrawOptions>): void => { if (alpha > 0.01) stage.draw({ ...base, alpha, ...o }); };
     stage.draw({ ...base, keep: false });
 
     if (!playing) layer(smooth(9000, 32000, W), { beads: model.skin, rods: model.mito, front: 0, depth: 26000, minR: 1.3 * npp });
@@ -360,74 +396,79 @@ export function showJourney(view, params) {
     if (!playing) layer((1 - smooth(330, 700, W)) * smooth(12, 22, W), { rods: model.rope, beads: model.joints, front: 0.4 * W, depth: 0.9 * W, minR: 0.7 * npp });
 
     // the ladder itself: real letters, twisted, or ironed flat to read
-    const inHelix = 1 - smooth(14, 28, W), letters = [], marks = [];
+    // letters: [where, letter, colour, opacity]; marks: [where, name, -1 pointer from below | 0 just above | 1 pointer from above]
+    const inHelix = 1 - smooth(14, 28, W), letters: [V3, string, string, number?][] = [], marks: [V3, string, number][] = [];
+    interface Bag { beads: number[]; rods: number[] }
+    const bag = (): Bag => ({ beads: [], rods: [] });
     if (inProtein && prot) {
       // haemoglobin: one chain folds, three join it with their haem discs; then Glu becomes Val and a second molecule sticks on
       const fold = fold10 ? smooth(0, 0.6, p) : 1, others = fold10 ? smooth(0.6, 0.9, p) : 1;
       const swap = sick11 ? smooth(0, 0.25, p) : 0, arrive = sick11 ? smooth(0.3, 0.85, p) : 0, second = sick11 ? smooth(0.3, 0.42, p) : 0;
-      const mix = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
       const MUTED = { alpha: hex('#c9b9d4'), beta: hex('#b9c4d6') }, HAEM = hex('#8e1b1b'), IRON = hex('#d9822b');
-      const chainInto = (out, pts, c, shift, own) => {
-        let prev = null;
+      const chainInto = (out: Bag, pts: V3[], c: Chain, shift: V3, own: boolean): void => {
+        let prev: V3 | null = null;
         pts.forEach((P0, k) => {
           const P = add(P0, shift), six = c.beta && k + c.start === 6;
-          const colour = own || six ? AA_COL[AMINO[c.seq[k]][2]] : c.beta ? MUTED.beta : MUTED.alpha;
+          const colour = own || six ? aaColour(c.seq.charAt(k)) : c.beta ? MUTED.beta : MUTED.alpha;
           out.beads.push(...P, 0, 0, 0, six ? lerp(0.3, 0.42, swap) : 0.14, ...colour);
           if (prev && len(sub(P, prev)) < 0.45) out.rods.push(...prev, ...P, 0.06, ...col.ink);
           prev = P;
         });
       };
-      const hemesInto = (out, list, shift) => list.forEach((hm) => {
+      const hemesInto = (out: Bag, list: readonly { fe: V3; normal: V3 }[], shift: V3): void => { list.forEach((hm) => {
         const F = add(hm.fe, shift), n = hm.normal;
         out.rods.push(...sub(F, mul(n, 0.05)), ...add(F, mul(n, 0.05)), 0.45, ...HAEM);
         out.beads.push(...F, 0, 0, 0, 0.13, ...IRON);
-      });
-      const c2 = K_CHAINS(prot), mid2 = mul(c2.flatMap((c) => c.pts).reduce(add, [0, 0, 0]), 1 / c2.reduce((n, c) => n + c.pts.length, 0));
+      }); };
+      const origin: V3 = [0, 0, 0];
+      const c2 = K_CHAINS(prot), mid2 = mul(c2.flatMap((c) => c.pts).reduce((a, b) => add(a, b), origin), 1 / c2.reduce((n, c) => n + c.pts.length, 0));
       const zero = mul(mid2, -0.5 * arrive);
       const N = prot.normal, K = prot.sickle, depth = { depth: W * 0.7, fogMax: 0.45, minR: 1.2 * npp };
-      const one = { beads: [], rods: [] }, rest = { beads: [], rods: [] };
+      const one = bag(), rest = bag();
       N.chains.forEach((c, ci) => {
-        const pts = c.pts.map((P, k) => mix(P, K.chains[ci].pts[k], swap));
-        const sc = swap > 0.5 ? K.chains[ci] : c;
+        const kc = K.chains[ci];
+        const pts = c.pts.map((P, k) => mix(P, kc?.pts[k] ?? P, swap));
+        const sc = swap > 0.5 && kc ? kc : c;
         if (ci === 1) {
           const n = pts.length;
           chainInto(one, pts.map((P, k) => mix([(k - (n - 1) / 2) * 0.38, 0, 0], P, fold)), sc, zero, true);
           const six = pts[6 - c.start];
-          if (fold > 0.97) marks.push([add(mix([(6 - c.start - (n - 1) / 2) * 0.38, 0, 0], six, fold), zero), swap > 0.5 ? 'Val, was Glu' : 'Glu, from GAG', 1]);
+          if (fold > 0.97 && six) marks.push([add(mix([(6 - c.start - (n - 1) / 2) * 0.38, 0, 0], six, fold), zero), swap > 0.5 ? 'Val, was Glu' : 'Glu, from GAG', 1]);
         } else chainInto(rest, pts, sc, zero, false);
       });
-      hemesInto(rest, N.hemes.map((hm, i) => ({ fe: mix(hm.fe, K.hemes[i].fe, swap), normal: hm.normal })), zero);
+      hemesInto(rest, N.hemes.map((hm, i) => ({ fe: mix(hm.fe, K.hemes[i]?.fe ?? hm.fe, swap), normal: hm.normal })), zero);
       layer(1, { ...one, ...depth });
       layer(others, { ...rest, ...depth });
-      if (fold10 && others > 0.9) marks.push([add(N.hemes[1].fe, zero), 'haem: carries oxygen', -1]);
+      const haem = N.hemes[1];
+      if (fold10 && others > 0.9 && haem) marks.push([add(haem.fe, zero), 'haem: carries oxygen', -1]);
       if (second > 0.01) {
-        const two = { beads: [], rods: [] }, shift = add(zero, mul(unit(mid2), 9 * (1 - arrive)));
-        c2.forEach((c) => chainInto(two, c.pts, c, shift, false));
+        const two = bag(), shift = add(zero, mul(unit(mid2), 9 * (1 - arrive)));
+        c2.forEach((c) => { chainInto(two, c.pts, c, shift, false); });
         hemesInto(two, K.hemes.slice(4), shift);
         layer(second, { ...two, ...depth });
-        const h = K.chains.find((c) => c.id === 'H');
-        if (arrive > 0.97 && h) marks.push([add(h.pts[6 - h.start], shift), 'its Val fits a pocket here', -1]);
+        const hc = K.chains.find((c) => c.id === 'H'), spot = hc?.pts[6 - hc.start];
+        if (arrive > 0.97 && spot) marks.push([add(spot, shift), 'its Val fits a pocket here', -1]);
       }
     } else if (playing && !inProtein) {
       // the ladder opens, a copy (RNA) grows along the bottom row, then the copy is read in threes
       const mid = lerp((HBB.length - 1) / 2, 10, smooth(0, 0.25, q8)), copyN = smooth(0.45, 0.95, q8) * 21;
       const fade = smooth(0, 0.3, q9), gap = smooth(0.3, 0.5, q9) * 0.3, aaN = smooth(0.5, 0.95, q9) * 7;
       const topY = 1 + 1.5 * unz, yc = lerp(0.75 * unz, 1.2, fade);
-      const X = (i) => (i - mid) * RISE + Math.floor(Math.min(i, 20) / 3) * gap - 3 * gap;
-      const dna = { beads: [], rods: [] }, rna = { beads: [], rods: [] };
-      let pa = null, pb = null, pr = null;
+      const X = (i: number): number => (i - mid) * RISE + Math.floor(Math.min(i, 20) / 3) * gap - 3 * gap;
+      const dna = bag(), rna = bag();
+      let pa: V3 | null = null, pb: V3 | null = null, pr: V3 | null = null;
       for (let i = 0; i < HBB.length; i++) {
-        const b = HBB[i], x = X(i), A = [x, topY - yc, 0], B = [x, -1 - yc, 0];
+        const b = HBB.charAt(i), x = X(i), A: V3 = [x, topY - yc, 0], B: V3 = [x, -1 - yc, 0];
         dna.beads.push(...A, 0, 0, 0, 0.17, ...col.ink, ...B, 0, 0, 0, 0.17, ...col.ink);
-        dna.rods.push(...A, x, topY - 0.94 - yc, 0, 0.135, ...col[b], ...B, x, -0.06 - yc, 0, 0.135, ...col[PAIR[b]]);
-        if (pa) dna.rods.push(...pa, ...A, 0.085, ...col.ink, ...pb, ...B, 0.085, ...col.ink);
+        dna.rods.push(...A, x, topY - 0.94 - yc, 0, 0.135, ...baseCol(b), ...B, x, -0.06 - yc, 0, 0.135, ...baseCol(pairOf(b)));
+        if (pa && pb) dna.rods.push(...pa, ...A, 0.085, ...col.ink, ...pb, ...B, 0.085, ...col.ink);
         pa = A; pb = B;
-        if (fade < 0.6) letters.push([[x, topY - 0.5 - yc, 0], b, '#fff', 1 - fade], [[x, -0.5 - yc, 0], PAIR[b], '#fff', 1 - fade]);
+        if (fade < 0.6) letters.push([[x, topY - 0.5 - yc, 0], b, '#fff', 1 - fade], [[x, -0.5 - yc, 0], pairOf(b), '#fff', 1 - fade]);
         const grow = Math.min(1, copyN - i);
         if (grow > 0) {
-          const R = [x, 1 - yc, 0];
+          const R: V3 = [x, 1 - yc, 0];
           rna.beads.push(...R, 0, 0, 0, 0.17 * grow, ...col.stain);
-          rna.rods.push(...R, x, 1 - 0.94 * grow - yc, 0, 0.135 * grow, ...col[b]);
+          rna.rods.push(...R, x, 1 - 0.94 * grow - yc, 0, 0.135 * grow, ...baseCol(b));
           if (pr) rna.rods.push(...pr, ...R, 0.085, ...col.stain);
           pr = R;
           if (grow > 0.6) letters.push([[x, 0.5 - yc, 0], b === 'T' ? 'U' : b, '#fff', 1]);
@@ -437,35 +478,35 @@ export function showJourney(view, params) {
       layer(1 - fade, { ...dna, depth: 3, fogMax: 0 });
       layer(1, { ...rna, depth: 3, fogMax: 0 });
       if (aaN > 0) {                                   // the chain of building blocks, one per group of three
-        const chain = { beads: [], rods: [] }; let prev = null;
+        const chain = bag(); let prev: V3 | null = null;
         for (let k = 0; k < Math.ceil(aaN); k++) {
-          const g = Math.min(1, aaN - k), P = [X(3 * k + 1), 2.3 - yc, 0], aa = AA[k];
-          chain.beads.push(...P, 0, 0, 0, 0.36 * g, ...AA_COL[AMINO[aa][2]]);
+          const g = Math.min(1, aaN - k), P: V3 = [X(3 * k + 1), 2.3 - yc, 0], aa = AA[k] ?? 'X';
+          chain.beads.push(...P, 0, 0, 0, 0.36 * g, ...aaColour(aa));
           if (prev) chain.rods.push(...prev, ...P, 0.09, ...col.ink);
           prev = P;
-          if (g > 0.5) marks.push([[P[0], P[1] + 0.25, 0], AMINO[aa][0], 0]);
+          if (g > 0.5) marks.push([[P[0], P[1] + 0.25, 0], AMINO[aa]?.[0] ?? '???', 0]);
         }
         layer(1, { ...chain, depth: 3, fogMax: 0 });
       }
     } else if (inHelix > 0.01) {
-      const beads = [], rods = [], tw = TWIST * (1 - t), off = lerp(GROOVE, Math.PI, t), mid = (HBB.length - 1) / 2, rung = lerp(0.1, 0.135, flat);
-      let pa = null, pb = null;
+      const beads: number[] = [], rods: number[] = [], tw = TWIST * (1 - t), off = lerp(GROOVE, Math.PI, t), mid = (HBB.length - 1) / 2, rung = lerp(0.1, 0.135, flat);
+      let pa: V3 | null = null, pb: V3 | null = null;
       for (let i = 0; i < HBB.length; i++) {
-        const base1 = HBB[i], hide = GAME.includes(i) && !solved.has(i), mate = PAIR[base1], a = (i - mid) * tw, x = (i - mid) * RISE;
-        const A = [x, Math.cos(a), Math.sin(a)], B = [x, Math.cos(a + off), Math.sin(a + off)];
-        const m1 = A.map((v, k) => lerp(v, B[k], 0.47)), m2 = A.map((v, k) => lerp(v, B[k], 0.53));
+        const base1 = HBB.charAt(i), hide = GAME.includes(i) && !solved.has(i), mate = pairOf(base1), a = (i - mid) * tw, x = (i - mid) * RISE;
+        const A: V3 = [x, Math.cos(a), Math.sin(a)], B: V3 = [x, Math.cos(a + off), Math.sin(a + off)];
+        const m1 = mix(A, B, 0.47), m2 = mix(A, B, 0.53);
         beads.push(...A, 0, 0, 0, 0.17, ...col.ink, ...B, 0, 0, 0, 0.17, ...col.ink);
-        rods.push(...A, ...m1, rung, ...col[base1], ...B, ...m2, rung, ...(hide && flat > 0.5 ? col.hidden : col[mate]));
-        if (pa) rods.push(...pa, ...A, 0.085, ...col.ink, ...pb, ...B, 0.085, ...col.ink);
+        rods.push(...A, ...m1, rung, ...baseCol(base1), ...B, ...m2, rung, ...(hide && flat > 0.5 ? col.hidden : baseCol(mate)));
+        if (pa && pb) rods.push(...pa, ...A, 0.085, ...col.ink, ...pb, ...B, 0.085, ...col.ink);
         pa = A; pb = B;
-        letters.push([A.map((v, k) => lerp(v, B[k], 0.25)), base1, '#fff'], [A.map((v, k) => lerp(v, B[k], 0.75)), hide ? '?' : mate, hide ? inkCss : '#fff']);
+        letters.push([mix(A, B, 0.25), base1, '#fff'], [mix(A, B, 0.75), hide ? '?' : mate, hide ? inkCss : '#fff']);
       }
       layer(inHelix, { beads, rods, depth: 1.3 + Math.abs(sy) * W * 0.5, fogMax: 0.5 });
     }
 
     // words and letters, drawn flat on top
     g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.clearRect(0, 0, w, h);
-    const scale = h / 2 / tan, px = (p) => { const [x, y, z] = turn(p); return [w / 2 + (x * scale) / (dist - z), h / 2 - (y * scale) / (dist - z)]; };
+    const scale = h / 2 / tan, px = (q: V3): [number, number] => { const [x, y, z] = turn(q); return [w / 2 + (x * scale) / (dist - z), h / 2 - (y * scale) / (dist - z)]; };
     g2.textAlign = 'center'; g2.textBaseline = 'middle';
     if (flat > 0.3) {
       const step = (RISE * scale) / dist;
@@ -479,8 +520,8 @@ export function showJourney(view, params) {
       const [x, y] = px(q);
       g2.globalAlpha = 1;
       const up = kind > 0 ? -1 : 1;                  // -1 points from below, so two nearby names do not collide
-      if (kind) { g2.beginPath(); g2.lineWidth = 1.5; g2.strokeStyle = inkCss; g2.moveTo(x, y + 4 * up); g2.lineTo(x, y + 20 * up); g2.stroke(); }
-      const ty = kind ? Math.min(h - 12, Math.max(12, y + 30 * up)) : y - 12;
+      if (kind !== 0) { g2.beginPath(); g2.lineWidth = 1.5; g2.strokeStyle = inkCss; g2.moveTo(x, y + 4 * up); g2.lineTo(x, y + 20 * up); g2.stroke(); }
+      const ty = kind !== 0 ? Math.min(h - 12, Math.max(12, y + 30 * up)) : y - 12;
       g2.lineWidth = 4; g2.strokeStyle = '#fff'; g2.strokeText(text, x, ty); g2.fillText(text, x, ty);
     }
     for (const [q, text, lo, hi] of playing ? [] : LABELS) {
@@ -496,20 +537,21 @@ export function showJourney(view, params) {
   }
 
   // ----- turning and zooming -----
-  let drag = null; const fingers = new Map();
+  let drag: [number, number] | null = null; const fingers = new Map<number, [number, number]>();
   canvas.addEventListener('pointerdown', (e) => { fingers.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => {
     if (!fingers.has(e.pointerId)) return;
     if (fingers.size === 2) {                                  // pinch
-      const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
+      const gap = (): number => { const [a, b] = [...fingers.values()]; if (!a || !b) return 1; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); return d === 0 ? 1 : d; };
       const before = gap(); fingers.set(e.pointerId, [e.clientX, e.clientY]); nudge(Math.log10(before / gap()));
       return;
     }
     fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (!drag) return;
     pitch += (e.clientY - drag[1]) * 0.01; yaw = Math.max(-1.2, Math.min(1.2, yaw + (e.clientX - drag[0]) * 0.008));
     drag = [e.clientX, e.clientY]; dirty = true;
   });
-  const drop = (e) => { fingers.delete(e.pointerId); drag = null; };
+  const drop = (e: PointerEvent): void => { fingers.delete(e.pointerId); drag = null; };
   canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); nudge(e.deltaY * (e.ctrlKey ? 0.006 : 0.0012)); }, { passive: false });
   canvas.addEventListener('keydown', (e) => {
