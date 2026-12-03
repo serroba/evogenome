@@ -143,6 +143,75 @@ fn for_each_index(shape: &[u64], mut f: impl FnMut(&[u64])) {
     }
 }
 
+/// Test helper: reads back a whole array written by `write_u32_array`, decoding chunks with the system gzip.
+/// Returns (shape, values in C order). Only understands the layout this module writes.
+#[cfg(test)]
+pub(crate) fn read_u32_array(dir: &Path) -> (Vec<u64>, Vec<u32>) {
+    let meta = fs::read_to_string(dir.join("zarr.json")).unwrap();
+    let list = |key: &str| -> Vec<u64> {
+        let i = meta.find(key).unwrap_or_else(|| panic!("{key} not in metadata")) + key.len();
+        let j = i + meta[i..].find(']').unwrap();
+        meta[i..j].split(',').map(|v| v.trim().parse().unwrap()).collect()
+    };
+    let shape = list("\"shape\":[");
+    // the first chunk_shape is the shard (the whole array), the second the inner chunk
+    let k = meta.find("\"codecs\":[").unwrap();
+    let inner = {
+        let key = "\"chunk_shape\":[";
+        let i = k + meta[k..].find(key).unwrap() + key.len();
+        let j = i + meta[i..].find(']').unwrap();
+        meta[i..j].split(',').map(|v| v.trim().parse::<u64>().unwrap()).collect::<Vec<_>>()
+    };
+    let fill = 0u32;
+    let grid: Vec<u64> = shape.iter().zip(&inner).map(|(s, c)| s.div_ceil(*c)).collect();
+    let n: u64 = shape.iter().product();
+    let mut out = vec![fill; n as usize];
+    let file = fs::read(dir.join("c").join(vec!["0"; shape.len()].join("/"))).unwrap();
+    let chunks: u64 = grid.iter().product();
+    for k in 0..chunks {
+        let r = |o: usize| u64::from_le_bytes(file[o..o + 8].try_into().unwrap());
+        let (off, len) = (r(k as usize * 16), r(k as usize * 16 + 8));
+        if off == u64::MAX {
+            continue;
+        }
+        let mut child = std::process::Command::new("gzip")
+            .arg("-dc")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        {
+            use std::io::Write;
+            child.stdin.take().unwrap().write_all(&file[off as usize..(off + len) as usize]).unwrap();
+        }
+        let raw = child.wait_with_output().unwrap().stdout;
+        let vals: Vec<u32> = raw.chunks(4).map(|b| u32::from_le_bytes(b.try_into().unwrap())).collect();
+        // chunk coordinates, then every element of the chunk that falls inside the array
+        let mut at = vec![0u64; grid.len()];
+        let mut rest = k;
+        for d in (0..grid.len()).rev() {
+            at[d] = rest % grid[d];
+            rest /= grid[d];
+        }
+        for (e, &v) in vals.iter().enumerate() {
+            let (mut rest, mut flat, mut inside) = (e as u64, 0u64, true);
+            let mut idx = vec![0u64; grid.len()];
+            for d in (0..grid.len()).rev() {
+                idx[d] = at[d] * inner[d] + rest % inner[d];
+                rest /= inner[d];
+            }
+            for d in 0..grid.len() {
+                inside &= idx[d] < shape[d];
+                flat = flat * shape[d] + idx[d];
+            }
+            if inside {
+                out[flat as usize] = v;
+            }
+        }
+    }
+    (shape, out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

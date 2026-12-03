@@ -12,7 +12,7 @@ ZARR="zarr==3.4.2"     # the reference Zarr implementation, to check our stores 
 COVERAGE="coverage==7.17.3"
 # Line coverage floors, per language. Raise them as tests are added; never lower them. The goal is 90 everywhere.
 MIN_TS=13
-MIN_RUST=64
+MIN_RUST=95
 MIN_PY=90
 # Rust coverage needs LLVM tools matching rustc. rustup has them (llvm-tools component); Homebrew's rust does not, so
 # use Homebrew's llvm of the same major version if it is there.
