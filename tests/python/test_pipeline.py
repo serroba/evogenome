@@ -87,5 +87,26 @@ class Relatives(unittest.TestCase):
         self.assertEqual(p["own_copies_differ_per_1000"], {"Altai": 0.5, "Denisova": 1.0})
 
 
+class Synteny(unittest.TestCase):
+    def test_blocks_are_split_at_window_edges(self):
+        s = fresh("build_synteny", tempfile.gettempdir())
+        lines = [
+            "##matrix=axtChain 16 90,-330",
+            "0 chr2 999001 1001000 chr2A 5 2004 + 1000",  # 2,000 letters across the first window edge
+            "ACGT",
+            "ACGT",
+            "",
+            "1 chr2 1500001 1500500 chr2B 1 500 - 100",
+            "2 chr2_gl000201_random 1 50 chr2B 1 50 + 1",  # unplaced pieces are ignored
+            "3 chr1 1 10 chrUn_NW_1 1 10 + 1",
+        ]
+        t = s.tally(lines)
+        self.assertEqual(t, {"2": {0: {"2A": 1000}, 1: {"2A": 1000, "2B": 500}}})
+        out = s.summarise(t)["2"]
+        self.assertEqual(out["windows"], 2)
+        self.assertEqual(out["bins"], [[["2A", 1000]], [["2A", 1000], ["2B", 500]]])
+        self.assertEqual(out["totals"], {"2A": 2000, "2B": 500})
+
+
 if __name__ == "__main__":
     unittest.main()
