@@ -48,6 +48,7 @@ function chunk(slug: string, chrom: string, i: number): Promise<string> {
     p = fetch(`${DATA}/${slug}/seq/${encodeURIComponent(chrom)}.seq`, {
       headers: { Range: `bytes=${String(i * CHUNK)}-${String((i + 1) * CHUNK - 1)}` },
     }).then((r) => {
+      if (!r.ok) throw new Error(`${slug}/seq/${chrom}.seq: ${String(r.status)}`);
       if (r.status !== 206) throw new Error('This server does not support partial file reads.');
       return r.text();
     }).catch((e: unknown) => { chunks.delete(key); throw e; });
