@@ -108,6 +108,8 @@ class Archaic(unittest.TestCase):
             json.dump(genes, f)
         with open(os.path.join(d, "build", "v0", "human", "seq", "1.seq"), "w") as f:
             f.write(SEQ)
+        with open(os.path.join(d, "build", "v0", "human", "meta.json"), "w") as f:
+            f.write("{}")
         self.vcf_dir = os.path.join(d, "raw", "mpi-eva", "VCF", "Altai")
         os.makedirs(self.vcf_dir)
         self.vcf = os.path.join(self.vcf_dir, "chr1_mq25_mapab100.vcf.gz")

@@ -32,6 +32,9 @@ import time
 from collections import defaultdict
 from urllib.parse import unquote
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves the script's own folder off the path
+import provenance  # noqa: E402
+
 DATA_DIR = os.environ.get("EVOGENOME_DATA_DIR", "/Volumes/home/evogenome-data")
 RAW = os.path.join(DATA_DIR, "raw", "ncbi")
 BUILD = os.path.join(DATA_DIR, "build", "v0")
@@ -414,7 +417,12 @@ def build(slug):
     src, out = os.path.join(RAW, cfg["dir"]), os.path.join(BUILD, slug)
     os.makedirs(os.path.join(out, "genes"), exist_ok=True)
     log(f"== {slug}: {cfg['dir']}")
-    header, chroms = read_report(find(src, "_assembly_report.txt"))
+    inputs = [find(src, s) for s in ("_assembly_report.txt", "_genomic.fna.gz", "_genomic.gff.gz", "_protein.faa.gz")]
+    if cfg.get("guide"):
+        inputs.append(
+            os.path.join(BUILD, cfg["guide"], "meta.json")
+        )  # whose gene lengths guided the choice of transcript
+    header, chroms = read_report(inputs[0])
 
     seqdir = os.path.join(out, "seq")
     if all(
@@ -462,6 +470,7 @@ def build(slug):
         source="NCBI RefSeq",
         source_dir=cfg["dir"],
         built_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        provenance=provenance.record(__file__, inputs, DATA_DIR),
         length=sum(c["length"] for c in chroms),
         genes=dict(counts),
         translation_check=stats,

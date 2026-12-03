@@ -29,6 +29,9 @@ import time
 import zlib
 from collections import Counter
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves the script's own folder off the path
+import provenance  # noqa: E402
+
 DATA_DIR = os.environ.get("EVOGENOME_DATA_DIR", "/Volumes/home/evogenome-data")
 BUILD = os.path.join(DATA_DIR, "build", "v0")
 VCF_DIR = os.path.join(DATA_DIR, "raw", "mpi-eva", "VCF")
@@ -220,6 +223,7 @@ def main():
     out = os.path.join(BUILD, "archaic", who)
     os.makedirs(out, exist_ok=True)
     human_genes, seq_handles, index = {}, {}, []
+    inputs = [os.path.join(BUILD, "human", "meta.json")]  # the human build the calls are laid onto
     try:
         for sym in GENES:
             res, why = build_gene(who, sym, human_genes, seq_handles)
@@ -229,6 +233,8 @@ def main():
             with open(os.path.join(out, sym + ".json"), "w") as f:
                 json.dump(res, f, separators=(",", ":"))
             index.append(sym)
+            vcf = os.path.join(VCF_DIR, who, f"chr{GENES[sym][0]}_mq25_mapab100.vcf.gz")
+            inputs += [vcf, vcf + ".tbi"]
             print(
                 f"   ok {sym}: shift {res['hg19_shift']:+,}, {res['anchors']} anchors, "
                 f"coding bases called {res['cds_called']}/{res['cds_length']}, "
@@ -247,6 +253,7 @@ def main():
         source="MPI-EVA, http://cdna.eva.mpg.de/neandertal/Vindija/VCF/" + who + "/",
         terms="Freely available; MPI-EVA asks users to observe the Fort Lauderdale principles. No formal licence.",
         built_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        provenance=provenance.record(__file__, inputs, DATA_DIR),
     )
     with open(os.path.join(out, "index.json"), "w") as f:
         json.dump(meta, f, indent=1)

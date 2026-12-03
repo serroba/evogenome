@@ -144,6 +144,21 @@ class EndToEnd(unittest.TestCase):
         index = json.loads(self.read("compare", "index.json"))
         self.assertEqual(index["pairs"], [dict(a="yeast", b="human", matches=2, proteins={"yeast": 2, "human": 2})])
         self.assertIn("reciprocal best hits", index["method"]["matching"])
+        self.assertRegex(index["method"]["evo_sha256"], "^[0-9a-f]{64}$")
+        p = index["provenance"]
+        self.assertEqual(p["code"]["script"], "pipeline/build_matches.py")
+        self.assertEqual(
+            [i["file"] for i in p["inputs"]],
+            sorted(
+                f"build/v0/{x}"
+                for x in (
+                    "yeast/meta.json",
+                    "human/meta.json",
+                    "compare/proteins/yeast.fa",
+                    "compare/proteins/human.fa",
+                )
+            ),
+        )
 
     def test_matches_are_kept_until_a_protein_file_changes(self):
         self.run_main()

@@ -21,6 +21,9 @@ import os
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves the script's own folder off the path
+import provenance  # noqa: E402
+
 DATA = os.environ.get("EVOGENOME_DATA_DIR", "/Volumes/home/evogenome-data")
 CHROMS = [str(i) for i in range(1, 23)] + ["X"]
 
@@ -39,6 +42,7 @@ def main(counts):
         "individuals": {},
         "pairs": {},
     }
+    inputs = []  # every counts file read
     for who in ("Altai", "Denisova", "Vindija33.19"):
         d = os.path.join(counts, who)
         if not os.path.isdir(d):
@@ -48,6 +52,7 @@ def main(counts):
             p = os.path.join(d, f"{c}.tsv")
             if not os.path.exists(p):
                 continue
+            inputs.append(p)
             bins = [[int(r[2]), int(r[3]), int(r[4])] for r in rows(p)]
             chroms[c] = bins
             for b in bins:
@@ -74,6 +79,7 @@ def main(counts):
             if not os.path.exists(p):
                 continue
             done += 1
+            inputs.append(p)
             for r in rows(p):
                 for i in range(6):
                     tot[i] += float(r[2 + i])
@@ -93,6 +99,7 @@ def main(counts):
             },
             "own_copies_differ_per_1000": {a: round(1000 * hA / n, 3), b: round(1000 * hB / n, 3)},
         }
+    out["provenance"] = provenance.record(__file__, inputs, DATA)
     dest = os.path.join(DATA, "build", "v0", "archaic", "genome.json")
     with open(dest, "w") as f:
         json.dump(out, f, separators=(",", ":"))
