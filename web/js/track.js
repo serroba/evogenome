@@ -13,6 +13,7 @@ const KIND = {
 const kindOf = (g) => KIND[g.b] || (/RNA/.test(g.b) ? ['#7a2e8e', 'makes RNA, not protein'] : ['#5c6f66', g.b.replace(/_/g, ' ')]);
 const H = 380, RULER = 30, LANE = 34, LANES = 6, GENE_TOP = 64, SEQ_TOP = H - 74;
 const MAX_PX_PER_BASE = 48, SEQ_SPAN = 40000;
+const SEQ_MARGIN = 1 << 15;   // letters kept ready on each side of the view, so moving along does not wait for them
 // Past the letters, the same zoom carries on into a 3D model: flat rows of letters at FLAT_AT pixels per letter, a full helix by HELIX_AT.
 const MOLECULE_AT = 14, FLAT_AT = 18, HELIX_AT = 40;
 
@@ -64,7 +65,7 @@ export async function showChromosome(view, m, c, params) {
   const coding = genes.filter((g) => g.b === 'protein_coding').map((g) => g.e - g.s).sort((a, b) => a - b);
   const typical = coding[coding.length >> 1] || 1000;
 
-  let s = 0, e = c.length, selected = null, seqText = null, seqAt = 0, seqWanted = '', boxes = [], W = 800;
+  let s = 0, e = c.length, selected = null, seqText = null, seqAt = 0, seqWanted = '', seqPending = null, boxes = [], W = 800;
   if (params.has('s') && params.has('e')) { s = +params.get('s'); e = +params.get('e'); }
 
   const canvas = el('canvas', { class: 'track', tabindex: '0', role: 'img' });
@@ -105,25 +106,31 @@ export async function showChromosome(view, m, c, params) {
     mid = Math.min(c.length - w / 2, Math.max(w / 2, mid));
     s = mid - w / 2; e = mid + w / 2;
   }
-  function go(ns, ne) { s = ns; e = ne; clamp(); draw(); later(); }
+  function go(ns, ne) { s = ns; e = ne; clamp(); draw(); loadSeq(); later(); }
   function zoom(f, at = 0.5) { const x = s + (e - s) * at; go(x - (x - s) * f, x + (e - x) * f); }
   let timer;
   function later() {
     clearTimeout(timer);
     timer = setTimeout(() => {
       history.replaceState(null, '', `${link(m.slug, c.name)}?s=${Math.round(s)}&e=${Math.round(e)}`);
-      loadSeq();
     }, 180);
   }
+  // Keeps the letters around the view in memory. Called on every move: it asks for more as soon as less than
+  // half the margin is left on a side, before the view gets there, and does nothing otherwise.
   async function loadSeq() {
-    if (e - s > SEQ_SPAN) { seqText = null; seqWanted = ''; return; }
-    const a = Math.max(0, Math.floor(s - (e - s))), b = Math.min(c.length, Math.ceil(e + (e - s)));
-    if (seqText && seqAt <= s && seqAt + seqText.length >= e) return;
-    const key = `${a}-${b}`; seqWanted = key;
+    if (e - s > SEQ_SPAN) { seqText = null; seqWanted = ''; seqPending = null; return; }
+    const pad = Math.max(e - s, SEQ_MARGIN);
+    const lo = Math.max(0, s - pad / 2), hi = Math.min(c.length, e + pad / 2);
+    if (seqText && seqAt <= lo && seqAt + seqText.length >= hi) return;
+    if (seqPending && seqPending[0] <= lo && seqPending[1] >= hi) return;       // already on its way
+    const a = Math.max(0, Math.floor(s - pad)), b = Math.min(c.length, Math.ceil(e + pad));
+    const key = `${a}-${b}`; seqWanted = key; seqPending = [a, b];
     try {
       const t = await data.seq(m.slug, c.name, a, b);
-      if (seqWanted === key) { seqText = t; seqAt = a; draw(); }
+      // an answer overtaken by a newer request is still used if it covers what is on screen now
+      if (seqWanted === key || (seqWanted && a <= s && b >= e)) { seqText = t; seqAt = a; draw(); }
     } catch (err) { where.textContent = `The DNA letters could not be loaded (${err.message}).`; }
+    if (seqWanted === key) seqPending = null;
   }
 
   function visible() {
@@ -214,7 +221,7 @@ export async function showChromosome(view, m, c, params) {
 
     // DNA letters
     const ppb = 1 / bpp;
-    if (seqText && ppb >= 1 && seqAt <= s && seqAt + seqText.length >= e - 1) {
+    if (seqText && ppb >= 1) {      // whatever part of the view is in memory is drawn; the rest follows
       const from = Math.max(seqAt, Math.floor(s)), to = Math.min(seqAt + seqText.length, Math.ceil(e));
       const letters = ppb >= 9;
       g.textAlign = 'center'; g.font = '600 13px ui-monospace, "SF Mono", Menlo, monospace';
