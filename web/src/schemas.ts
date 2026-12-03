@@ -74,3 +74,16 @@ export type Synteny = Infer<typeof syntenySchema>;
 // The `evogenome` attributes of the archaic Zarr store (rust/evo/src/archaic.rs).
 export const storeSchema = obj({ individuals: arr(str), present: record(arr(str)), levels: arr(obj({ path: str, window: int })) });
 export type Store = Infer<typeof storeSchema>;
+
+// ----- matched genes of two organisms, under compare/ (pipeline/build_matches.py, with `evo match`) -----
+/** One matched pair: [name_a, chrom_a, start_a, end_a, name_b, chrom_b, start_b, end_b, percent identical, bits]. */
+export const matchSchema = tuple(str, str, int, int, str, str, int, int, int, int);
+export type Match = Infer<typeof matchSchema>;
+export const comparePairSchema = obj({ a: str, b: str, proteins: record(int), matches: arr(matchSchema) });
+export type ComparePair = Infer<typeof comparePairSchema>;
+export const compareIndexSchema = obj({
+  pairs: arr(obj({ a: str, b: str, matches: int, proteins: record(int) })),
+  method: obj({ proteins: str, matching: str, source: str, evo_sha256: str }),
+  provenance: provenanceSchema,
+});
+export type CompareIndex = Infer<typeof compareIndexSchema>;

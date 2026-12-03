@@ -225,6 +225,7 @@ def write_sequences(fna, chroms, outdir):
         os.replace(tmp, final)
         log(f"   seq {cur['name']} {written:,} bp")
 
+    done = False  # read to the end: gzip is then exiting by itself, and must not be killed on its way out
     try:
         for line in proc.stdout:
             if line[:1] == b">":
@@ -242,11 +243,12 @@ def write_sequences(fna, chroms, outdir):
                 written += len(b)
         if out:
             finish()
+        done = True
     finally:
         if out and not out.closed:
             out.close()
         proc.stdout.close()
-        if proc.poll() is None:
+        if not done and proc.poll() is None:
             proc.kill()
         code = proc.wait()
     if code != 0:
