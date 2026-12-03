@@ -8,6 +8,7 @@ import { showGene } from './gene.ts';
 import { STARTERS } from './stories.ts';
 import { showJourney } from './journey.ts';
 import { showRelatives } from './relatives.ts';
+import { showCompare } from './compare.ts';
 
 const view = byId('view'), crumbs = byId('crumbs'), source = byId('source'), search = byId('search');
 
@@ -18,10 +19,11 @@ function setCrumbs(parts: [string, string | null][], home = true): void {
     href ? el('a', { href }, text) : el('span', { 'aria-current': 'page' }, text),
   ]));
 }
-function setSource(m: Meta | 'relatives' | 'journey' | 'home' | null): void {
+function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'home' | null): void {
   put(source, m
     === 'relatives' ? 'Archaic genomes: MPI-EVA (Prüfer et al. 2014, 2017; Meyer et al. 2012), compared with the human reference GRCh37. Dates and events in the family are published estimates (Prüfer et al. 2014; Meyer et al. 2016; Slon et al. 2018; Sümer et al. 2024), labelled as such, with wide margins. Chimpanzee chromosomes: UCSC alignment of panTro6 to hg19; the chromosome 2 join: GRCh38 (IJdo et al. 1991; Avarello et al. 1992). Prototype: text has not been reviewed by experts.'
     : m === 'journey' ? 'The letters at the last step are the start of the human HBB gene (NCBI RefSeq, assembly GRCh38, chromosome 11). Shapes are simplified models and sizes are typical textbook values. Prototype: text and models have not been reviewed by experts.'
+    : m === 'compare' ? 'Genomes and gene annotations: NCBI RefSeq. Matched genes: reciprocal best hits between the proteins of the two genomes, computed by this project (Smith-Waterman alignment, BLOSUM62). Cells are simplified models; sizes are typical textbook values. Prototype: text and models have not been reviewed by experts.'
     : m === 'home' ? 'Data: NCBI RefSeq reference genomes, Protein Data Bank structures 2HHB and 2HBS, and MPI-EVA archaic genomes. Prototype: text and examples have not been reviewed by experts.'
     : m ? `Data: ${m.source}, ${m.scientific}, assembly ${m.assembly} (${m.accession}). Prototype: text and examples have not been reviewed by experts.`
     : 'Data: NCBI RefSeq reference genomes. Prototype: text and examples have not been reviewed by experts.');
@@ -36,6 +38,9 @@ const CHAPTERS: Chapter[] = [
   { route: 'relatives', title: 'Meet the relatives', steps: 14,
     text: 'Neandertals and Denisovans: how we know they were human, how close their DNA is to yours, and which genes were different.',
     note: 'Uses the words from the first chapter.' },
+  { route: 'compare', title: 'Compare two', steps: 4,
+    text: 'Any two living things side by side: a bacterium, yeast, a plant, a fly, a bonobo and you. Compare their cells, their chromosomes, the genes they share, and one protein building block by building block.',
+    note: 'Uses the words from the first chapter.' },
   { route: 'genomes', title: 'Real genomes', steps: null,
     text: null,
     note: 'Explore freely: zoom along any chromosome and read any gene.' },
@@ -48,7 +53,7 @@ async function showHome(): Promise<void> {
   put(view,
     el('section', { class: 'intro home' },
       el('h1', {}, 'The DNA that makes you, and where it came from'),
-      el('p', {}, 'Three ways in. Each chapter uses what the one before it taught, so if this is new to you, go in order.')),
+      el('p', {}, 'Four ways in. Each chapter uses what the one before it taught, so if this is new to you, go in order.')),
     el('ol', { class: 'chapterlist' }, CHAPTERS.map((c, i) => {
       const was = recall(c.route);
       const resume = was !== null && was.step > 1 && was.step <= was.of;
@@ -167,7 +172,7 @@ async function route(): Promise<void> {
   leave?.(); leave = null;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('#chapters a')) {
     const first = parts[0];
-    const on = a.dataset['route'] === (first === 'genomes' || (first && !['cell', 'relatives'].includes(first)) ? 'genomes' : first);
+    const on = a.dataset['route'] === (first === 'genomes' || (first && !['cell', 'relatives', 'compare'].includes(first)) ? 'genomes' : first);
     a.toggleAttribute('aria-current', on); if (on) a.setAttribute('aria-current', 'page');
   }
   view.classList.add('loading');
@@ -178,6 +183,7 @@ async function route(): Promise<void> {
     if (first === undefined) await showHome();
     else if (first === 'cell') { setCrumbs([], false); setSource('journey'); search.hidden = true; leave = showJourney(view, q); }
     else if (first === 'genomes') await showOrganisms();
+    else if (first === 'compare') { setCrumbs([], false); setSource('compare'); search.hidden = true; leave = showCompare(view, q); }
     else if (first === 'relatives') { setCrumbs([], false); setSource('relatives'); search.hidden = true; leave = showRelatives(view, new URLSearchParams(query)); }
     else if (second === undefined) await showGenome(first);
     else {
