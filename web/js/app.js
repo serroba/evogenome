@@ -52,7 +52,7 @@ function setCrumbs(parts, home = true) {
 }
 function setSource(m) {
   put(source, m
-    === 'relatives' ? 'Archaic genomes: MPI-EVA (Prüfer et al. 2014, 2017; Meyer et al. 2012), compared with the human reference GRCh37. Tree dates and some comparison figures are published estimates and are labelled as such. Prototype: text has not been reviewed by experts.'
+    === 'relatives' ? 'Archaic genomes: MPI-EVA (Prüfer et al. 2014, 2017; Meyer et al. 2012), compared with the human reference GRCh37. Dates and events in the family are published estimates (Prüfer et al. 2014; Meyer et al. 2016; Slon et al. 2018; Sümer et al. 2024), labelled as such, with wide margins. Chimpanzee chromosomes: UCSC alignment of panTro6 to hg19; the chromosome 2 join: GRCh38 (IJdo et al. 1991; Avarello et al. 1992). Prototype: text has not been reviewed by experts.'
     : m === 'journey' ? 'The letters at the last step are the start of the human HBB gene (NCBI RefSeq, assembly GRCh38, chromosome 11). Shapes are simplified models and sizes are typical textbook values. Prototype: text and models have not been reviewed by experts.'
     : m === 'home' ? 'Data: NCBI RefSeq reference genomes, Protein Data Bank structures 2HHB and 2HBS, and MPI-EVA archaic genomes. Prototype: text and examples have not been reviewed by experts.'
     : m ? `Data: ${m.source}, ${m.scientific}, assembly ${m.assembly} (${m.accession}). Prototype: text and examples have not been reviewed by experts.`
@@ -64,7 +64,7 @@ const CHAPTERS = [
   { route: 'cell', title: 'Inside a cell', steps: 11,
     text: 'Zoom from one cheek cell down to the letters of your DNA. Then watch those letters build a protein, and see how changing one letter causes sickle-cell disease.',
     note: 'Start here if biology is new to you.' },
-  { route: 'relatives', title: 'Meet the relatives', steps: 4,
+  { route: 'relatives', title: 'Meet the relatives', steps: 14,
     text: 'Neandertals and Denisovans: how we know they were human, how close their DNA is to yours, and which genes were different.',
     note: 'Uses the words from the first chapter.' },
   { route: 'genomes', title: 'Real genomes', steps: null,
@@ -148,8 +148,8 @@ async function showGenome(slug) {
       densityCanvas(c, peak * (c.length / c.density.length))),
     el('span', { class: 'num' }, `${bp(c.length)}, ${fmt(c.coding)} genes`)));
   const coding = m.genes.protein_coding || 0;
-  const idx = await data.searchIndex(slug);
-  const starters = (STARTERS[slug] || []).map((n) => idx.find((r) => r[0] === n)).filter(Boolean)
+  const starters = (await Promise.all((STARTERS[slug] || []).map((n) => data.search(slug).exact(n).catch(() => []))))
+    .map((found) => found[0]).filter(Boolean)
     .map((r) => el('a', { class: 'chip', href: link(slug, r[1], r[0]), title: r[4] }, r[0]));
   const chk = m.translation_check;
   put(view, 
@@ -174,17 +174,8 @@ function enableSearch(slug) {
   q.oninput = async () => {
     const term = q.value.trim().toLowerCase();
     if (term.length < 2) { hits.hidden = true; return; }
-    const idx = await data.searchIndex(slug);
+    const top = await data.search(slug).query(term);
     if (q.value.trim().toLowerCase() !== term) return;
-    const starts = [], contains = [];
-    for (const r of idx) {
-      const n = r[0].toLowerCase();
-      if (n === term) starts.unshift(r);
-      else if (n.startsWith(term)) starts.push(r);
-      else if (contains.length < 8 && r[4].toLowerCase().includes(term)) contains.push(r);
-      if (starts.length >= 40) break;
-    }
-    const top = [...starts, ...contains].slice(0, 8);
     put(hits, ...(top.length ? top.map((r) => el('li', {},
       el('a', { href: link(slug, r[1], r[0]) }, el('strong', {}, r[0]), ' ', r[4] || r[5])))
       : [el('li', { class: 'none' }, 'No gene with that name. Try another spelling, or a word from its description.')]));

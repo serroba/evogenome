@@ -6,7 +6,7 @@ Input  (raw, on the NAS):   <raw>/ncbi/<assembly>/*_genomic.fna.gz, *_genomic.gf
 Output (build, on the NAS): <build>/<slug>/meta.json          organism + chromosome summary
                             <build>/<slug>/seq/<chrom>.seq     one byte per base, upper case
                             <build>/<slug>/genes/<chrom>.json  genes with one transcript each
-                            <build>/<slug>/search.json         gene name lookup
+                            <build>/<slug>/search/             gene search index, in small files (see search_index)
                             <build>/catalog.json               list of organisms
 
 Coordinates in every output file are 0-based, half-open [start, end).
@@ -18,9 +18,17 @@ coding sequence and compares it with NCBI's own protein record; the match rate
 is written to meta.json.
 
 Usage: build_genome.py <slug> [<slug> ...]      (slugs are keys of ORGANISMS)
+       build_genome.py --search-only [<slug> ...]   rebuild only the search index, from the built genes/ files
 Standard library only.
 """
-import gzip, json, os, subprocess, sys, time
+
+import gzip
+import json
+import os
+import re
+import subprocess
+import sys
+import time
 from collections import defaultdict
 from urllib.parse import unquote
 
@@ -30,28 +38,66 @@ BUILD = os.path.join(DATA_DIR, "build", "v0")
 
 # Display text is hand-written and needs expert review before public use.
 ORGANISMS = {
-    "ecoli": dict(order=1, dir="GCF_000005845.2_ASM584v2", common="E. coli",
-                  kind="Bacterium", blurb="A gut bacterium, and the most studied cell on Earth. One circular chromosome, no nucleus."),
-    "yeast": dict(order=2, dir="GCF_000146045.2_R64", common="Baker's yeast",
-                  kind="Fungus", blurb="The single-celled fungus behind bread and beer. Its cells have a nucleus, like yours."),
-    "arabidopsis": dict(order=3, dir="GCF_000001735.4_TAIR10.1", common="Thale cress",
-                        kind="Plant", blurb="A small roadside weed that became the standard plant of genetics."),
-    "fly": dict(order=4, dir="GCF_000001215.4_Release_6_plus_ISO1_MT", common="Fruit fly",
-                kind="Insect", blurb="The fly that taught us how genes are inherited and how bodies are built."),
-    "bonobo": dict(order=5, dir="GCF_029289425.2_NHGRI_mPanPan1-v2.1_pri", common="Bonobo", guide="human",
-                   kind="Great ape", blurb="With chimpanzees, our closest living relative."),
-    "human": dict(order=6, dir="GCF_000001405.40_GRCh38.p14", common="Human",
-                  kind="Great ape", blurb="The human reference genome: a mosaic of several people, not any one person."),
+    "ecoli": dict(
+        order=1,
+        dir="GCF_000005845.2_ASM584v2",
+        common="E. coli",
+        kind="Bacterium",
+        blurb="A gut bacterium, and the most studied cell on Earth. One circular chromosome, no nucleus.",
+    ),
+    "yeast": dict(
+        order=2,
+        dir="GCF_000146045.2_R64",
+        common="Baker's yeast",
+        kind="Fungus",
+        blurb="The single-celled fungus behind bread and beer. Its cells have a nucleus, like yours.",
+    ),
+    "arabidopsis": dict(
+        order=3,
+        dir="GCF_000001735.4_TAIR10.1",
+        common="Thale cress",
+        kind="Plant",
+        blurb="A small roadside weed that became the standard plant of genetics.",
+    ),
+    "fly": dict(
+        order=4,
+        dir="GCF_000001215.4_Release_6_plus_ISO1_MT",
+        common="Fruit fly",
+        kind="Insect",
+        blurb="The fly that taught us how genes are inherited and how bodies are built.",
+    ),
+    "bonobo": dict(
+        order=5,
+        dir="GCF_029289425.2_NHGRI_mPanPan1-v2.1_pri",
+        common="Bonobo",
+        guide="human",
+        kind="Great ape",
+        blurb="With chimpanzees, our closest living relative.",
+    ),
+    "human": dict(
+        order=6,
+        dir="GCF_000001405.40_GRCh38.p14",
+        common="Human",
+        kind="Great ape",
+        blurb="The human reference genome: a mosaic of several people, not any one person.",
+    ),
 }
 
 BINS = 240  # gene-density bins per chromosome for the overview
+SEARCH_ROWS = 512  # genes per name file of the search index
+SEARCH_POSTINGS = 4096  # roughly this many gene numbers per word file
 
 BASES = "TCAG"
-STANDARD = dict(zip((a + b + c for a in BASES for b in BASES for c in BASES),
-                    "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"))
+STANDARD = dict(
+    zip(
+        (a + b + c for a in BASES for b in BASES for c in BASES),
+        "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG",
+    )
+)
 # Differences from the standard genetic code, by NCBI translation table number.
 TABLE_DIFFS = {
-    1: {}, 11: {},
+    1: {},
+    11: {},
     2: {"AGA": "*", "AGG": "*", "ATA": "M", "TGA": "W"},
     3: {"ATA": "M", "CTT": "T", "CTC": "T", "CTA": "T", "CTG": "T", "TGA": "W"},
     4: {"TGA": "W"},
@@ -62,7 +108,68 @@ COMP = str.maketrans("ACGTN", "TGCAN")
 
 def translate(cds, table):
     code = dict(STANDARD, **TABLE_DIFFS.get(table, {}))
-    return "".join(code.get(cds[i:i + 3], "X") for i in range(0, len(cds) - 2, 3))
+    return "".join(code.get(cds[i : i + 3], "X") for i in range(0, len(cds) - 2, 3))
+
+
+def search_words(text):
+    """The words a description is found by. web/js/search.js splits what is typed the same way."""
+    return [w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 1]
+
+
+def search_index(rows):
+    """Split the gene list into small files so the browser fetches a few kilobytes per search, not the whole list.
+
+    rows: [name, chromosome, start, end, description, biotype] per gene. Returns {relative path: JSON value}:
+      n/<i>.json   SEARCH_ROWS genes each, sorted by lower-case name. A gene's number is its place in that order,
+                   so gene k is row k % SEARCH_ROWS of file k // SEARCH_ROWS.
+      w/<i>.json   [[word, [gene numbers, ascending]], ...] sorted by word: which genes have the word in their
+                   description.
+      index.json   the first name and first word of every file, so the right file is found by binary search.
+    """
+    rows = sorted(rows, key=lambda r: r[0].lower())
+    files, names, words = {}, [], []
+    for i in range(0, len(rows), SEARCH_ROWS):
+        names.append(rows[i][0].lower())
+        files[f"n/{len(names) - 1}.json"] = rows[i : i + SEARCH_ROWS]
+    postings = defaultdict(list)
+    for k, r in enumerate(rows):
+        for w in sorted(set(search_words(r[4]))):
+            postings[w].append(k)
+    group, held = [], 0
+    for w in sorted(postings):
+        group.append([w, postings[w]])
+        held += len(postings[w])
+        if held >= SEARCH_POSTINGS:
+            words.append(group[0][0])
+            files[f"w/{len(words) - 1}.json"] = group
+            group, held = [], 0
+    if group:
+        words.append(group[0][0])
+        files[f"w/{len(words) - 1}.json"] = group
+    files["index.json"] = dict(version=1, genes=len(rows), rows=SEARCH_ROWS, names=names, words=words)
+    return files
+
+
+def write_search(out, rows):
+    """Write the search index under <out>/search/. index.json goes last, so a reader never sees it before its files."""
+    files = search_index(rows)
+    for sub in ("n", "w"):
+        os.makedirs(os.path.join(out, "search", sub), exist_ok=True)
+    for rel in sorted(files, key=lambda p: p == "index.json"):
+        with open(os.path.join(out, "search", rel), "w") as f:
+            json.dump(files[rel], f, separators=(",", ":"))
+    return len(files)
+
+
+def search_only(slug):
+    """Rebuild the search index of an organism that is already built, from its genes/ files."""
+    out = os.path.join(BUILD, slug)
+    meta = json.load(open(os.path.join(out, "meta.json")))
+    rows = []
+    for c in meta["chromosomes"]:
+        with open(os.path.join(out, "genes", c["name"] + ".json")) as f:
+            rows += [[g["n"], c["name"], g["s"], g["e"], g["d"][:80], g["b"]] for g in json.load(f)]
+    log(f"== {slug}: search index for {len(rows):,} genes in {write_search(out, rows)} files")
 
 
 def log(msg):
@@ -89,7 +196,7 @@ def read_report(path):
         if c[1] != "assembled-molecule" or c[6] in ("na", ""):
             continue
         name = c[2]
-        if name in ("na", ""):   # e.g. E. coli: the single chromosome has no assigned name
+        if name in ("na", ""):  # e.g. E. coli: the single chromosome has no assigned name
             name = "chromosome" if c[3] == "Chromosome" else c[0]
         chroms.append(dict(name=name, acc=c[6], type=c[3], length=int(c[8])))
     return header, chroms
@@ -101,10 +208,12 @@ def write_sequences(fna, chroms, outdir):
     by_acc = {c["acc"]: c for c in chroms}
     proc = subprocess.Popen(["gzip", "-dc", fna], stdout=subprocess.PIPE, bufsize=1 << 20)
     out, written, cur = None, 0, None
+    tmp = final = ""  # paths of the sequence being written
     for line in proc.stdout:
         if line[:1] == b">":
             if out:
-                out.close(); os.replace(tmp, final)
+                out.close()
+                os.replace(tmp, final)
                 assert written == cur["length"], (cur["name"], written, cur["length"])
                 log(f"   seq {cur['name']} {written:,} bp")
             acc = line[1:].split()[0].decode()
@@ -115,9 +224,11 @@ def write_sequences(fna, chroms, outdir):
                 out = open(tmp, "wb", buffering=1 << 20)
         elif out:
             b = line.rstrip().upper()
-            out.write(b); written += len(b)
+            out.write(b)
+            written += len(b)
     if out:
-        out.close(); os.replace(tmp, final)
+        out.close()
+        os.replace(tmp, final)
         assert written == cur["length"], (cur["name"], written, cur["length"])
         log(f"   seq {cur['name']} {written:,} bp")
     proc.wait()
@@ -166,13 +277,21 @@ def read_gff(gff, chroms, guide=None):
         fid, parent = a.get("ID"), a.get("Parent")
         if ftype in ("gene", "pseudogene"):
             gid = next((x.split(":")[1] for x in a.get("Dbxref", "").split(",") if x.startswith("GeneID:")), "")
-            genes[fid] = dict(chrom=name_of[c[0]], id=gid, n=a.get("Name") or a.get("gene") or a.get("locus_tag") or fid,
-                              lt=a.get("locus_tag", ""), d=a.get("description", ""),
-                              b=a.get("gene_biotype") or ("pseudogene" if ftype == "pseudogene" else "other"),
-                              s=start, e=end, st=1 if c[6] == "+" else -1, txs=[])
+            genes[fid] = dict(
+                chrom=name_of[c[0]],
+                id=gid,
+                n=a.get("Name") or a.get("gene") or a.get("locus_tag") or fid,
+                lt=a.get("locus_tag", ""),
+                d=a.get("description", ""),
+                b=a.get("gene_biotype") or ("pseudogene" if ftype == "pseudogene" else "other"),
+                s=start,
+                e=end,
+                st=1 if c[6] == "+" else -1,
+                txs=[],
+            )
         elif ftype in ("exon", "CDS"):
             tx = txs.get(parent)
-            if tx is None and parent in genes:           # bacteria: CDS hangs directly off the gene
+            if tx is None and parent in genes:  # bacteria: CDS hangs directly off the gene
                 tx = txs[parent] = dict(id="", mane=False, ex=[], cds=[], pid="", tt=1, x=False, d="")
                 genes[parent]["txs"].append(tx)
             if tx is None:
@@ -186,12 +305,22 @@ def read_gff(gff, chroms, guide=None):
                 tx["tt"] = int(a.get("transl_table", tx["tt"]))
                 if "exception" in a or "transl_except" in a or a.get("partial") == "true":
                     tx["x"] = True
-        elif parent in genes:                             # mRNA, lnc_RNA, tRNA, gene segments, ...
-            tx = txs[fid] = dict(id=a.get("transcript_id", ""), mane="MANE Select" in a.get("tag", ""),
-                                 ex=[], cds=[], pid="", tt=1, x=False, d=a.get("product", ""))
+        elif parent in genes:  # mRNA, lnc_RNA, tRNA, gene segments, ...
+            tx = txs[fid] = dict(
+                id=a.get("transcript_id", ""),
+                mane="MANE Select" in a.get("tag", ""),
+                ex=[],
+                cds=[],
+                pid="",
+                tt=1,
+                x=False,
+                d=a.get("product", ""),
+            )
             genes[parent]["txs"].append(tx)
 
-    span = lambda segs: sum(e - s for s, e in segs)
+    def span(segs):
+        return sum(e - s for s, e in segs)
+
     out = defaultdict(list)
     for g in genes.values():
         cands = g.pop("txs")
@@ -206,10 +335,14 @@ def read_gff(gff, chroms, guide=None):
             cds = sorted(set(best["cds"]))
             ex = sorted(set(best["ex"])) or cds
             g["tx"] = dict(id=best["id"], ex=ex, cds=cds, pid=best["pid"])
-            if best["mane"]: g["tx"]["mane"] = 1
-            if best["tt"] != 1: g["tx"]["tt"] = best["tt"]
-            if best["x"]: g["tx"]["x"] = 1
-            if not g["d"]: g["d"] = best["d"]
+            if best["mane"]:
+                g["tx"]["mane"] = 1
+            if best["tt"] != 1:
+                g["tx"]["tt"] = best["tt"]
+            if best["x"]:
+                g["tx"]["x"] = 1
+            if not g["d"]:
+                g["d"] = best["d"]
         out[g.pop("chrom")].append(g)
     for lst in out.values():
         lst.sort(key=lambda g: (g["s"], g["e"]))
@@ -220,11 +353,13 @@ def read_proteins(faa):
     prots, pid, buf = {}, None, []
     for line in gzip.open(faa, "rt"):
         if line[0] == ">":
-            if pid: prots[pid] = "".join(buf)
+            if pid:
+                prots[pid] = "".join(buf)
             pid, buf = line[1:].split()[0], []
         else:
             buf.append(line.strip())
-    if pid: prots[pid] = "".join(buf)
+    if pid:
+        prots[pid] = "".join(buf)
     return prots
 
 
@@ -261,8 +396,11 @@ def build(slug):
     header, chroms = read_report(find(src, "_assembly_report.txt"))
 
     seqdir = os.path.join(out, "seq")
-    if all(os.path.exists(os.path.join(seqdir, c["name"] + ".seq")) and
-           os.path.getsize(os.path.join(seqdir, c["name"] + ".seq")) == c["length"] for c in chroms):
+    if all(
+        os.path.exists(os.path.join(seqdir, c["name"] + ".seq"))
+        and os.path.getsize(os.path.join(seqdir, c["name"] + ".seq")) == c["length"]
+        for c in chroms
+    ):
         log("   sequences already built")
     else:
         write_sequences(find(src, "_genomic.fna.gz"), chroms, seqdir)
@@ -288,34 +426,60 @@ def build(slug):
         c["density"] = bins
         with open(os.path.join(out, "genes", c["name"] + ".json"), "w") as f:
             json.dump(genes, f, separators=(",", ":"))
-    with open(os.path.join(out, "search.json"), "w") as f:
-        json.dump(search, f, separators=(",", ":"))
+    write_search(out, search)
 
     meta = dict(
-        slug=slug, common=cfg["common"], kind=cfg["kind"], blurb=cfg["blurb"], order=cfg["order"],
+        slug=slug,
+        common=cfg["common"],
+        kind=cfg["kind"],
+        blurb=cfg["blurb"],
+        order=cfg["order"],
         scientific=header.get("Organism name", "").split(" (")[0],
-        assembly=header.get("Assembly name", ""), accession=header.get("RefSeq assembly accession", ""),
-        assembly_date=header.get("Date", ""), source="NCBI RefSeq", source_dir=cfg["dir"],
+        assembly=header.get("Assembly name", ""),
+        accession=header.get("RefSeq assembly accession", ""),
+        assembly_date=header.get("Date", ""),
+        source="NCBI RefSeq",
+        source_dir=cfg["dir"],
         built_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        length=sum(c["length"] for c in chroms), genes=dict(counts), translation_check=stats,
-        chromosomes=chroms)
+        length=sum(c["length"] for c in chroms),
+        genes=dict(counts),
+        translation_check=stats,
+        chromosomes=chroms,
+    )
     with open(os.path.join(out, "meta.json"), "w") as f:
         json.dump(meta, f, separators=(",", ":"))
 
     cat_path = os.path.join(BUILD, "catalog.json")
     cat = json.load(open(cat_path)) if os.path.exists(cat_path) else []
     cat = [o for o in cat if o["slug"] != slug]
-    cat.append({k: meta[k] for k in ("slug", "common", "kind", "blurb", "order", "scientific", "assembly",
-                                     "accession", "length", "genes")} | {"chromosomes": len(chroms)})
+    cat.append(
+        {
+            k: meta[k]
+            for k in (
+                "slug",
+                "common",
+                "kind",
+                "blurb",
+                "order",
+                "scientific",
+                "assembly",
+                "accession",
+                "length",
+                "genes",
+            )
+        }
+        | {"chromosomes": len(chroms)}
+    )
     cat.sort(key=lambda o: o["order"])
     json.dump(cat, open(cat_path, "w"), indent=1)
     log(f"   done: {meta['length']:,} bp, {sum(counts.values()):,} genes")
 
 
 if __name__ == "__main__":
-    slugs = sys.argv[1:] or list(ORGANISMS)
+    only = "--search-only" in sys.argv[1:]
+    slugs = [a for a in sys.argv[1:] if a != "--search-only"] or list(ORGANISMS)
     for s in slugs:
         if s not in ORGANISMS:
             raise SystemExit(f"unknown organism '{s}'; choose from {', '.join(ORGANISMS)}")
     for s in slugs:
-        build(s)
+        (search_only if only else build)(s)

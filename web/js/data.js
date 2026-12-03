@@ -1,5 +1,6 @@
 // Data access. Everything is a static file; sequence is read with HTTP Range requests.
 import { revcomp, translate } from './genetics.js';
+import { makeSearch } from './search.js';
 
 const DATA = 'data';
 const jsonCache = new Map();
@@ -18,7 +19,13 @@ export const optionalJson = (path) => json(path).catch(() => null);
 export const catalog = () => json('catalog.json');
 export const meta = (slug) => json(`${slug}/meta.json`);
 export const genesOn = (slug, chrom) => json(`${slug}/genes/${encodeURIComponent(chrom)}.json`);
-export const searchIndex = (slug) => json(`${slug}/search.json`);
+
+const searches = new Map();
+/** Gene search for one organism: { query(text), exact(name) }. Reads small files of <slug>/search/ as needed. */
+export function search(slug) {
+  if (!searches.has(slug)) searches.set(slug, makeSearch((path) => json(`${slug}/search/${path}`)));
+  return searches.get(slug);
+}
 
 const CHUNK = 1 << 15;
 const chunks = new Map(); // key -> Promise<string>, most recently used last
@@ -50,8 +57,7 @@ export async function seq(slug, chrom, start, end) {
 
 /** Find a gene by its exact name. Returns { chrom, gene } or null. */
 export async function findGene(slug, name) {
-  const idx = await searchIndex(slug);
-  const hit = idx.find((r) => r[0] === name) || idx.find((r) => r[0].toLowerCase() === name.toLowerCase());
+  const [hit] = await search(slug).exact(name);
   if (!hit) return null;
   const genes = await genesOn(slug, hit[1]);
   const gene = genes.find((g) => g.n === hit[0] && g.s === hit[2]);
