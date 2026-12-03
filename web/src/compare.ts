@@ -479,7 +479,8 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
     if (!p?.aln || !A || !B) { stage.draw({ ...camera(10, w, h).base, keep: false }); where.textContent = p?.note ?? 'Choose a gene below.'; return; }
     const cols = p.cols, [ra, rb] = p.aln.rows, n = cols.length;
     const W = alnW * SPACING, { base, px, npp } = camera(W, w, h), { rot, turn } = turner(pitch, 0);
-    const beads: number[] = [], rods: number[] = [], Y = 0.55, R = 0.15;
+    // zoomed out, the two chains move apart so the rungs between them read as a bar code of what is kept
+    const beads: number[] = [], rods: number[] = [], Y = Math.max(0.55, ((W * h) / w) * 0.17), R = 0.15;
     const x = (i: number): number => (i - alnX) * SPACING;
     const lo = Math.max(0, Math.floor(alnX - alnW / 2) - 2), hi = Math.min(n, Math.ceil(alnX + alnW / 2) + 2);
     let prevA: V3 | null = null, prevB: V3 | null = null;
