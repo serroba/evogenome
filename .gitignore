@@ -1,0 +1,15 @@
+# Build output
+rust/target/
+
+# Local machine settings (NAS address etc.)
+*.local
+
+# Data never goes in git: it lives on the NAS (evogenome-data)
+*.vcf.gz
+*.bam
+*.axt.gz
+*.pdb
+build/
+raw/
+
+.DS_Store

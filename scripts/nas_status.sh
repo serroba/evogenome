@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Runs ON THE NAS. Reports how the downloads are going.
+#
+#   ssh "$EVOGENOME_NAS" evogenome-data/scripts/nas_status.sh
+cd "$(dirname "$0")/.." || exit 1
+gb() { awk -v b="$1" 'BEGIN{printf "%.1f GB", b/1e9}'; }
+bytes() { find "$@" -type f -print0 2>/dev/null | xargs -0 -r stat -c%s 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
+
+running() { ps -eo args | grep -v grep | grep -q "bash ./scripts/$1"; }   # the NAS has no pgrep
+
+report() {   # NAME SCRIPT LOG
+  echo "--- $1"
+  if running "$2"; then echo "  state: RUNNING"
+  elif tail -n 3 "$3" 2>/dev/null | grep -q "ALL DONE"; then echo "  state: FINISHED"
+  else echo "  state: NOT RUNNING and not finished. Restart with: evogenome-data/scripts/nas_start_downloads.sh"; fi
+  tr '\r' '\n' < "$3" 2>/dev/null | grep -E '^(==|   (ok|\.\.)|!!|done)' | tail -n 3 | sed 's/^/  /'
+  echo "  failed attempts logged: $(grep -c '^!!' "$3" 2>/dev/null)"
+}
+
+report "Altai, Denisova, GRCh37 reference" fetch_neandertal.sh fetch_archaic.nas.log
+for who in Altai Denisova; do
+  d="raw/mpi-eva/VCF/$who"
+  echo "  $who: $(ls "$d" 2>/dev/null | grep -c 'vcf\.gz$') of 23 chromosome files complete, $(gb "$(bytes "$d")") on disk"
+done
+[ -f raw/1000genomes/GRCh37/human_g1k_v37.fasta.gz ] && echo "  GRCh37 reference: complete" || echo "  GRCh37 reference: not yet"
+
+report "Ranis / Zlaty kun (ENA PRJEB78725)" fetch_ena_study.sh fetch_ena_PRJEB78725.nas.log
+d=raw/ena/PRJEB78725
+echo "  $(($(wc -l < "$d/manifest.tsv") - 1)) of $(wc -l < "$d/files.tsv") files verified, $(gb "$(bytes "$d")") of $(awk '{s+=$1} END{printf "%.0f", s/1e9}' "$d/files.tsv") GB on disk"
+
+report "Chimpanzee alignment and 1000 Genomes" fetch_relatives.sh fetch_relatives.nas.log
+[ -f raw/ucsc/hg19.panTro6/hg19.panTro6.net.axt.gz ] && echo "  chimpanzee alignment: complete" || echo "  chimpanzee alignment: not yet"
+d=raw/1000genomes/phase3
+[ -f "$d/files.tsv" ] && echo "  1000 Genomes: $(ls "$d" | grep -c 'genotypes.vcf.gz$') of $(wc -l < "$d/files.tsv") chromosome files complete, $(gb "$(bytes "$d")") on disk"
+
+part=$(find raw -name '*.part' 2>/dev/null)
+if [ -n "$part" ]; then
+  a=$(bytes $part); sleep 20; b=$(bytes $part)
+  echo "--- speed over the last 20 seconds: $(( (b - a) / 20 / 1024 )) KB/s across $(echo "$part" | wc -l) file(s) in progress"
+fi
+echo "--- free space: $(df -h . | awk 'NR==2{print $4}')"

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Runs ON THE NAS. Starts the long downloads so they keep going with no laptop attached.
+# Safe to run again at any time (for example after the NAS restarts): a job that is
+# already running is left alone, finished files are skipped, partial files resume.
+#
+#   ssh "$EVOGENOME_NAS" evogenome-data/scripts/nas_start_downloads.sh
+set -u
+export EVOGENOME_DATA_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$EVOGENOME_DATA_DIR" || exit 1
+
+# The NAS has no pgrep.
+running() { ps -eo args | grep -v grep | grep -q "bash ./scripts/$1"; }
+
+# start NAME LOG COMMAND... : run COMMAND in passes until it succeeds, detached from this login.
+start() {
+  local name="$1" log="$2"; shift 2
+  if running "$name"; then echo "already running: $name"; return; fi
+  nohup setsid bash -c '
+    for pass in $(seq 1 60); do
+      echo "== pass $pass, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      "$@" && { echo "== ALL DONE"; exit 0; }
+      sleep 600
+    done
+    echo "== GAVE UP after 60 passes"' _ "$@" >> "$log" 2>&1 < /dev/null &
+  echo "started: $name (log: $log)"
+}
+
+# Altai Neandertal, then Denisova, then the GRCh37 human reference they are measured against.
+start fetch_neandertal.sh fetch_archaic.nas.log ./scripts/fetch_neandertal.sh Altai Denisova
+# Ranis and Zlatý kůň early modern humans (ENA study PRJEB78725).
+start fetch_ena_study.sh fetch_ena_PRJEB78725.nas.log ./scripts/fetch_ena_study.sh PRJEB78725
+# Chimpanzee alignment and present-day genomes (1000 Genomes), for the relatives chapter.
+start fetch_relatives.sh fetch_relatives.nas.log ./scripts/fetch_relatives.sh

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# How are the downloads going? Runs on the laptop; asks the NAS.
+#   ./scripts/downloads           show progress
+#   ./scripts/downloads restart   start anything that stopped (safe to repeat)
+# The NAS address (user@host) comes from $EVOGENOME_NAS or from scripts/nas.local (one line, not in git).
+NAS="${EVOGENOME_NAS:-$(cat "$(dirname "$0")/nas.local" 2>/dev/null)}"
+[ -n "$NAS" ] || { echo "set EVOGENOME_NAS=user@host, or put user@host in scripts/nas.local" >&2; exit 2; }
+case "${1:-status}" in
+  status)  exec ssh "$NAS" evogenome-data/scripts/nas_status.sh ;;
+  restart) exec ssh "$NAS" 'evogenome-data/scripts/nas_start_downloads.sh < /dev/null' ;;
+  *) echo "usage: downloads [status|restart]" >&2; exit 2 ;;
+esac
