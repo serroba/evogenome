@@ -18,6 +18,9 @@ import os
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves the script's own folder off the path
+import provenance  # noqa: E402
+
 DATA = os.environ.get("EVOGENOME_DATA_DIR", "/Volumes/home/evogenome-data")
 WINDOW = 1_000_000
 HUMAN = [str(i) for i in range(1, 23)] + ["X", "Y"]
@@ -81,6 +84,7 @@ def main(path):
         "chimp": "panTro6 (Clint_PTRv2)",
         "window": WINDOW,
         "chromosomes": summarise(t),
+        "provenance": provenance.record(__file__, [path], DATA),
     }
     dest = os.path.join(DATA, "build", "v0", "chimp")
     os.makedirs(dest, exist_ok=True)

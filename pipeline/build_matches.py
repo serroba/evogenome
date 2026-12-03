@@ -10,7 +10,9 @@
        <build>/compare/<a>__<b>.json      {"a", "b", "proteins": {slug: count}, "matches": [...]}
    with one match per row: [name_a, chrom_a, start_a, end_a, name_b, chrom_b, start_b, end_b,
    percent identical, bits]. <a> is the organism that comes first in build_genome.ORGANISMS.
-   And <build>/compare/index.json, the pairs and how many genes each shares.
+   And <build>/compare/index.json, the pairs and how many genes each shares, with its provenance: each
+   organism's meta.json (which holds the genome build's own provenance) and protein file, this script, and
+   the SHA-256 of the evo binary that matched them.
 
 Usage: build_matches.py [--force]     (needs rust/target/release/evo; build it with cargo first)
 Standard library only.
@@ -24,7 +26,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_genome import BUILD, COMP, ORGANISMS, translate  # noqa: E402
+import provenance  # noqa: E402
+from build_genome import BUILD, COMP, DATA_DIR, ORGANISMS, translate  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EVO = os.path.join(ROOT, "rust", "target", "release", "evo")
@@ -169,10 +172,12 @@ def main():
         matching="reciprocal best hits of Smith-Waterman alignments (BLOSUM62, gaps 11/1), "
         "at least 50 bits and half the shorter protein",
         source="NCBI RefSeq annotations, as listed in each organism's meta.json",
+        evo_sha256=provenance.digest(EVO, "sha256"),
     )
+    inputs = [os.path.join(BUILD, s, "meta.json") for s in slugs] + [proteins_path(s) for s in slugs]
     with open(os.path.join(OUT, "index.json"), "w") as f:
         json.dump(
-            dict(pairs=index, method=method, built_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())), f, indent=1
+            dict(pairs=index, method=method, provenance=provenance.record(__file__, inputs, DATA_DIR)), f, indent=1
         )
 
 
