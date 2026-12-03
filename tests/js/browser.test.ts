@@ -277,6 +277,20 @@ test('every step of Meet the relatives, turned and clicked', async () => {
   assert.deepEqual(take().filter((p) => !p.includes('human/seq/2.seq: 404')), []);
 });
 
+test('every step of Compare two, turned and clicked, and the pair the other way round', async () => {
+  for (let i = 1; i <= 4; i++) {   // steps count from 1
+    await go(`#/compare?step=${String(i)}&a=bonobo&b=human`);
+    await poke();
+    await pressButtons();
+    await go(`#/compare?step=${String(i)}&a=human&b=bonobo`);   // the other way round: drawn, not driven
+  }
+  for (const q of ['step=2&scale=true', 'step=2&on=a:1', 'step=1&a=human&b=human', 'step=4&gene=GENEA', 'step=4&gene=NOSUCH', 'step=9', 'step=x']) {
+    await go(`#/compare?a=bonobo&b=human&${q}`);
+    await poke();
+  }
+  assert.deepEqual(take(), []);
+});
+
 test('coming back home offers to carry on where you left off', async () => {
   await go('#/');
   assert.match(String(await page.run(`document.getElementById('view').textContent`)), /Carry on at step/);

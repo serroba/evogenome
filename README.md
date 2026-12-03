@@ -2,7 +2,8 @@
 
 A free, open "Google Earth for DNA" for high-school students and anyone new to biology. Start with one cell
 from your cheek, zoom in until you can read the letters of your DNA, watch them build a protein, and then meet
-your ancient relatives: the Neandertals and Denisovans whose genomes have been read from bones.
+your ancient relatives: the Neandertals and Denisovans whose genomes have been read from bones. Then put any two
+living things side by side, from their cells down to the building blocks of one shared protein.
 
 Everything shown comes from real, published data with its source named on the page. No accounts, no tracking,
 and no server-side code: the site is static files, and the browser fetches just the pieces it needs with HTTP
@@ -32,6 +33,8 @@ are kept outside the repository. Point `EVOGENOME_DATA_DIR` at a folder with ple
 export EVOGENOME_DATA_DIR=/path/to/evogenome-data
 scripts/fetch_reference_genomes.sh          # NCBI RefSeq genomes
 python3 -I pipeline/build_genome.py         # all organisms, or name some: build_genome.py human
+cargo build --release --manifest-path rust/Cargo.toml
+python3 -I pipeline/build_matches.py        # matched genes of every pair of organisms (slow: uses every core)
 npm ci && npm run build                     # compile web/src to web/js (or `npm run watch` while editing)
 python3 tools/serve.py                      # http://127.0.0.1:8737
 ```
