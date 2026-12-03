@@ -10,8 +10,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { arr, parse, type Schema } from '../../web/src/check.ts';
+import { arr, obj, parse, type Schema } from '../../web/src/check.ts';
 import * as s from '../../web/src/schemas.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -124,5 +125,24 @@ test('the archaic store opens and reads with the site\'s own Zarr reader', async
         assert.ok(v.some((x) => x > 0), `${who} ${c} level ${level.path}: all zero`);
       }
     }
+  }
+});
+
+// The files that describe a build, each of which must say which inputs and which code made it.
+const METADATA = /^([a-z]+\/meta\.json|archaic\/[^/.]+\/index\.json|archaic\/genome\.json|chimp\/synteny\.json|structures\/[^/]+\.json)$/;
+
+test('every metadata file names the exact inputs and code it was built from', () => {
+  const described = files.filter((f) => METADATA.test(f));
+  assert.ok(described.length >= 8, `only ${String(described.length)} metadata files`);
+  for (const f of described) {
+    const { provenance: p } = parse(obj({ provenance: s.provenanceSchema }), readJson(f), f);
+    assert.ok(p.inputs.length > 0, `${f}: no inputs`);
+    for (const i of p.inputs) {
+      assert.match(i.md5, /^[0-9a-f]{32}$/, `${f}: ${i.file}`);
+      assert.ok(!path.isAbsolute(i.file) && !i.file.startsWith('..'), `${f}: ${i.file} is not inside the data folder`);
+    }
+    const script = path.join(ROOT, p.code.script);
+    assert.ok(fs.existsSync(script), `${f}: no script ${p.code.script}`);
+    assert.equal(p.code.sha256, createHash('sha256').update(fs.readFileSync(script)).digest('hex'), `${f}: script hash`);
   }
 });

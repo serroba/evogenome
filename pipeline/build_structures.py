@@ -19,6 +19,9 @@ import math
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves the script's own folder off the path
+import provenance  # noqa: E402
+
 DATA = os.environ.get("EVOGENOME_DATA_DIR", "/Volumes/home/evogenome-data")
 THREE = {
     "ALA": "A",
@@ -122,12 +125,14 @@ def first_four(chains):
 
 
 def build(pdb_id, onto=None):
-    title, chains, hemes = parse(os.path.join(DATA, "raw", "pdb", f"{pdb_id}.pdb"))
+    inputs = [os.path.join(DATA, "raw", "pdb", f"{pdb_id}.pdb")]
+    title, chains, hemes = parse(inputs[0])
     ids = sorted(chains)
     first = first_four(chains)
     move, turn, note = (lambda v: v), (lambda v: v), ""
     if onto:
-        ref = first_four(parse(os.path.join(DATA, "raw", "pdb", f"{onto}.pdb"))[1])
+        inputs.append(os.path.join(DATA, "raw", "pdb", f"{onto}.pdb"))
+        ref = first_four(parse(inputs[1])[1])
         assert len(ref) == len(first), "the first four chains must match one to one"
         move, turn, rmsd = superpose(first, ref)
         note = f" | laid onto {onto}, mismatch {rmsd:.2f} nm"
@@ -139,6 +144,7 @@ def build(pdb_id, onto=None):
 
     out = {
         "source": f"Protein Data Bank entry {pdb_id} (rcsb.org/structure/{pdb_id}), CC0",
+        "provenance": provenance.record(__file__, inputs, DATA),
         "title": title,
         "chains": [
             {

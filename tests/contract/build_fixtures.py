@@ -65,6 +65,8 @@ def archaic_genes(d):
         f.write('[{"n": "TST", "s": %d, "e": %d, "st": -1, "tx": {"cds": %s}}]' % (ta.GS, ta.GE, ta.CDS))
     with open(os.path.join(d, "build", "v0", "human", "seq", "1.seq"), "w") as f:
         f.write(ta.SEQ)
+    with open(os.path.join(d, "build", "v0", "human", "meta.json"), "w") as f:
+        f.write("{}")
     b = ta.REF38[1105 - ta.GS]
     rows = [ta.row(p + ta.SHIFT, ta.REF38[p - ta.GS]) for p in range(ta.GS, ta.GE)]
     rows[1105 - ta.GS] = ta.row(1105 + ta.SHIFT, b, ta.other(b), sample="0/1:9:50")

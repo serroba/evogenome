@@ -65,6 +65,11 @@ one data folder, and `tests/js/contract.test.ts` checks every file in it against
 (`web/src/schemas.ts`), the links between files, and reads it back through the site's own loaders. A field renamed on
 one side only, or a new kind of output without a schema, fails the check.
 
+**Provenance.** Every metadata file the pipeline writes (`meta.json`, the archaic `index.json` and `genome.json`,
+`synteny.json`, each structure) carries a `provenance` object listing the exact input files (size, MD5, source URL
+and retrieval time, from the `manifest.tsv` the download scripts write) and the code that built it (the script's
+SHA-256, and the git commit when built from a checkout). See `pipeline/provenance.py`.
+
 ## Data sources
 
 The repository holds no third-party data. The data the site uses keeps its own terms:
