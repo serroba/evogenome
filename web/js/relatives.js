@@ -3,6 +3,7 @@
 // Hand-written teaching text: NOT yet reviewed by a teacher or a biologist.
 import { el, put, fmt, remember } from './app.js';
 import * as data from './data.js';
+import * as zarr from './zarr.js';
 import { createStage, perspective } from './gl.js';
 import { codonTable, AMINO, complement } from './genetics.js';
 
@@ -16,35 +17,95 @@ function rng(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-// Time runs down the tree, squeezed so recent events fit: each step down is ten times further back.
-const Y = (years) => -3 * Math.log10(1 + years / 10000);
-// Published estimates (Prüfer et al. 2014, Nature 505:43; Slon et al. 2018, Nature 561:113; Sümer et al. 2024, Nature 638:711).
-const TIPS = { chimp: [-6.2, 0], sapiens: [-2.6, 0], nean: [0.5, Y(40000)], deni: [3.3, Y(40000)] };
-const ROOT = [-4.5, Y(6.5e6)], SPLIT = [-0.8, Y(650000)], ARCHAIC = [1.4, Y(430000)];
+// ----- the family, as a flight back through time -----
+// Time is depth: today is at z = 0 and the past runs away from the viewer, squeezed so that recent events fit.
+const D = (years) => 6 * Math.log10(1 + years / 10000);
+// Each population is a tube through time: points [x, y, years ago], oldest first.
+// Dates are published estimates with wide margins (sources by each step's text below).
+const LINES = {
+  deep: { pts: [[1.0, -0.6, 9e6], [1.0, -0.6, 6.5e6]], fadeOld: true },
+  chimp: { pts: [[1.0, -0.6, 6.5e6], [3.0, -2.0, 3e6], [3.0, -2.0, 0]], name: 'chimpanzees' },
+  early: { pts: [[1.0, -0.6, 6.5e6], [-0.8, 0.8, 650000]] },                  // our line, before the split
+  sapiens: { pts: [[-0.8, 0.8, 650000], [0, 0, 300000], [0, 0, 0]], name: 'us' },
+  archaic: { pts: [[-0.8, 0.8, 650000], [-2.2, 2.0, 450000]] },
+  nean: { pts: [[-2.2, 2.0, 450000], [-1.5, 2.2, 250000], [-1.5, 2.2, 35000]], name: 'Neandertals', fadeNew: true },
+  deni: { pts: [[-2.2, 2.0, 450000], [-3.1, 3.0, 250000], [-3.1, 3.0, 35000]], name: 'Denisovans', fadeNew: true },
+};
+// Interbreeding: DNA flowing from one tube into another.
+const STRANDS = [
+  { from: 'nean', fy: 52000, to: 'sapiens', ty: 45000, lift: 0.5 },
+  { from: 'deni', fy: 50000, to: 'sapiens', ty: 44000, lift: -0.5 },
+  { from: 'nean', fy: 92000, to: 'deni', ty: 88000, lift: 0.5, id: 'denny' },
+];
+// Remains whose DNA has been read. `at` is a line id or 'denny' (the middle of that strand).
+const REMAINS = [
+  { at: 'sapiens', years: 45000, text: 'Ranis and Zlatý kůň', stop: 1 },
+  { at: 'denny', years: 90000, text: 'Denny', stop: 2 },
+  { at: 'nean', years: 120000, text: 'the Altai woman', stop: 3 },
+  { at: 'deni', years: 65000, text: 'the finger bone', stop: 3 },
+  { at: 'nean', years: 430000, text: 'Sima de los Huesos', stop: 4 },
+];
+const RING = { x: -0.4, y: 0.6, r: 3.3 };
 
 const STEPS = [
-  { name: 'The family', sub: 'seven million years',
-    see: 'A family tree worked out from genomes. Today is at the top and seven million years ago at the bottom. Each line is a population passing its DNA on. '
-      + 'Our line and the chimpanzees\' split about 6 to 7 million years ago. Neandertals and Denisovans branched off from our ancestors only about 550,000 to 765,000 years ago, and then from each other. The arcs that leave the tree are interbreeding.',
-    why: 'Neandertals were known from bones first: the first was found in 1856, and their skeletons have everything that defines the genus Homo, from walking upright to brains as large as ours. '
-      + 'Denisovans were discovered from DNA alone, in a finger bone from a cave in Siberia, in 2010. It takes their genomes to place both on this tree, and both branch off inside the human line. '
-      + 'The dates are published estimates with wide margins. Time is squeezed so that recent events fit: each step down the scale is ten times further back.',
-    try: 'Drag to turn the tree: the interbreeding arcs stand out from it. Find Denny, whose mother was a Neandertal and whose father was a Denisovan.' },
-  { name: 'Ten thousand letters', sub: 'how close',
+  { kind: 'time', years: 0, name: 'Today', sub: 'one kind of human',
+    see: 'You are standing in the present, looking back in time. Each tube is a population: parents passing their DNA to children, generation after generation. The further away, the longer ago. '
+      + 'Today there is only one tube of humans left, ours, holding every person alive. The orange tube is the chimpanzees, our closest living relatives.',
+    why: 'Every living person belongs to one species, Homo sapiens: we can all have children together, and any two of us differ at only about 1 DNA letter in 1,000. '
+      + 'For most of the human story, though, we were not alone. Each ring ahead marks a stop on the way back.',
+    try: 'Drag to look around, then fly back 45,000 years.' },
+  { kind: 'time', years: 45000, name: '45,000 years ago', sub: 'we meet them',
+    see: 'Two more tubes run beside ours: the Neandertals (purple) and the Denisovans (blue). Neither survives today: no Neandertal remains are younger than about 40,000 years. '
+      + 'The strands that cross into our tube are interbreeding: their DNA flowing into our ancestors.',
+    why: 'The oldest modern human genomes from Europe, from Ranis in Germany and Zlatý kůň in Czechia, are about 45,000 years old, and already carry Neandertal DNA from mixing a few thousand years earlier (Sümer et al. 2024). '
+      + 'People whose ancestors left Africa still carry it: about 2% of their DNA. People in Papua New Guinea and Australia also carry a few percent of Denisovan DNA. '
+      + 'That our ancestors had children with them, whose descendants are alive today, is one of the strongest signs that they were human too.',
+    try: 'Follow the strands from the purple and blue tubes into ours.' },
+  { kind: 'time', years: 90000, name: '90,000 years ago', sub: 'a child of both',
+    see: 'The short strand between the purple and the blue tube is one person: Denny, a girl who lived about 90,000 years ago. Her mother was a Neandertal and her father a Denisovan.',
+    why: 'She is known from a single fragment of bone from Denisova Cave in Siberia, too broken to tell what kind of human it came from. Its DNA told: for almost every chromosome, one copy is Neandertal and the other Denisovan, '
+      + 'which only happens in a first-generation child (Slon et al. 2018).',
+    try: 'Drag sideways to see the strand cross from one tube to the other.' },
+  { kind: 'time', years: 120000, name: '120,000 years ago', sub: 'the Altai woman',
+    see: 'On the purple tube: the Neandertal woman whose genome you will read in this chapter. On the blue tube, a little nearer to today, the finger bone of a Denisovan girl.',
+    why: 'Both were found in Denisova Cave in the Altai Mountains of Siberia, where the cold helped their DNA survive. The finger bone, smaller than a fingernail, held so much DNA that a genome was read from it in 2010. '
+      + 'It revealed the Denisovans: a group of humans no one had known from their bones.',
+    try: 'Next, fly back to where the purple and blue tubes meet.' },
+  { kind: 'time', years: 450000, name: '450,000 years ago', sub: 'two groups part',
+    see: 'Here the purple and blue tubes come together. Before this, Neandertals and Denisovans were one population.',
+    why: 'In Sima de los Huesos, a pit deep in a cave in Spain, lie the bones of people who lived about 430,000 years ago. Their DNA, among the oldest human DNA ever read, already puts them on the Neandertal side (Meyer et al. 2016). '
+      + 'So the two groups had parted by then: genome comparisons put the split at roughly 380,000 to 470,000 years ago (Prüfer et al. 2014).',
+    try: 'Find the Sima de los Huesos people just after the split.' },
+  { kind: 'time', years: 650000, name: '650,000 years ago', sub: 'our line parts from theirs',
+    see: 'Further back, their shared tube joins ours. Before this point, one population was the ancestor of the Neandertals, the Denisovans and us.',
+    why: 'So how do we know they were human? Neandertal skeletons have everything that defines the genus Homo: they walked upright, made tools, and had brains as large as ours. Denisovans are known mostly from their DNA. '
+      + 'And both genomes sit inside the human family: they differ from ours far less than a chimpanzee\'s does, and the tree drawn from the DNA splits them from our line only about 550,000 to 765,000 years ago (Prüfer et al. 2014). '
+      + 'The chimpanzees split off about ten times longer ago.',
+    try: 'Keep going: the chimpanzees are much further back.' },
+  { kind: 'time', years: 6.5e6, name: '6.5 million years ago', sub: 'chimpanzees',
+    see: 'At the far end, the chimpanzee tube joins ours. This shared ancestor lived about 6 to 7 million years ago, and was neither a chimpanzee nor a human.',
+    why: 'This date is a published estimate with wide margins, from fossils and from counting differences between genomes. Everything human, from walking upright to Neandertals, Denisovans and us, happened on our side of this split.',
+    try: 'Now turn the whole family sideways.' },
+  { kind: 'side', years: 0, name: 'The whole family', sub: 'seen from the side',
+    see: 'The same tubes, turned sideways. Time now runs from long ago on the left to today on the right, and the whole family fits in one view.',
+    why: 'Time is squeezed so that recent events fit: each ring to the left is further back than the last, and the jumps grow. Seen this way, the tubes become a family tree, worked out from genomes. '
+      + 'The dates are published estimates with wide margins.',
+    try: 'Drag to turn the tree back towards you, and watch it become tubes again.' },
+  { kind: 'wall', name: 'Ten thousand letters', sub: 'how close',
     see: 'Ten thousand DNA letters, compared between your genome and someone else\'s. Each bar is one letter. The tall coloured ones are where the two differ.',
     why: 'Most of the genome is the same in everyone, so counting differences is the clearest way to measure how close two genomes are. '
       + 'The Neandertal and Denisovan numbers are measured here, from their own genomes, over every letter that could be read with confidence. A difference on only one of their two copies counts as a half. '
       + 'The numbers for another person and for a chimpanzee are published averages for now. Where each bar stands is random; only how many there are is real.',
     try: 'Compare a Neandertal with another living person, then with a chimpanzee.' },
-  { name: 'Gene by gene', sub: 'the same gene in her',
+  { kind: 'gene', name: 'Gene by gene', sub: 'the same gene in her',
     see: 'One gene, read in you and in your ancient relatives: a Neandertal woman who lived in the Altai mountains roughly 120,000 years ago and, wherever her DNA has finished downloading, a Denisovan girl from the same cave. Three letters name each building block, as in the first chapter. A raised letter is a difference; a grey letter could not be read.',
     why: null,
     try: 'Switch between the genes. Which result would you have guessed?' },
-  { name: 'Where she differs', sub: 'her whole genome',
-    see: 'All of her chromosomes, side by side, each cut into stretches of a million letters. The taller the bar, the more she differs from the human reference genome in that stretch.',
+  { kind: 'map', name: 'Where she differs', sub: 'her whole genome',
+    see: 'All of her chromosomes, side by side, each cut into stretches of a million letters. The taller the bar, the more she differs from the human reference genome in that stretch. Pick one chromosome to see it ten times closer, in stretches of 100,000 letters.',
     why: 'The differences are not spread evenly. Some of that is chance, some is that DNA changes faster in some places than others, and some is history: where living people inherited DNA from Neandertals, the reference genome itself looks Neandertal and the bar drops. '
       + 'Gaps are stretches that cannot be read reliably from ancient DNA, such as the repetitive middles of chromosomes.',
-    try: 'Drag to look along the chromosomes, and find the tallest bar.' },
+    try: 'Drag to look along the chromosomes, and find the tallest bar. Then pick a chromosome, and switch between the Neandertal and the Denisovan.' },
 ];
 
 // The genes for step 3, each with the building block worth looking at (counted from the start of the chain the gene spells).
@@ -104,14 +165,33 @@ export function showRelatives(view, params) {
 
   let step = Math.min(STEPS.length - 1, Math.max(0, (+params.get('step') || 1) - 1));
   let who = 'Altai', rise = 1, geneIx = 0, enter = 1;
+  let mapWho = params.get('who') === 'Denisova' ? 'Denisova' : 'Altai', mapChrom = params.get('chrom') || null;
   const still = params.has('still');
   if (params.has('gene')) geneIx = Math.max(0, GENES.findIndex((g) => g.name === params.get('gene')));       // for screenshots: skip the entrance animations
   let pitch = 0, yaw = 0, clock = 0, last = 0, raf = 0, dirty = true, drag = null;
-  const cam = { W: 16, cx: 0, cy: -4.2, pitch: 0.05 };
+  const cam = { W: 11, cx: 0, cy: 0, cz: 0, yaw: 0, pitch: 0.3, front: 60 };
 
   // ----- data -----
   let genome = null; const genes = new Map();
-  data.optionalJson('archaic/genome.json').then((g) => { genome = g; dirty = true; if (step === 1 || step === 3) showStep(step); });
+  data.optionalJson('archaic/genome.json').then((g) => { genome = g; dirty = true; if (['wall', 'map'].includes(STEPS[step].kind)) showStep(step); });
+  // Window counts at several zoom levels, read in small pieces from a Zarr store (see rust/evo/src/archaic.rs).
+  const STORE = 'data/archaic/archaic.zarr';
+  let store = null; const tracks = new Map();
+  zarr.attributes(STORE).then((a) => { store = a.evogenome || null; dirty = true; if (STEPS[step].kind === 'map') showStep(step); }).catch(() => {});
+  /** One individual's counts along one chromosome at one window size: Uint32Array, undefined while loading, null if missing. */
+  function track(k, chrom, size) {
+    const key = `${k}|${chrom}|${size}`;
+    if (!tracks.has(key)) {
+      tracks.set(key, undefined);
+      const i = store.individuals.indexOf(k), level = store.levels.find((l) => l.window === size);
+      if (i < 0 || !level) { tracks.set(key, null); return null; }
+      zarr.open(`${STORE}/${chrom}/${level.path}`)
+        .then((a) => zarr.read(a, [i, 0, 0], [i + 1, a.shape[1], 3]))
+        .then(({ data: d }) => { tracks.set(key, d); }, (e) => { console.warn(e); tracks.set(key, null); })
+        .finally(() => { dirty = true; });
+    }
+    return tracks.get(key);
+  }
   async function loadGene(g) {
     if (genes.has(g.name)) return genes.get(g.name);
     const found = await data.findGene('human', g.name);
@@ -140,12 +220,13 @@ export function showRelatives(view, params) {
   function showStep(i) {
     step = i; enter = calm || still ? 1 : 0; dirty = true;
     const s = STEPS[i];
-    history.replaceState(null, '', `#/relatives?step=${i + 1}${i === 2 ? `&gene=${GENES[geneIx].name}` : ''}`);
+    const extraParams = s.kind === 'gene' ? `&gene=${GENES[geneIx].name}` : s.kind === 'map' ? `${mapWho === 'Altai' ? '' : `&who=${mapWho}`}${mapChrom ? `&chrom=${mapChrom}` : ''}` : '';
+    history.replaceState(null, '', `#/relatives?step=${i + 1}${extraParams}`);
     remember('relatives', i, STEPS.length, s.name);
     pin.style.top = `${(i / (STEPS.length - 1)) * 100}%`;
     canvas.setAttribute('aria-label', `3D model, step ${i + 1} of ${STEPS.length}: ${s.name}. ${s.see}`);
     let extra = null, why = s.why;
-    if (i === 1) {
+    if (s.kind === 'wall') {
       const counts = el('p', { class: 'hint', 'aria-live': 'polite' });
       const say = () => { const r = rate(who); counts.textContent = r ? `${WHO[who].label}: ${fmt(Math.round(r.v * 10))} of these 10,000 letters differ from yours (${r.v.toFixed(2)} per 1,000; ${r.how}).` : 'The measured numbers are still being prepared.'; };
       extra = el('div', {}, el('p', { class: 'pairbuttons whobuttons' }, Object.keys(WHO).map((k) => btn(WHO[k].label, `Compare with ${WHO[k].label.toLowerCase()}`, () => {
@@ -153,23 +234,37 @@ export function showRelatives(view, params) {
       }, k === who ? 'on' : null))), counts);
       say();
     }
-    if (i === 2) {
+    if (s.kind === 'gene') {
       const g = GENES[geneIx];
       why = g.text;
-      extra = el('p', { class: 'pairbuttons whobuttons' }, GENES.map((x, k) => btn(x.name, x.title, () => { geneIx = k; showStep(2); }, k === geneIx ? 'on' : null)));
-      if (!genes.has(g.name)) loadGene(g).then(() => { if (step === 2) showStep(2); });
+      extra = el('p', { class: 'pairbuttons whobuttons' }, GENES.map((x, k) => btn(x.name, x.title, () => { geneIx = k; showStep(i); }, k === geneIx ? 'on' : null)));
+      if (!genes.has(g.name)) loadGene(g).then(() => { if (step === i) showStep(i); });
     }
-    if (i === 3 && genome?.individuals?.Altai) {
-      const a = genome.individuals.Altai;
-      why = `${why} Across the ${fmt(a.confident_letters)} letters that could be read, she differs from the reference at ${a.per_1000_vs_reference.toFixed(2)} in every 1,000. `
-        + `Her own two copies differ at only ${a.own_copies_differ_per_1000.toFixed(2)} in 1,000, one of the lowest values ever measured: her parents were closely related.`;
+    if (s.kind === 'map') {
+      const a = genome?.individuals?.[mapWho];
+      if (a && mapWho === 'Altai') {
+        why = `${why} Across the ${fmt(a.confident_letters)} letters that could be read, she differs from the reference at ${a.per_1000_vs_reference.toFixed(2)} in every 1,000. `
+          + `Her own two copies differ at only ${a.own_copies_differ_per_1000.toFixed(2)} in 1,000, one of the lowest values ever measured: her parents were closely related.`;
+      } else if (a) {
+        why = `${why} The Denisovan girl differs from the reference at ${a.per_1000_vs_reference.toFixed(2)} in every 1,000 of the ${fmt(a.confident_letters)} letters that could be read, `
+          + `measured on the ${a.chromosomes_done} of 23 chromosomes downloaded so far.`;
+      }
+      const have = store?.present?.[mapWho] || [];
+      if (mapChrom && store && !have.includes(mapChrom)) mapChrom = null;
+      const pick = (label, title, on, fn) => btn(label, title, fn, on ? 'on' : null);
+      extra = el('div', {},
+        el('p', { class: 'pairbuttons whobuttons' }, ['Altai', 'Denisova'].filter((k) => store?.present?.[k]).map((k) =>
+          pick(WHO[k].label, `Show ${WHO[k].label.toLowerCase()}`, k === mapWho, () => { mapWho = k; enter = calm ? 1 : 0; showStep(i); }))),
+        store ? el('p', { class: 'pairbuttons whobuttons chromchips' },
+          pick('All', 'All chromosomes', !mapChrom, () => { mapChrom = null; enter = calm ? 1 : 0; showStep(i); }),
+          have.map((c) => pick(c, `Chromosome ${c}, closer`, c === mapChrom, () => { mapChrom = c; enter = calm ? 1 : 0; showStep(i); }))) : null);
     }
     put(panel,
       el('p', { class: 'count' }, `Step ${i + 1} of ${STEPS.length}`),
-      el('h2', {}, i === 2 ? GENES[geneIx].title : s.name),
+      el('h2', {}, s.kind === 'gene' ? GENES[geneIx].title : s.name),
       el('div', { class: 'guide' }, el('dl', {},
         el('dt', {}, 'What you are looking at'), el('dd', {}, s.see),
-        el('dt', {}, 'Why it is drawn this way'), el('dd', {}, why),
+        el('dt', {}, s.kind === 'time' ? 'How we know' : 'Why it is drawn this way'), el('dd', {}, why),
         el('dt', {}, 'Try this'), el('dd', {}, s.try, extra))),
       i === STEPS.length - 1 ? el('div', { class: 'genecard onward' },
         el('h3', {}, 'Where the data comes from'),
@@ -180,46 +275,111 @@ export function showRelatives(view, params) {
       i > 0 ? btn('Back', `Back to: ${STEPS[i - 1].name}`, () => showStep(i - 1)) : null,
       i < STEPS.length - 1 ? btn(`Next: ${STEPS[i + 1].name}`, 'Next step', () => showStep(i + 1), 'go') : null);
     const rowsShown = 2 + (genes.get(GENES[geneIx].name)?.rows.length > 1 ? 1 : 0);
-    const T = [{ W: 16, cx: 0, cy: -4.2, pitch: 0.05 }, { W: 13, cx: 0, cy: 0.5, pitch: 0.95 },
-      { W: rowsShown > 2 ? 14 : 10.8, cx: 0, cy: 1.0 - (rowsShown - 1) * 1.55, pitch: 0 }, { W: 21, cx: 0, cy: 0.8, pitch: 0.75 }][i];
+    const flat = { cz: 0, yaw: 0, front: 60 };
+    // Time stops: a three-quarter view from the side, past to the left, centred on the populations alive then.
+    const alive = s.kind === 'time' ? Object.keys(LINES).map((id) => lineAt(id, s.years)).filter(Boolean) : [];
+    const mid = (j) => alive.reduce((t, q) => t + q[j], 0) / (alive.length || 1);
+    const T = s.kind === 'time' ? { W: 13, cx: mid(0), cy: mid(1), cz: -D(s.years) - 1.0, yaw: Math.PI / 2 - 0.42, pitch: 0.2, front: 60 }
+      : s.kind === 'side' ? { W: 23, cx: 0.2, cy: 0.4, cz: -D(9e6) / 2, yaw: Math.PI / 2 - 0.22, pitch: 0.18, front: 60 }
+      : s.kind === 'wall' ? { W: 13, cx: 0, cy: 0.5, pitch: 0.95, ...flat }
+      : s.kind === 'gene' ? { W: rowsShown > 2 ? 14 : 10.8, cx: 0, cy: 1.0 - (rowsShown - 1) * 1.55, pitch: 0, ...flat }
+      : mapChrom ? { W: 19, cx: 0, cy: 3.0, pitch: 0.3, ...flat } : { W: 21, cx: 0, cy: 0.8, pitch: 0.75, ...flat };
     Object.assign(target, T); yaw = 0; pitch = 0;
-    where.textContent = ['Today at the top; each step down the scale is ten times further back in time.', 'One bar per DNA letter: 100 rows of 100.',
-      'Three letters per building block, as in the first chapter.', 'One bar per million letters; height is differences per 1,000 letters.'][i];
+    if (calm) Object.assign(cam, target);
+    where.textContent = {
+      time: s.years ? `${s.name}. Today is to the right; further back in time is to the left.` : 'Today, on the right. The further left, the longer ago.',
+      side: 'Long ago on the left, today on the right. Each ring is a stop on the way back.',
+      wall: 'One bar per DNA letter: 100 rows of 100.',
+      gene: 'Three letters per building block, as in the first chapter.',
+      map: mapChrom ? `Chromosome ${mapChrom}: one bar per 100,000 letters; height is differences per 1,000 letters.` : 'One bar per million letters; height is differences per 1,000 letters.',
+    }[s.kind];
   }
   const target = { ...cam };
 
   // ----- scenes -----
-  function treeScene(out, labels, a) {
-    const rod = (p, q, r, c) => out.rods.push(p[0], p[1], p[2] ?? 0, q[0], q[1], q[2] ?? 0, r, ...c);
-    const at = (p, q, y) => { const t = (y - p[1]) / (q[1] - p[1]); return [lerp(p[0], q[0], t), y, 0]; };
-    const grow = (p, q) => (a >= 1 ? q : at(p, q, lerp(p[1], q[1], smooth(0, 1, a))));
-    const CH = hex('#c98a00'), SAP = INK, NEA = STAIN, DEN = WHO.Denisova.colour;
-    rod(ROOT, grow(ROOT, TIPS.chimp), 0.09, CH); rod(ROOT, SPLIT, 0.09, SAP);
-    rod(SPLIT, grow(SPLIT, TIPS.sapiens), 0.09, SAP); rod(SPLIT, ARCHAIC, 0.09, mixc(NEA, DEN));
-    rod(ARCHAIC, grow(ARCHAIC, TIPS.nean), 0.09, NEA); rod(ARCHAIC, grow(ARCHAIC, TIPS.deni), 0.09, DEN);
-    for (const p of [ROOT, SPLIT, ARCHAIC]) out.beads.push(p[0], p[1], 0, 0, 0, 0, 0.16, ...INK);
-    // the time scale
-    rod([5.2, 0], [5.2, Y(7e6)], 0.03, MUTED);
-    for (const [yr, text] of [[0, 'today'], [10000, '10,000 years ago'], [100000, '100,000'], [1e6, '1 million'], [7e6, '7 million']]) {
-      out.beads.push(5.2, Y(yr), 0, 0, 0, 0, 0.07, ...MUTED); labels.push([[5.2, Y(yr), 0], text, 'left']);
+  const CHIMP = hex('#c98a00'), DEN = WHO.Denisova.colour;
+  const LINE_COL = { deep: MUTED, chimp: CHIMP, early: INK, sapiens: INK, archaic: null, nean: STAIN, deni: DEN };
+  const mixc = (a, b, t = 0.5) => a.map((v, k) => v + (b[k] - v) * t);
+  const WHITE = [1, 1, 1];
+  /** Where a line is at a given time, or null if it does not exist then. */
+  function lineAt(id, years) {
+    const pts = LINES[id].pts;
+    if (years > pts[0][2] || years < pts[pts.length - 1][2]) return null;
+    for (let k = 1; k < pts.length; k++) {
+      const a = pts[k - 1], b = pts[k];
+      if (years <= a[2] && years >= b[2]) {
+        const t = (D(a[2]) - D(years)) / (D(a[2]) - D(b[2]) || 1);
+        return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), -D(years)];
+      }
     }
-    if (a < 0.99) return;
-    // interbreeding: arcs that leave the plane of the tree
-    const arc = (p, q, c, lift) => { let prev = p;
-      for (let k = 1; k <= 16; k++) { const t = k / 16, m = [lerp(p[0], q[0], t), lerp(p[1], q[1], t), Math.sin(t * Math.PI) * lift];
-        rod(prev, m, 0.05, c); prev = m; } };
-    arc(at(ARCHAIC, TIPS.nean, Y(50000)), at(SPLIT, TIPS.sapiens, Y(47000)), NEA, 1.6);
-    arc(at(ARCHAIC, TIPS.deni, Y(46000)), at(SPLIT, TIPS.sapiens, Y(44000)), DEN, -1.6);
-    arc(at(ARCHAIC, TIPS.nean, Y(92000)), at(ARCHAIC, TIPS.deni, Y(90000)), NEA, 1.0);
-    const dot = (p, c, text, side) => { out.beads.push(p[0], p[1], p[2] ?? 0, 0, 0, 0, 0.2, ...c); labels.push([p, text, side]); };
-    dot(at(ARCHAIC, TIPS.nean, Y(120000)), NEA, 'the Altai woman, 120,000', 'right');
-    dot(at(ARCHAIC, TIPS.deni, Y(65000)), DEN, 'the finger bone', 'right');
-    dot([lerp(at(ARCHAIC, TIPS.nean, Y(92000))[0], at(ARCHAIC, TIPS.deni, Y(90000))[0], 0.5), Y(91000), 1.0], mixc(NEA, DEN), 'Denny', 'down');
-    dot(at(SPLIT, TIPS.sapiens, Y(45000)), SAP, 'Ranis and Zlatý kůň, 45,000', 'right');
-    labels.push([[TIPS.chimp[0], 0.35, 0], 'chimpanzees', 'up'], [[TIPS.sapiens[0], 0.35, 0], 'us', 'up'],
-      [[TIPS.nean[0], TIPS.nean[1] + 0.35, 0], 'Neandertals', 'up'], [[TIPS.deni[0], TIPS.deni[1] + 0.35, 0], 'Denisovans', 'up']);
+    return null;
   }
-  const mixc = (a, b) => a.map((v, k) => (v + b[k]) / 2);
+  function strandPath(st, k, n) {
+    const a = lineAt(st.from, st.fy), b = lineAt(st.to, st.ty), t = k / n, up = Math.sin(t * Math.PI) * st.lift;
+    return [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + up, lerp(a[2], b[2], t)];
+  }
+
+  function timeScene(out, labels, a, side) {
+    const s = STEPS[step], here = s.kind === 'time' ? s.years : null;
+    const rod = (p, q, r, c) => out.rods.push(p[0], p[1], p[2], q[0], q[1], q[2], r, ...c);
+    // the tubes
+    for (const [id, line] of Object.entries(LINES)) {
+      const base = LINE_COL[id] || mixc(STAIN, DEN);
+      const pts = line.pts;
+      for (let k = 1; k < pts.length; k++) {
+        const y0 = pts[k - 1][2], y1 = pts[k][2], n = 14;
+        for (let j = 0; j < n; j++) {
+          const ya = Math.pow(10, lerp(Math.log10(1 + y0 / 10000), Math.log10(1 + y1 / 10000), j / n)) * 10000 - 10000;
+          const yb = Math.pow(10, lerp(Math.log10(1 + y0 / 10000), Math.log10(1 + y1 / 10000), (j + 1) / n)) * 10000 - 10000;
+          let f = 1;
+          if (line.fadeNew) f = smooth(36000, 60000, yb);                      // they fade out of the record
+          if (line.fadeOld) f = smooth(9e6, 6.6e6, ya);                       // our ancestors go on, further back
+          const lo = pts[pts.length - 1][2], hi = pts[0][2], clampY = (v) => Math.min(hi, Math.max(lo, v));   // rounding can step a hair outside
+          rod(lineAt(id, clampY(ya)), lineAt(id, clampY(yb)), 0.1 * (0.35 + 0.65 * f), mixc(WHITE, base, 0.15 + 0.85 * f));
+        }
+      }
+    }
+    for (const node of [LINES.chimp.pts[0], LINES.sapiens.pts[0], LINES.nean.pts[0]]) out.beads.push(node[0], node[1], -D(node[2]), 0, 0, 0, 0.17, ...INK);
+    // interbreeding strands
+    for (const st of STRANDS) {
+      const n = 18, show = here == null || here <= st.fy + 20000 ? n : 0;
+      const c = mixc(LINE_COL[st.from], WHITE, 0.15);
+      const grow = here != null && Math.abs(STEPS[step].years - st.ty) < 30000 ? Math.round(n * smooth(0, 1, a)) : show;
+      let prev = strandPath(st, 0, n);
+      for (let k = 1; k <= grow; k++) { const m = strandPath(st, k, n); rod(prev, m, 0.05, c); prev = m; }
+    }
+    // the stops: a ring around the tubes at each one's time
+    const stops = STEPS.filter((x) => x.kind === 'time');
+    for (const st of stops) {
+      const z = -D(st.years), cur = st.years === here, n = 72;
+      const col = cur ? INK : side ? MUTED : mixc(MUTED, WHITE, 0.5), r = cur ? 0.035 : side ? 0.02 : 0.012;
+      for (let k = 0; k < n; k++) {
+        const t0 = (k / n) * Math.PI * 2, t1 = ((k + 1) / n) * Math.PI * 2;
+        rod([RING.x + Math.cos(t0) * RING.r, RING.y + Math.sin(t0) * RING.r, z], [RING.x + Math.cos(t1) * RING.r, RING.y + Math.sin(t1) * RING.r, z], r, col);
+      }
+      const label = st.years ? st.name.replace(' years ago', '') + (cur || side ? ' years ago' : '') : 'today';
+      const below = side ? stops.indexOf(st) % 2 === 1 : !cur;    // the next stop's label goes underneath, clear of the current one
+      const next = here != null && stops[stops.findIndex((x) => x.years === here) + 1] === st;
+      if (side || cur || next) {
+        labels.push([[RING.x, RING.y + (below ? -RING.r - 0.35 : RING.r + 0.35), z], label, below ? 'down' : 'up']);
+      }
+    }
+    // remains whose DNA has been read
+    for (const m of REMAINS) {
+      const p = m.at === 'denny' ? strandPath(STRANDS.find((x) => x.id === 'denny'), 9, 18) : lineAt(m.at, m.years);
+      if (!p) continue;
+      const cur = m.stop === step;
+      out.beads.push(p[0], p[1], p[2], 0, 0, 0, cur ? 0.26 + 0.06 * Math.sin(clock * 3) : 0.17, ...(m.at === 'denny' ? mixc(STAIN, DEN) : LINE_COL[m.at]));
+      if (cur) labels.push([p, m.text, 'up']);
+    }
+    // names, just past the ring you are at (or at today's end, from the side)
+    for (const [id, line] of Object.entries(LINES)) {
+      if (!line.name) continue;
+      const when = side ? line.pts[line.pts.length - 1][2] : Math.max(line.pts[line.pts.length - 1][2], here);
+      const p = lineAt(id, when);                         // only populations alive at this moment
+      if (p) labels.push([[p[0], p[1] - 0.45, p[2]], line.name, side ? 'right' : 'down']);
+    }
+  }
 
   function wallScene(out) {
     const r = rate(who), n = r ? Math.round(r.v * 10) : 0, pick = rng(who.length * 7919 + 13), hit = new Set();
@@ -268,22 +428,33 @@ export function showRelatives(view, params) {
   }
 
   function mapScene(out, labels) {
-    const a = genome?.individuals?.Altai;
-    if (!a) { labels.push([[0, 0, 0], 'The genome-wide numbers are still being prepared.', 'centre']); return; }
-    const names = Object.keys(a.bins), dz = 0.5, x0 = -8, grow = smooth(0, 1, enter);
-    let best = null;
+    if (!store) { labels.push([[0, 0, 0], 'The genome-wide numbers are still being prepared.', 'centre']); return; }
+    const one = mapChrom, size = one ? 100000 : 1000000, names = one ? [one] : store.present[mapWho] || [];
+    const x0 = -8, grow = smooth(0, 1, enter), C = WHO[mapWho].colour;
+    let best = null, waiting = false;
     names.forEach((c, ci) => {
-      const z = (ci - (names.length - 1) / 2) * dz;
-      labels.push([[x0 - 0.3, 0, z], c, 'right']);
-      a.bins[c].forEach(([call, het, hom], k) => {
-        if (call < 200000) return;                   // too little readable DNA in this stretch to say
-        const v = (1000 * (hom + het / 2)) / call, x = x0 + k * 0.064, h = Math.min(6, v * 1.5) * grow + 0.02;
+      const z = one ? 0 : (ci - (names.length - 1) / 2) * 0.5;
+      const d = track(mapWho, c, size);
+      if (d === undefined) { waiting = true; return; }
+      if (!d) return;
+      const n = d.length / 3, dx = one ? 16 / n : 0.064, r = one ? Math.max(0.012, dx * 0.42) : 0.028;
+      labels.push(one ? [[x0, -1.15, 0], `chromosome ${c}`, 'leftalign'] : [[x0 - 0.3, 0, z], c, 'right']);
+      for (let k = 0; k < n; k++) {
+        const call = d[k * 3], het = d[k * 3 + 1], hom = d[k * 3 + 2];
+        if (call < size / 5) continue;                // too little readable DNA in this stretch to say
+        const v = (1000 * (hom + het / 2)) / call, x = x0 + k * dx, h = Math.min(one ? 7 : 6, v * (one ? 1.2 : 1.5)) * grow + 0.02;
         const t = Math.min(1, v / 4);
-        out.rods.push(x, 0, z, x, h, z, 0.028, lerp(0.79, STAIN[0], t), lerp(0.83, STAIN[1], t), lerp(0.80, STAIN[2], t));
+        out.rods.push(x, 0, z, x, h, z, r, lerp(0.79, C[0], t), lerp(0.83, C[1], t), lerp(0.80, C[2], t));
         if (!best || v > best.v) best = { v, x, h, z, c, k };
-      });
+      }
+      if (one) {                                       // a scale along the chromosome
+        out.rods.push(x0, -0.05, 0, x0 + n * dx, -0.05, 0, 0.02, ...MUTED);
+        for (let mb = 0; mb * 1e6 < n * size; mb += 25) labels.push([[x0 + (mb * 1e6 / size) * dx, -0.05, 0], mb ? `${mb} million` : '0', 'down']);
+      }
     });
-    if (best && grow > 0.95) labels.push([[best.x, best.h, best.z], `chromosome ${best.c}, ${best.k}–${best.k + 1} million: ${best.v.toFixed(1)} per 1,000`, 'up']);
+    if (waiting) labels.push([[0, -0.8, 0], 'Reading…', 'centre']);
+    const mb = (k) => (k * size / 1e6).toLocaleString('en', { maximumFractionDigits: 1 });
+    if (best && grow > 0.95) labels.push([[best.x, best.h, best.z], `${one ? '' : `chromosome ${best.c}, `}${mb(best.k)}–${mb(best.k + 1)} million: ${best.v.toFixed(1)} per 1,000`, 'up']);
   }
 
   // ----- drawing -----
@@ -293,30 +464,32 @@ export function showRelatives(view, params) {
     let moving = false;
     if (enter < 1) { enter = Math.min(1, enter + dt / 2.2); moving = true; }
     if (rise < 1) { rise = calm ? 1 : Math.min(1, rise + dt / 0.9); moving = true; }
-    for (const k of ['W', 'cx', 'cy', 'pitch']) { const d = target[k] - cam[k]; if (Math.abs(d) > 1e-3) { cam[k] += d * (1 - Math.exp(-dt * 4)); moving = true; } else cam[k] = target[k]; }
-    if (!calm && !drag && !document.hidden && step !== 2) { clock += dt; moving = true; }
+    for (const k of ['W', 'cx', 'cy', 'cz', 'yaw', 'pitch', 'front']) { const d = target[k] - cam[k]; if (Math.abs(d) > 1e-3) { cam[k] += d * (1 - Math.exp(-dt * 4)); moving = true; } else cam[k] = target[k]; }
+    if (!calm && !drag && !document.hidden && STEPS[step].kind !== 'gene') { clock += dt; moving = true; }
     if (!moving && !dirty) return;
     dirty = false;
 
     const dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w) return;
     for (const c of [canvas, over]) if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-    const sway = step === 2 ? 0 : (step === 0 ? 0.2 : 0.35) * Math.sin(clock * 0.35);
-    const rx = cam.pitch + pitch, ry = yaw + sway;
+    const k = STEPS[step].kind, sway = k === 'gene' ? 0 : (k === 'time' || k === 'side' ? 0.12 : 0.35) * Math.sin(clock * 0.35);
+    const rx = cam.pitch + pitch, ry = cam.yaw + yaw + sway;
     const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry);
     const rot = [cy, 0, -sy, sy * sx, cx, cy * sx, sy * cx, -sx, cy * cx];
-    const turn = ([x, y, z]) => { x -= cam.cx; y -= cam.cy; return [cy * x + sy * sx * y + sy * cx * z, cx * y - sx * z, -sy * x + cy * sx * y + cy * cx * z]; };
+    const turn = ([x, y, z]) => { x -= cam.cx; y -= cam.cy; z -= cam.cz; return [cy * x + sy * sx * y + sy * cx * z, cx * y - sx * z, -sy * x + cy * sx * y + cy * cx * z]; };
     const aspect = w / h, tan = Math.tan(FOV / 2), W = cam.W, dist = W / 2 / (tan * aspect);
     const out = { beads: [], rods: [] }, labels = [], letters = [];
-    if (step === 0) treeScene(out, labels, enter);
-    if (step === 1) wallScene(out);
-    if (step === 2) geneScene(out, labels, letters);
-    if (step === 3) mapScene(out, labels);
+    if (k === 'time' || k === 'side') timeScene(out, labels, enter, k === 'side');
+    if (k === 'wall') wallScene(out);
+    if (k === 'gene') geneScene(out, labels, letters);
+    if (k === 'map') mapScene(out, labels);
     // the renderer turns about the origin, so move the scene's centre there first
-    const shift = (arr) => { for (let i = 0; i < arr.length; i += 10) { arr[i] -= cam.cx; arr[i + 1] -= cam.cy; arr[i + 3] -= cam.cx; arr[i + 4] -= cam.cy; } return arr; };
-    for (const arr of [out.beads, out.rods]) shift(arr);
-    out.beads.forEach((_, i) => { if (i % 10 === 3) out.beads[i] = 0; });   // beads have no far end
-    stage.draw({ ...out, proj: perspective(FOV, aspect, dist * 0.05, dist * 40), dist, fog: [1, 1, 1], rot, depth: W * 0.8, fogMax: 0.45, minR: (W / w) * 1.1 });
+    // (a bead uses only its first point; a rod runs from its first point to its second)
+    const shift = (arr, ends) => {
+      for (let i = 0; i < arr.length; i += 10) for (let e = 0; e < ends; e++) { arr[i + e * 3] -= cam.cx; arr[i + e * 3 + 1] -= cam.cy; arr[i + e * 3 + 2] -= cam.cz; }
+    };
+    shift(out.rods, 2); shift(out.beads, 1);
+    stage.draw({ ...out, proj: perspective(FOV, aspect, dist * 0.05, dist * 40), dist, fog: [1, 1, 1], rot, depth: k === 'time' ? W * 1.1 : W * 0.8, fogMax: k === 'time' ? 0.7 : 0.45, minR: (W / w) * 1.1, front: cam.front });
 
     g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.clearRect(0, 0, w, h);
     const scale = h / 2 / tan, px = (p) => { const [x, y, z] = turn(p); return [w / 2 + (x * scale) / (dist - z), h / 2 - (y * scale) / (dist - z)]; };
@@ -326,11 +499,12 @@ export function showRelatives(view, params) {
     g2.font = '600 13px "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif';
     g2.lineJoin = 'round'; g2.fillStyle = ink;
     for (const [p, text, side] of labels) {
+      if (turn(p)[2] > cam.front) continue;                   // cut away with the scene
       let [x, y] = px(p);
       g2.textAlign = side === 'right' ? 'right' : side === 'left' ? 'left' : side === 'leftalign' ? 'left' : 'center';
       if (side === 'right') x -= 10; if (side === 'left') x += 12;
       if (side === 'up') y -= 14; if (side === 'down') y += 14;
-      x = Math.min(w - 4, Math.max(4, x));
+      x = Math.min(w - 4, Math.max(4, x)); y = Math.min(h - 10, Math.max(12, y));
       g2.lineWidth = 4; g2.strokeStyle = '#fff'; g2.strokeText(text, x, y); g2.fillText(text, x, y);
     }
   }
