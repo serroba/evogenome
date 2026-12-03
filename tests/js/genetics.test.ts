@@ -47,6 +47,8 @@ test('alignment pads with gaps and keeps the letters', () => {
   assert.equal(a.length, b.length);
   assert.equal(a.replaceAll('-', ''), 'MVHLTPEEK');
   assert.equal(b.replaceAll('-', ''), 'MVHLPEEK');
+  const back = align('MVHLPEEK', 'MVHLTPEEK');   // the gap on the other side
+  assert.deepEqual(back, ['MVHL-PEEK', 'MVHLTPEEK']);
   assert.equal(align('A'.repeat(6000), 'A'.repeat(6000)), null, 'too large is refused');
 });
 

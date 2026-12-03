@@ -125,6 +125,7 @@ export function buildCell(kindId: KindId, threads: number, seed: number): CellMo
       const p: V3 = [(rnd() * 2 - 1) * R[0], (rnd() * 2 - 1) * R[1], (rnd() * 2 - 1) * R[2]];
       if (shapeLevel(p, R, n) < 0.92 && !inNucleus(p, margin) && !inVacuole(p, margin)) return p;
     }
+    /* c8 ignore next: a safeguard; every kind of cell has room enough that 400 tries always find a spot */
     return null;
   };
 

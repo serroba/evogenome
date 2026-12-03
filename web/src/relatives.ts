@@ -452,6 +452,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
         return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), -D(years)];
       }
     }
+    /* c8 ignore next 2: unreachable (with its closing brace); the range check above means some segment always holds the year */
     return null;
   }
   function strandPath(st: Strand, k: number, n: number): V3 | null {

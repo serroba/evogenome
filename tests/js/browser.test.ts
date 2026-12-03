@@ -1,6 +1,7 @@
 // The site itself, in headless Chrome: every page and chapter step is opened, driven a little (clicks, drags,
 // keys, typing), and must load with no uncaught error and nothing logged as an error. It runs on the made-up
-// data of tests/contract/build_fixtures.py, served with Range support like the real host.
+// data of tests/contract/build_showcase.py (the contract fixtures plus what each chapter needs to show everything),
+// served with Range support like the real host.
 //
 // Chrome is driven through its DevTools protocol with Node's own WebSocket, so there is no browser-automation
 // dependency. Chrome's coverage of web/js/*.js is written where c8 collects coverage (NODE_V8_COVERAGE) and
@@ -16,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkFiles, walk } from './data-files.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const WEB = path.join(ROOT, 'web');
@@ -32,12 +34,14 @@ function serve(req: http.IncomingMessage, res: http.ServerResponse): void {
     res.writeHead(404).end('not found');
     return;
   }
-  const buf = fs.readFileSync(file), type = TYPES[path.extname(file)] ?? 'application/octet-stream';
+  const type = TYPES[path.extname(file)] ?? 'application/octet-stream', size = fs.statSync(file).size;
   const m = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? '');
-  if (m) {
-    const start = Number(m[1]), end = Math.min(Number(m[2]), buf.length - 1);
-    res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${String(start)}-${String(end)}/${String(buf.length)}` }).end(buf.subarray(start, end + 1));
-  } else res.writeHead(200, { 'Content-Type': type }).end(buf);
+  if (m) {   // read only the range: chromosome 2 is a 242-million-letter sparse file
+    const start = Number(m[1]), end = Math.min(Number(m[2]), size - 1), buf = Buffer.alloc(Math.max(0, end - start + 1));
+    const fd = fs.openSync(file, 'r');
+    try { fs.readSync(fd, buf, 0, buf.length, start); } finally { fs.closeSync(fd); }
+    res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${String(start)}-${String(end)}/${String(size)}` }).end(buf);
+  } else res.writeHead(200, { 'Content-Type': type }).end(fs.readFileSync(file));
 }
 
 // ---------- the smallest DevTools-protocol client that does the job ----------
@@ -95,7 +99,7 @@ function describe(m: Message): string | null {
 before(async () => {
   assert.ok(fs.existsSync(path.join(WEB, 'js', 'app.js')), 'web/js is not built: npx tsc -p tsconfig.json');
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evo-browser-'));
-  execFileSync('python3', ['-I', path.join(ROOT, 'tests/contract/build_fixtures.py'), dir], { stdio: 'pipe' });
+  execFileSync('python3', ['-I', path.join(ROOT, 'tests/contract/build_showcase.py'), dir], { stdio: 'pipe' });
   data = path.join(dir, 'build', 'v0');
   server = http.createServer(serve);
   await new Promise<void>((ok) => server?.listen(0, '127.0.0.1', ok));
@@ -121,16 +125,20 @@ before(async () => {
   await ready();
 });
 
+/** Writes Chrome's coverage where c8 collects it. */
+async function snapshot(): Promise<void> {
+  const cov = await page.send('Profiler.takePreciseCoverage');
+  const out = process.env['NODE_V8_COVERAGE'];
+  if (out === undefined || out === '') return;
+  const result = (cov['result'] as { url: string }[])
+    .filter((s) => s.url.startsWith(`${base}/js/`))
+    .map((s) => ({ ...s, url: pathToFileURL(path.join(WEB, new URL(s.url).pathname)).href }));
+  fs.writeFileSync(path.join(out, `coverage-browser-${String(process.pid)}.json`), JSON.stringify({ result }));
+}
+
 after(async () => {
   try {
-    const cov = await page.send('Profiler.takePreciseCoverage');
-    const out = process.env['NODE_V8_COVERAGE'];
-    if (out !== undefined && out !== '') {
-      const result = (cov['result'] as { url: string }[])
-        .filter((s) => s.url.startsWith(`${base}/js/`))
-        .map((s) => ({ ...s, url: pathToFileURL(path.join(WEB, new URL(s.url).pathname)).href }));
-      fs.writeFileSync(path.join(out, `coverage-browser-${String(process.pid)}.json`), JSON.stringify({ result }));
-    }
+    await snapshot();
   } finally {
     page.close();
     const exited = new Promise((ok) => chrome?.once('exit', ok));
@@ -187,9 +195,23 @@ const POKE = `(async () => {
     send('pointercancel', at(0.5, 0.5));
     send('dblclick', at(0.5, 0.5));
     for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '=', '-', 'x']) c.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    // a pinch: two fingers spread then close. A made-up second pointer cannot really be captured, so capture is a no-op here.
+    c.setPointerCapture = () => undefined;
+    send('pointerdown', { ...at(0.45, 0.5), buttons: 1 }); send('pointerdown', { ...at(0.55, 0.5), pointerId: 2, pointerType: 'touch', buttons: 1 });
+    send('pointermove', { ...at(0.7, 0.5), pointerId: 2, pointerType: 'touch', buttons: 1 }); send('pointermove', { ...at(0.3, 0.5), pointerId: 2, pointerType: 'touch', buttons: 1 });
+    send('pointerup', { ...at(0.3, 0.5), pointerId: 2, pointerType: 'touch' }); send('pointerup', at(0.45, 0.5));
+    delete c.setPointerCapture;
     await frame();
   }
 })()`;
+/** Waits (up to two seconds) for text to appear in the view; true if it did. */
+async function shows(re: RegExp): Promise<boolean> {
+  for (let i = 0; i < 80; i++) {
+    if (re.test(String(await page.run(`document.getElementById('view').textContent`)))) return true;
+    await sleep(25);
+  }
+  return false;
+}
 async function poke(): Promise<void> {
   await page.run(POKE);
   await ready();
@@ -205,6 +227,10 @@ async function pressButtons(): Promise<void> {
   }
 }
 
+test('the showcase data has the shapes the site expects', () => {
+  checkFiles(data, walk(data));
+});
+
 test('the home page and the list of genomes', async () => {
   await go('#/');
   assert.match(String(await page.run('document.querySelector("h1")?.textContent')), /\w/);
@@ -215,16 +241,24 @@ test('the home page and the list of genomes', async () => {
 
 test('a genome, a chromosome and a gene, explored', async () => {
   await go('#/human');
-  for (const where of ['#/human/1', '#/human/1?s=0&e=30', '#/human/MT', '#/bonobo/1']) {
+  // chromosome 3 is crowded: whole, it shows gene density; 7 is zoomed onto FOXP2, so clicks land on the gene
+  for (const where of ['#/human/1', '#/human/1?s=0&e=30', '#/human/MT', '#/bonobo/1', '#/human/3', '#/human/7?s=290&e=1300']) {
     await go(where);
     await poke();
     await pressButtons();
   }
-  for (const gene of ['#/human/1/gene/GENEA', '#/human/1/gene/GENEB', '#/human/1/gene/GENEC', '#/human/1/gene/GENED', '#/human/MT/gene/MT-X', '#/bonobo/1/gene/GENEA']) {
+  for (const gene of ['#/human/1/gene/GENEA', '#/human/1/gene/GENEB', '#/human/1/gene/GENEC', '#/human/1/gene/GENED', '#/human/MT/gene/MT-X', '#/bonobo/1/gene/GENEA',
+    '#/human/1/gene/PSEU1', '#/human/1/gene/LINC1', '#/human/7/gene/FOXP2', '#/human/19/gene/APOE', '#/human/11/gene/HBB']) {
     await go(gene);
     await poke();
     await pressButtons();
   }
+  await go('#/human/11/gene/HBB');   // the story of this gene: one letter changed
+  assert.equal(await page.run(`(() => { const b = [...document.querySelectorAll('#view button')].find((x) => x.textContent === 'Make the sickle-cell change'); b?.click(); return b !== undefined; })()`), true);
+  assert.ok(await shows(/sickle-cell disease/));
+  // untwisted, the ladder lies flat with a line between each codon
+  await page.run(`(() => { const u = document.getElementById('untwist'); u.value = '1'; u.dispatchEvent(new Event('input')); })()`);
+  await ready();
   assert.deepEqual(take(), []);
 });
 
@@ -255,6 +289,19 @@ test('every step of Inside a cell, turned, zoomed and played', async () => {
     await poke();
     await pressButtons();
   }
+  // the steps with no task of their own have the pairing game: answer every letter, once wrong then right
+  for (const stop of [7]) {
+    await go(`#/cell?stop=${String(stop)}`);
+    for (let i = 0; i < 40 && !await shows(/Every rung is complete/); i++) {
+      await page.run(`(() => { for (const ch of ['A', 'T', 'C', 'G']) { const b = document.querySelector('.pairbuttons .base.' + ch); if (b) { b.click(); if (/Yes/.test(document.querySelector('.pairgame .hint')?.textContent ?? '')) return; } } })()`);
+    }
+    assert.ok(await shows(/Every rung is complete/), `stop ${String(stop)}: the game was not finished`);
+  }
+  // the depth gauge: jump in, then back out
+  for (const n of [11, 3, 8, 1]) {
+    await page.run(`document.querySelectorAll('#view .mark')[${String(n - 1)}]?.click()`);
+    await ready();
+  }
   await go('#/cell?stop=10&p=0.5');   // part way through a played step
   await go('#/cell?w=1e-6');         // a zoom level of its own
   await go('#/?stop=3');   // an old link to the journey
@@ -265,16 +312,16 @@ test('every step of Inside a cell, turned, zoomed and played', async () => {
 test('every step of Meet the relatives, turned and clicked', async () => {
   for (let i = 1; i <= 14; i++) {   // steps count from 1
     await go(`#/relatives?step=${String(i)}`);
+    if (i === 11) assert.ok(await shows(/Counted in these letters/), 'the letters at the chromosome 2 join were not counted');
     await poke();
     await pressButtons();
   }
   // the genome-wide map, for the other individual and for one chromosome close up
-  for (const q of ['step=14&who=Denisova', 'step=14&chrom=21', 'step=14&chrom=X&still', 'step=13&gene=FOXP2']) {
+  for (const q of ['step=14&who=Denisova', 'step=14&chrom=21', 'step=14&chrom=X&still', 'step=13&gene=FOXP2', 'step=13&gene=APOE', 'step=13&gene=SLC24A5', 'step=13&gene=MC1R']) {
     await go(`#/relatives?${q}`);
     await poke();
   }
-  // The made-up human genome has only chromosome 1, so the letters at the chromosome 2 join cannot be shown.
-  assert.deepEqual(take().filter((p) => !p.includes('human/seq/2.seq: 404')), []);
+  assert.deepEqual(take(), []);
 });
 
 test('every step of Compare two, turned and clicked, and the pair the other way round', async () => {
@@ -283,6 +330,13 @@ test('every step of Compare two, turned and clicked, and the pair the other way 
     await poke();
     await pressButtons();
     await go(`#/compare?step=${String(i)}&a=human&b=bonobo`);   // the other way round: drawn, not driven
+  }
+  // finding a matched gene by name, and a name with no match
+  for (const name of ['GENEA', 'nosuchgene']) {
+    await go('#/compare?step=3&a=bonobo&b=human');
+    assert.equal(await page.run(`(() => { const q = document.querySelector('#view input[type=search]'); if (!q) return false;
+      q.value = ${JSON.stringify(name)}; q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`), true, 'no gene search at step 3');
+    await ready();
   }
   for (const q of ['step=2&scale=true', 'step=2&on=a:1', 'step=1&a=human&b=human', 'step=4&gene=GENEA', 'step=4&gene=NOSUCH', 'step=9', 'step=x']) {
     await go(`#/compare?a=bonobo&b=human&${q}`);
@@ -304,5 +358,20 @@ test('a page that cannot be loaded says so, and how to get back', async () => {
     const logged = take();
     assert.equal(logged.length, 1, logged.join('\n'));
     assert.match(logged[0] ?? '', /^console\.error/);
+  }
+});
+
+test('without WebGL2, each 3D view says what it needs and offers a way on', async () => {
+  // each view asks for a fresh WebGL2 context when it is shown, so refusing it from here on is enough
+  await page.run(`(() => { const p = HTMLCanvasElement.prototype; p.realGetContext = p.getContext;
+    p.getContext = function (kind, ...rest) { return kind === 'webgl2' ? null : this.realGetContext(kind, ...rest); }; })()`);
+  try {
+    for (const where of ['#/cell', '#/compare?a=bonobo&b=human', '#/relatives', '#/human/11/gene/HBB']) {
+      await go(where);
+      assert.ok(await shows(/WebGL2/), `${where}: no word about WebGL2`);
+    }
+    for (const p of take()) assert.match(p, /^console\.warn/);   // the failed 3D set-up is reported, as a warning
+  } finally {
+    await page.run(`(() => { const p = HTMLCanvasElement.prototype; p.getContext = p.realGetContext; delete p.realGetContext; })()`);
   }
 });
