@@ -1,0 +1,68 @@
+// The shape of every JSON file the site reads from data/, one schema per kind of file.
+// They live together so tests/js/contract.test.ts can check what the pipeline writes against exactly
+// what the browser code expects (see tests/contract/build_fixtures.py).
+
+import { arr, bool, int, num, obj, optional, record, str, tuple, type Infer } from './check.ts';
+
+// ----- the shapes of the files pipeline/build_genome.py writes -----
+const geneCounts = record(int);
+export const organismSchema = obj({
+  slug: str, common: str, kind: str, blurb: str, order: int, scientific: str, assembly: str, accession: str,
+  length: int, genes: geneCounts,
+});
+export type Organism = Infer<typeof organismSchema>;
+export const chromosomeSchema = obj({ name: str, acc: str, type: str, length: int, genes: int, coding: int, density: arr(num) });
+export type Chromosome = Infer<typeof chromosomeSchema>;
+export const metaSchema = obj({
+  slug: str, common: str, kind: str, blurb: str, scientific: str, assembly: str, accession: str, source: str, length: int,
+  genes: geneCounts, translation_check: obj({ checked: int, matched: int }), chromosomes: arr(chromosomeSchema),
+});
+export type Meta = Infer<typeof metaSchema>;
+const span = tuple(int, int);
+export const transcriptSchema = obj({
+  id: str, ex: arr(span), cds: arr(span), pid: str,
+  tt: optional(int), mane: optional(int), x: optional(int),
+});
+export type Transcript = Infer<typeof transcriptSchema>;
+export const geneSchema = obj({
+  id: str, n: str, lt: str, d: str, b: str, s: int, e: int, st: int, ntx: int, tx: optional(transcriptSchema), guided: optional(int),
+});
+export type Gene = Infer<typeof geneSchema>;
+
+// ----- the files pipeline/build_archaic.py writes, one folder per ancient individual -----
+export const archaicIndexSchema = obj({ id: str, label: str, note: str, citation: str, genes: arr(str), reference: str, source: str, terms: str });
+export type ArchaicIndex = Infer<typeof archaicIndexSchema>;
+export const variantSchema = obj({ p: int, ref: str, a: str, b: str, dp: int, gq: int, cds: optional(bool) });
+export const archaicGeneSchema = obj({
+  gene: str, chrom: str, start: int, end: int, cds_length: int, cds_called: int, reference_mismatches: int,
+  uncalled_cds: arr(span), min_gq: int, variants: arr(variantSchema),
+});
+export type ArchaicGene = Infer<typeof archaicGeneSchema>;
+
+// ----- gene search, under <slug>/search/ (pipeline/build_genome.py, search_index) -----
+export const searchIndexSchema = obj({ rows: int, names: arr(str), words: arr(str) });
+export const searchRowSchema = tuple(str, str, int, int, str, str);
+/** One gene in the search index: [name, chromosome, start, end, description, biotype]. */
+export type SearchRow = Infer<typeof searchRowSchema>;
+export const searchNameFileSchema = arr(searchRowSchema);
+export const searchWordFileSchema = arr(tuple(str, arr(int)));
+
+// Haemoglobin structures (pipeline/build_structures.py): alpha-carbon positions, flat x y z, and the haem irons.
+const v3 = tuple(num, num, num);
+export const structureSchema = obj({
+  chains: arr(obj({ id: str, start: int, seq: str, ca: arr(num) })),
+  hemes: arr(obj({ chain: str, fe: v3, normal: v3 })),
+});
+
+// ----- the files the relatives chapter reads: pipeline/build_relatives.py, build_synteny.py, and `evo zarr archaic` -----
+export const genomeSchema = obj({
+  individuals: record(obj({ chromosomes_done: int, confident_letters: int, per_1000_vs_reference: num, own_copies_differ_per_1000: num })),
+});
+export type Genome = Infer<typeof genomeSchema>;
+export const syntenySchema = obj({
+  chromosomes: record(obj({ windows: int, bins: arr(arr(tuple(str, int))), totals: record(int) })),
+});
+export type Synteny = Infer<typeof syntenySchema>;
+// The `evogenome` attributes of the archaic Zarr store (rust/evo/src/archaic.rs).
+export const storeSchema = obj({ individuals: arr(str), present: record(arr(str)), levels: arr(obj({ path: str, window: int })) });
+export type Store = Infer<typeof storeSchema>;

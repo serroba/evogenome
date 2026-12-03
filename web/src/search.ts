@@ -14,14 +14,10 @@ function lowerBound(list: readonly string[], key: string): number {
 // The file an entry could start in: matches may begin at the end of the file before the first one that starts at or after it.
 const startFile = (firsts: readonly string[], key: string): number => Math.max(0, lowerBound(firsts, key) - 1);
 
-import { arr, int, obj, parse, str, tuple, type Infer } from './check.ts';
+import { parse } from './check.ts';
+import { searchIndexSchema as indexSchema, searchNameFileSchema as nameFileSchema, searchWordFileSchema as wordFileSchema, type SearchRow as Row } from './schemas.ts';
+export type { Row };
 
-const indexSchema = obj({ rows: int, names: arr(str), words: arr(str) });
-const rowSchema = tuple(str, str, int, int, str, str);
-/** One gene in the search index: [name, chromosome, start, end, description, biotype]. */
-export type Row = Infer<typeof rowSchema>;
-const nameFileSchema = arr(rowSchema);
-const wordFileSchema = arr(tuple(str, arr(int)));
 
 const WORD_FILES = 3;   // most word files read for one typed word; a short prefix such as "pr" can span many
 

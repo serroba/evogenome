@@ -11,7 +11,7 @@ RUFF="ruff@0.17.6"     # Python linter and formatter
 ZARR="zarr==3.4.2"     # the reference Zarr implementation, to check our stores are standard
 COVERAGE="coverage==7.17.3"
 # Line coverage floors, per language. Raise them as tests are added; never lower them. The goal is 90 everywhere.
-MIN_TS=13
+MIN_TS=18
 MIN_RUST=95
 MIN_PY=90
 # Rust coverage needs LLVM tools matching rustc. rustup has them (llvm-tools component); Homebrew's rust does not, so
