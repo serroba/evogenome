@@ -162,7 +162,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
   function showStep(): void {
     save();
     put(tabs, STEPS.map((name, i) => el('li', {}, el('button', { type: 'button', class: i === step ? 'on' : '', 'aria-current': i === step ? 'step' : null, onclick: () => { goTo(i); } },
-      el('b', {}, String(i + 1)), ' ', name))));
+      el('b', {}, String(i + 1)), el('span', { class: 'name' }, ` ${name}`)))));
     put(nav,
       step > 0 ? btn('Back', `Back to: ${STEPS[step - 1] ?? ''}`, () => { goTo(step - 1); }) : null,
       step < STEPS.length - 1 ? btn(`Next: ${STEPS[step + 1] ?? ''}`, 'Next step', () => { goTo(step + 1); }, 'go') : null);
@@ -186,7 +186,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
     const ka = KINDS[kindA], kb = KINDS[kindB];
     switch (step) {
       case 0: return {
-        see: `Models of two cells, cut open so you can look in. Left, ${a.common}: ${ka.cell}. Right, ${b.common}: ${kb.cell}. `
+        see: `Models of two cells, cut open so you can look in: ${ka.cell} of ${a.common}, and ${kb.cell} of ${b.common}, each named under it. `
           + (kindA === kindB ? 'The two are drawn from the same model: at this level, their cells look alike.' : 'Parts only one of them has are named in the picture.'),
         why: 'Every living cell has the same basic kit: a skin, DNA, and ribosomes that build proteins from it. That shared kit is one of the signs that all life on Earth comes from one ancestor; the differences show how far two branches have grown apart. '
           + 'Shapes are simplified and sizes are typical textbook values. Far fewer small parts are drawn than a real cell holds.',
@@ -342,14 +342,19 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
   // step 1: two cells, each turning about its own centre
   function drawCells(w: number, h: number): void {
     if (!cellA || !cellB || !A || !B) return;
-    const W = 2.7, { base, px, npp } = camera(W, w, h);
+    // side by side on a wide screen, one above the other on a narrow one
+    const portrait = w / h < 1.2, W = portrait ? 1.6 : 2.7, H = (W * h) / w;
+    const span = portrait ? Math.min(W * 0.85, H * 0.4) : Math.min(W * 0.42, H * 0.85);
+    const { base, px, npp } = camera(W, w, h);
     stage.draw({ ...base, keep: false });
     const { turn } = turner(pitch, yaw + (calm ? 0 : clock * 0.25));
     const big = Math.max(KINDS[kindA].size, KINDS[kindB].size);
-    const cells: [CellModel, KindId, V3, Organism, 1 | -1][] = [[cellA, kindA, [-0.66, 0, 0], A, 1], [cellB, kindB, [0.66, 0, 0], B, -1]];
+    const cells: [CellModel, KindId, V3, Organism, 1 | -1][] = portrait
+      ? [[cellA, kindA, [0, H / 4, 0], A, 1], [cellB, kindB, [0, -H / 4, 0], B, -1]]
+      : [[cellA, kindA, [-W / 4, 0, 0], A, 1], [cellB, kindB, [W / 4, 0, 0], B, -1]];
     const cmp = partsCompared(kindA, kindB);
     for (const [model, kind, centre, org, side] of cells) {
-      const k = KINDS[kind], s = (toScale ? k.size / big : 1) * (1.15 / (2 * Math.max(...k.radii)));
+      const k = KINDS[kind], s = (toScale ? k.size / big : 1) * (span / (2 * Math.max(...k.radii)));
       const place = (q: V3): V3 => { const t = turn(q); return [t[0] * s + centre[0], t[1] * s + centre[1], t[2] * s + centre[2]]; };
       const front = Math.min(...k.radii) * s * 0.2;
       for (const pass of [0, 1]) for (const p of PART_ORDER) {
@@ -371,7 +376,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
       // names: the part in focus, else the parts only this cell has
       const mine = side === 1 ? cmp.onlyA : cmp.onlyB, show = focus !== null ? [focus] : mine;
       for (const p of show) { const at = model.anchors[p]; if (at) { const [x, y] = px(place(at)); label(x, y, PARTS[p].name, 1, 1, w, h); } }
-      const [lx, ly] = px([centre[0], -0.72, 0]);
+      const [lx, ly] = px([centre[0], centre[1] - span * 0.55, 0]);
       label(lx, ly, `${org.common}: ${KINDS[kind].cell}`, 0, 1, w, h);
     }
     where.textContent = toScale
@@ -384,7 +389,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
   function chromPoses(W: number, H: number): { a: Pose[]; b: Pose[] } | null {
     if (!lengths) return null;
     const t = smooth(0, 1, lay), width = W * 0.86;
-    const st0 = standing(lengths.a, lengths.b, H / 2 - 0.3, width), ly = lying(lengths.a, lengths.b, width, H / 2 - 0.45);
+    const st0 = standing(lengths.a, lengths.b, H / 2 - 0.3, width), ly = lying(lengths.a, lengths.b, width, H / 2 - 0.6);
     // centre the two standing rows together: the shorter row would otherwise leave half the view empty
     const top = Math.max(0, ...st0.a.map((p) => p.b[1])), bottom = Math.min(0, ...st0.b.map((p) => p.b[1])), shift = -(top + bottom) / 2;
     const move = (p: Pose): Pose => ({ a: [p.a[0], p.a[1] + shift, p.a[2]], b: [p.b[0], p.b[1] + shift, p.b[2]] });
@@ -453,7 +458,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
         label(at[0], at[1], c.name, 0, 0.85, w, h);
       });
     }
-    const [, ya] = P([0, H / 2 - 0.45, 0]), [, yb] = P([0, -(H / 2 - 0.45), 0]);
+    const [, ya] = P([0, H / 2 - 0.6, 0]), [, yb] = P([0, -(H / 2 - 0.6), 0]);
     g2.font = '700 14px "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif'; g2.textAlign = 'left'; g2.fillStyle = inkCss;
     if (lay > 0.5) { g2.fillText(A.common, 10, Math.max(14, ya - 36)); g2.fillText(B.common, 10, Math.min(h - 10, yb + 36)); }
     else { const [, ym] = P([0, middle, 0]); g2.fillText(`${A.common} ↑`, 10, ym - 12); g2.fillText(`${B.common} ↓`, 10, ym + 14); }
