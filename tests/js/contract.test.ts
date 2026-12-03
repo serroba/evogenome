@@ -32,8 +32,12 @@ const JSON_FILES: [RegExp, Schema<unknown>][] = [
   [/^archaic\/[^/.]+\/[^/]+\.json$/, s.archaicGeneSchema],
   [/^chimp\/synteny\.json$/, s.syntenySchema],
   [/^structures\/[^/]+\.json$/, s.structureSchema],
+  [/^compare\/index\.json$/, s.compareIndexSchema],
+  [/^compare\/[a-z]+__[a-z]+\.json$/, s.comparePairSchema],
 ];
 const SEQ = /^[a-z]+\/seq\/[^/]+\.seq$/;
+// Working files of build_matches.py, kept so a rerun only redoes what changed. The site does not read them.
+const WORK = /^compare\/(raw\/[a-z]+__[a-z]+\.tsv|proteins\/[a-z]+\.fa)$/;
 const ZARR = /^archaic\/archaic\.zarr\/(.+\/)?(zarr\.json|c\/[\d/]+)$/;
 
 function walk(d: string, rel = ''): string[] {
@@ -69,7 +73,7 @@ test('every kind of output was built', () => {
 
 test('every file is of a kind the site reads, and has the shape it expects', () => {
   for (const f of files) {
-    if (SEQ.test(f) || ZARR.test(f)) continue;
+    if (SEQ.test(f) || ZARR.test(f) || WORK.test(f)) continue;
     const rule = JSON_FILES.find(([re]) => re.test(f));
     assert.ok(rule, `${f}: no schema for this file; add one to web/src/schemas.ts and to this test`);
     parse(rule[1], readJson(f), f);
@@ -125,4 +129,22 @@ test('the archaic store opens and reads with the site\'s own Zarr reader', async
       }
     }
   }
+});
+
+test('every pair of organisms compared names genes that are there, at those places', async () => {
+  const idx = parse(s.compareIndexSchema, readJson('compare/index.json'), 'compare/index.json');
+  assert.ok(idx.pairs.length > 0);
+  let checked = 0;
+  for (const p of idx.pairs) {
+    const pair = parse(s.comparePairSchema, readJson(`compare/${p.a}__${p.b}.json`), `${p.a}__${p.b}`);
+    assert.deepEqual([pair.a, pair.b, pair.matches.length], [p.a, p.b, p.matches]);
+    for (const m of pair.matches) {
+      for (const [slug, [name, chrom, start, end]] of [[pair.a, m.slice(0, 4)], [pair.b, m.slice(4, 8)]] as const) {
+        const genes = await data.genesOn(slug, String(chrom));
+        assert.ok(genes.some((g) => g.n === name && g.s === start && g.e === end), `${slug}: no gene ${String(name)} at ${String(chrom)}:${String(start)}`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 0, 'no matches to check');
 });

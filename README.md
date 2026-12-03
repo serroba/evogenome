@@ -32,6 +32,8 @@ are kept outside the repository. Point `EVOGENOME_DATA_DIR` at a folder with ple
 export EVOGENOME_DATA_DIR=/path/to/evogenome-data
 scripts/fetch_reference_genomes.sh          # NCBI RefSeq genomes
 python3 -I pipeline/build_genome.py         # all organisms, or name some: build_genome.py human
+cargo build --release --manifest-path rust/Cargo.toml
+python3 -I pipeline/build_matches.py        # matched genes of every pair of organisms (slow: uses every core)
 npm ci && npm run build                     # compile web/src to web/js (or `npm run watch` while editing)
 python3 tools/serve.py                      # http://127.0.0.1:8737
 ```

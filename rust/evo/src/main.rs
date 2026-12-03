@@ -3,11 +3,15 @@
 //!   gzip -dc A.vcf.gz | evo vcf count [--window N]           > A.tsv
 //!   gzip -dc A.vcf.gz | evo vcf pair B.vcf.gz [--window N]   > A_vs_B.tsv
 //!   evo zarr archaic COUNTS_DIR OUT.zarr --individuals Altai,Denisova --window N
+//!   evo match A.fa B.fa [--exhaustive]                        > matches.tsv   (reciprocal best hits)
+//!   evo align PROTEIN_A PROTEIN_B                             (one alignment, as JSON)
 //!
 //! Build: cargo build --release --manifest-path rust/Cargo.toml   (binary: rust/target/release/evo)
 
 mod archaic;
 mod gzip;
+mod matches;
+mod protein;
 mod vcf;
 mod zarr;
 
@@ -18,7 +22,9 @@ use std::process::ExitCode;
 const USAGE: &str = "usage:
   evo vcf count [--window N]             (VCF text on standard input)
   evo vcf pair B.vcf.gz [--window N]     (VCF text of A on standard input)
-  evo zarr archaic COUNTS_DIR OUT.zarr --individuals A,B --window N";
+  evo zarr archaic COUNTS_DIR OUT.zarr --individuals A,B --window N
+  evo match A.fa B.fa [--exhaustive]     (reciprocal best hits between two protein sets)
+  evo align PROTEIN_A PROTEIN_B          (one Smith-Waterman alignment, as JSON)";
 
 /// Removes `--name value` from args and returns the value.
 fn take_opt(args: &mut Vec<String>, name: &str) -> Option<String> {
@@ -35,6 +41,8 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
         None => vcf::DEFAULT_WINDOW,
     };
     let individuals = take_opt(&mut args, "--individuals");
+    let exhaustive = args.iter().any(|a| a == "--exhaustive");
+    args.retain(|a| a != "--exhaustive");
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let mut out = BufWriter::new(out);
     let result = match args.as_slice() {
@@ -44,6 +52,24 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
             let who = individuals.ok_or("--individuals is required")?;
             let who: Vec<&str> = who.split(',').filter(|s| !s.is_empty()).collect();
             archaic::build(Path::new(counts), Path::new(dest), &who, window)
+        }
+        ["match", a, b] => matches::run(Path::new(a), Path::new(b), exhaustive, &mut out),
+        ["align", a, b] => {
+            let al = protein::align_rows(&protein::encode(a.as_bytes()), &protein::encode(b.as_bytes()));
+            let (ra, rb) = al.rows.unwrap_or_default();
+            writeln!(
+                out,
+                "{{\"score\":{},\"bits\":{:.1},\"identical\":{},\"positive\":{},\"columns\":{},\"a\":[{},{}],\"b\":[{},{}],\"rows\":[\"{ra}\",\"{rb}\"]}}",
+                al.score,
+                protein::bits(al.score),
+                al.identical,
+                al.positive,
+                al.length,
+                al.a_range.0,
+                al.a_range.1,
+                al.b_range.0,
+                al.b_range.1
+            )
         }
         _ => return Err(USAGE.into()),
     };
@@ -101,6 +127,29 @@ mod tests {
     fn vcf_count_reads_input_and_writes_output() {
         let line = "22\t15\t.\tA\tG\t.\t.\t.\tGT:GQ\t1/1:50\n";
         assert_eq!(go("vcf count --window 10", line).unwrap(), "22\t0\t0\t0\t0\n22\t1\t1\t0\t1\n");
+    }
+
+    #[test]
+    fn align_prints_the_alignment_as_json() {
+        let out = go("align MKVLAWHHE KVLGWHH", "").unwrap();
+        assert!(out.starts_with("{\"score\":"), "{out}");
+        assert!(out.contains("\"rows\":[\"KVLAWHH\",\"KVLGWHH\"]"), "{out}");
+        assert!(out.contains("\"identical\":6,"), "{out}");
+    }
+
+    #[test]
+    fn match_reads_two_protein_files_in_either_mode() {
+        let dir = std::env::temp_dir().join(format!("evo-main-match-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = "MKVLAWHHEDRSTPQWERTYIPASDFGHKLCVNMWQERTYIPASDFGHKLMNVCXQWERTYIP";
+        let (a, b) = (dir.join("a.fa"), dir.join("b.fa"));
+        std::fs::write(&a, format!(">ONE@1:0\n{p}\n")).unwrap();
+        std::fs::write(&b, format!(">UNO@2:5\n{p}\n")).unwrap();
+        for mode in ["", " --exhaustive"] {
+            let out = go(&format!("match {} {}{mode}", a.display(), b.display()), "").unwrap();
+            assert!(out.starts_with("ONE@1:0\tUNO@2:5\t"), "{mode:?}: {out}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

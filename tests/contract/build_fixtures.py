@@ -126,7 +126,28 @@ def structures(d):
     s.build("2HBS", onto="2HHB")
 
 
-STEPS = [genome, archaic_genes, relatives, synteny, structures]
+def matches(d):
+    """The tiny genomes again, then their matched genes. Their proteins are far too short for `evo match` to
+    pair, so a stand-in for its output pairs the first protein of each: the rest is the real step."""
+    genome(d)
+    m = tsm.fresh("build_matches", d)
+    m.MIN_LENGTH = 1
+    first = {}
+    for slug in ("bonobo", "human"):
+        m.write_proteins(slug)
+        with open(m.proteins_path(slug)) as f:
+            first[slug] = f.readline()[1:].strip()
+    os.makedirs(os.path.join(m.OUT, "raw"))
+    with open(os.path.join(m.OUT, "raw", "bonobo__human.tsv"), "w") as f:
+        f.write(
+            "\t".join([first["bonobo"], first["human"], "99.5", "40", "45", "50", "0", "50", "50", "0", "50", "52"])
+            + "\n"
+        )
+    with mock.patch.object(sys, "argv", ["build_matches.py"]):
+        m.main()
+
+
+STEPS = [genome, archaic_genes, relatives, synteny, structures, matches]
 
 
 def main(out):
