@@ -2,7 +2,8 @@
 
 A free, open "Google Earth for DNA" for high-school students and anyone new to biology. Start with one cell
 from your cheek, zoom in until you can read the letters of your DNA, watch them build a protein, and then meet
-your ancient relatives: the Neandertals and Denisovans whose genomes have been read from bones.
+your ancient relatives: the Neandertals and Denisovans whose genomes have been read from bones. Then put any two
+living things side by side, from their cells down to the building blocks of one shared protein.
 
 Everything shown comes from real, published data with its source named on the page. No accounts, no tracking,
 and no server-side code: the site is static files, and the browser fetches just the pieces it needs with HTTP

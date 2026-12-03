@@ -197,3 +197,36 @@ canvas.helixover { pointer-events: none; }
   .chaptercard { grid-template-columns: 2rem 1fr; padding: 16px; gap: 10px; }
   .chaptercard .num { font-size: 26px; }
 }
+
+/* compare two */
+.pickers { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; font-size: 17px; }
+.pickers select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.steptabs { list-style: none; display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; padding: 0; }
+.steptabs button { border-radius: 99px; }
+.steptabs button b { color: var(--stain); }
+.steptabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.steptabs button.on b { color: #fff; }
+.helixwrap.compare { height: 480px; }
+@media (max-width: 760px) {
+  .helixwrap.compare { height: 460px; }
+  .steptabs { gap: 4px; }
+  .steptabs button { padding: 3px 10px; font-size: 14px; }
+  .steptabs button:not(.on) .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* seen: only the number; still read out */
+}
+.parts ul { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 8px 18px; }
+.parts li p { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.parts button.part { display: flex; gap: 8px; align-items: center; width: 100%; text-align: left; }
+.parts button.part.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.parts .swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.parts .who { margin-left: auto; font-size: 13px; color: var(--muted); }
+button.chip { background: var(--surface); color: var(--stain); }
+button.chip.on, button.chip:hover { background: var(--stain); color: #fff; }
+.chooser input { font: inherit; width: 18rem; max-width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.alndetails { margin: 12px 0; }
+.alndetails summary { cursor: pointer; font-weight: 600; }
+.aln.cmp { line-height: 1.35; }
+.aln.cmp .who { color: var(--muted); }
+.aln.cmp .same { color: #fff; background: #1f9d55; }
+.aln.cmp .alike { background: #f2dfa6; }
+.aln.cmp .diff { color: #fff; background: #d63a3a; }
+.aln.cmp .gap { color: var(--muted); }
