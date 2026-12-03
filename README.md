@@ -60,6 +60,11 @@ schema when it arrives (`web/src/check.ts`), so its types are earned, not assume
 `MIN_PY` at its top). The floors only go up; the goal is 90% everywhere. The zarr-python test checks that the Zarr stores
 our Rust tool writes can be read by the reference implementation, not only by our own reader.
 
+**Pipeline and site agree.** `tests/contract/build_fixtures.py` runs every pipeline step on tiny made-up inputs into
+one data folder, and `tests/js/contract.test.ts` checks every file in it against the schemas the browser code uses
+(`web/src/schemas.ts`), the links between files, and reads it back through the site's own loaders. A field renamed on
+one side only, or a new kind of output without a schema, fails the check.
+
 ## Data sources
 
 The repository holds no third-party data. The data the site uses keeps its own terms:

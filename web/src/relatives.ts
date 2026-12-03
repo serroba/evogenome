@@ -7,7 +7,8 @@ import type { ArchaicGene, Coding } from './data.ts';
 import * as zarr from './zarr.ts';
 import { createStage, perspective, type Stage } from './gl.ts';
 import { codonTable, AMINO, complement, type Group } from './genetics.ts';
-import { arr, int, num, obj, parse, record, str, tuple, type Infer } from './check.ts';
+import { parse } from './check.ts';
+import { genomeSchema, storeSchema, syntenySchema, type Genome, type Store, type Synteny } from './schemas.ts';
 
 type V3 = [number, number, number];
 type RGB = [number, number, number];
@@ -189,18 +190,6 @@ const CHR2_LENGTH = 242193529;
 // Published figures used until our own present-day and chimpanzee data are processed.
 const PUBLISHED = { person: 1.0, chimp: 12 };
 
-// ----- the files this chapter reads -----
-const genomeSchema = obj({
-  individuals: record(obj({ chromosomes_done: int, confident_letters: int, per_1000_vs_reference: num, own_copies_differ_per_1000: num })),
-});
-type Genome = Infer<typeof genomeSchema>;
-const syntenySchema = obj({
-  chromosomes: record(obj({ windows: int, bins: arr(arr(tuple(str, int))), totals: record(int) })),
-});
-type Synteny = Infer<typeof syntenySchema>;
-// The `evogenome` attributes of the archaic Zarr store (rust/evo/src/archaic.rs).
-const storeSchema = obj({ individuals: arr(str), present: record(arr(str)), levels: arr(obj({ path: str, window: int })) });
-type Store = Infer<typeof storeSchema>;
 
 type Who = 'person' | 'Altai' | 'Denisova' | 'chimp';
 const WHOS: readonly Who[] = ['person', 'Altai', 'Denisova', 'chimp'];

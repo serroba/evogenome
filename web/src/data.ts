@@ -1,7 +1,9 @@
 // Data access. Everything is a static file; sequence is read with HTTP Range requests.
 import { revcomp, translate } from './genetics.ts';
 import { makeSearch, type Search } from './search.ts';
-import { arr, bool, int, num, obj, optional, parse, record, str, tuple, type Infer, type Schema } from './check.ts';
+import { arr, parse, type Schema } from './check.ts';
+import { geneSchema, metaSchema, organismSchema, type Gene, type Meta, type Organism } from './schemas.ts';
+export * from './schemas.ts';
 
 const DATA = 'data';
 const jsonCache = new Map<string, Promise<unknown>>();
@@ -23,41 +25,6 @@ export const json = async <T>(path: string, schema: Schema<T>): Promise<T> => pa
 /** Like json, but null when the file is missing or does not have the expected shape (the error is logged). */
 export const optionalJson = <T>(path: string, schema: Schema<T>): Promise<T | null> =>
   json(path, schema).catch((e: unknown) => { if (e instanceof Error && e.name === 'DataError') console.warn(e); return null; });
-
-// ----- the shapes of the files pipeline/build_genome.py writes -----
-const geneCounts = record(int);
-export const organismSchema = obj({
-  slug: str, common: str, kind: str, blurb: str, order: int, scientific: str, assembly: str, accession: str,
-  length: int, genes: geneCounts,
-});
-export type Organism = Infer<typeof organismSchema>;
-export const chromosomeSchema = obj({ name: str, acc: str, type: str, length: int, genes: int, coding: int, density: arr(num) });
-export type Chromosome = Infer<typeof chromosomeSchema>;
-export const metaSchema = obj({
-  slug: str, common: str, kind: str, blurb: str, scientific: str, assembly: str, accession: str, source: str, length: int,
-  genes: geneCounts, translation_check: obj({ checked: int, matched: int }), chromosomes: arr(chromosomeSchema),
-});
-export type Meta = Infer<typeof metaSchema>;
-const span = tuple(int, int);
-export const transcriptSchema = obj({
-  id: str, ex: arr(span), cds: arr(span), pid: str,
-  tt: optional(int), mane: optional(int), x: optional(int),
-});
-export type Transcript = Infer<typeof transcriptSchema>;
-export const geneSchema = obj({
-  id: str, n: str, lt: str, d: str, b: str, s: int, e: int, st: int, ntx: int, tx: optional(transcriptSchema), guided: optional(int),
-});
-export type Gene = Infer<typeof geneSchema>;
-
-// ----- the files pipeline/build_archaic.py writes, one folder per ancient individual -----
-export const archaicIndexSchema = obj({ id: str, label: str, note: str, citation: str, genes: arr(str), reference: str, source: str, terms: str });
-export type ArchaicIndex = Infer<typeof archaicIndexSchema>;
-export const variantSchema = obj({ p: int, ref: str, a: str, b: str, dp: int, gq: int, cds: optional(bool) });
-export const archaicGeneSchema = obj({
-  gene: str, chrom: str, start: int, end: int, cds_length: int, cds_called: int, reference_mismatches: int,
-  uncalled_cds: arr(span), min_gq: int, variants: arr(variantSchema),
-});
-export type ArchaicGene = Infer<typeof archaicGeneSchema>;
 
 export const catalog = (): Promise<Organism[]> => json('catalog.json', arr(organismSchema));
 export const meta = (slug: string): Promise<Meta> => json(`${slug}/meta.json`, metaSchema);

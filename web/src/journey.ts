@@ -6,7 +6,8 @@ import { el, put, fmt, remember, hex } from './ui.ts';
 import { createStage, perspective, type DrawOptions, type Stage } from './gl.ts';
 import { codonTable, AMINO, type Group } from './genetics.ts';
 import * as data from './data.ts';
-import { arr, int, num, obj, str, tuple, type Infer } from './check.ts';
+import { type Infer } from './check.ts';
+import { structureSchema } from './schemas.ts';
 
 type V3 = [number, number, number];
 type RGB = [number, number, number];
@@ -86,12 +87,6 @@ const STOPS: readonly Stop[] = [
 ];
 const ZOOM = STOPS.findIndex((s) => s.play === true);     // how many stops are zoom levels
 
-// Haemoglobin structures (pipeline/build_structures.py): alpha-carbon positions, flat x y z, and the haem irons.
-const v3 = tuple(num, num, num);
-const structureSchema = obj({
-  chains: arr(obj({ id: str, start: int, seq: str, ca: arr(num) })),
-  hemes: arr(obj({ chain: str, fe: v3, normal: v3 })),
-});
 type Heme = Infer<typeof structureSchema>['hemes'][number];
 interface Chain { id: string; start: number; seq: string; pts: V3[]; beta: boolean }
 interface Molecule { chains: Chain[]; hemes: Heme[] }
