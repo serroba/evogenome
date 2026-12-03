@@ -72,6 +72,8 @@ interface StepText { name: string; sub: string; see: string; whyTitle?: string; 
 type TimeStep = StepText & { kind: 'time'; years: number };
 type Step = TimeStep | (StepText & { kind: 'side'; years: number }) | (StepText & { kind: 'count' | 'align' | 'fusion' | 'wall' | 'gene' | 'map' });
 type Kind = Step['kind'];
+/** How far each kind of step rocks from side to side, in radians. */
+const SWAY: Record<Kind, number> = { gene: 0, fusion: 0, time: 0.12, side: 0.12, count: 0.12, align: 0.12, wall: 0.35, map: 0.35 };
 
 const STEPS: readonly Step[] = [
   { kind: 'time', years: 0, name: 'Today', sub: 'one kind of human',
@@ -344,7 +346,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
         return { W: 13, cx: mid(0), cy: mid(1), cz: -D(s.years) - 1.0, yaw: Math.PI / 2 - 0.42, pitch: 0.2, front: 60 };
       }
       case 'side': return { W: 23, cx: 0.2, cy: 0.4, cz: -D(9e6) / 2, yaw: Math.PI / 2 - 0.22, pitch: 0.18, front: 60 };
-      case 'count': case 'align': return { W: 19, cx: 0.3, cy: 3.5, pitch: 0.12, ...flat };
+      case 'count': case 'align': return { W: 19.5, cx: 0, cy: 3.5, pitch: 0.12, ...flat };
       case 'fusion': return { W: 16.5, cx: 0, cy: 0.9, pitch: 0, ...flat };
       case 'wall': return { W: 13, cx: 0, cy: 0.5, pitch: 0.95, ...flat };
       case 'gene': return { W: rowsShown > 2 ? 14 : 10.8, cx: 0, cy: 1.0 - (rowsShown - 1) * 1.55, pitch: 0, ...flat };
@@ -686,7 +688,8 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
     const dpr = Math.min(2, devicePixelRatio > 0 ? devicePixelRatio : 1), w = canvas.clientWidth, h = canvas.clientHeight;
     if (w === 0) return;
     for (const c of [canvas, over]) if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-    const sway = k === 'gene' || k === 'fusion' ? 0 : (k === 'time' || k === 'side' ? 0.12 : 0.35) * Math.sin(clock * 0.35);
+    // How far the scene rocks from side to side. Wide rows rock gently, or their near end swings out of the picture.
+    const sway = SWAY[k] * Math.sin(clock * 0.35);
     const rx = cam.pitch + pitch, ry = cam.yaw + yaw + sway;
     const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry);
     const rot = [cy, 0, -sy, sy * sx, cx, cy * sx, sy * cx, -sx, cy * cx];
