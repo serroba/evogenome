@@ -1,0 +1,294 @@
+// The site itself, in headless Chrome: every page and chapter step is opened, driven a little (clicks, drags,
+// keys, typing), and must load with no uncaught error and nothing logged as an error. It runs on the made-up
+// data of tests/contract/build_fixtures.py, served with Range support like the real host.
+//
+// Chrome is driven through its DevTools protocol with Node's own WebSocket, so there is no browser-automation
+// dependency. Chrome's coverage of web/js/*.js is written where c8 collects coverage (NODE_V8_COVERAGE) and
+// mapped back to web/src/*.ts through the compiler's source maps, so these runs count toward the floor.
+//
+// Needs: Google Chrome or Chromium (set CHROME to its path if it is not found), python3, the release binary of
+// rust/ and the built web/js (scripts/check does both first).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const WEB = path.join(ROOT, 'web');
+let dir = '', data = '', base = '', server: http.Server | null = null, chrome: ChildProcess | null = null;
+let page: Cdp;
+const problems: string[] = [];
+
+// ---------- a static host for web/ and the fixture data/ ----------
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.map': 'application/json' };
+function serve(req: http.IncomingMessage, res: http.ServerResponse): void {
+  const url = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/');
+  const file = url.startsWith('/data/') ? path.join(data, url.slice(6)) : path.join(WEB, url === '/' ? 'index.html' : url);
+  if (!file.startsWith(url.startsWith('/data/') ? data : WEB) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    res.writeHead(404).end('not found');
+    return;
+  }
+  const buf = fs.readFileSync(file), type = TYPES[path.extname(file)] ?? 'application/octet-stream';
+  const m = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? '');
+  if (m) {
+    const start = Number(m[1]), end = Math.min(Number(m[2]), buf.length - 1);
+    res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${String(start)}-${String(end)}/${String(buf.length)}` }).end(buf.subarray(start, end + 1));
+  } else res.writeHead(200, { 'Content-Type': type }).end(buf);
+}
+
+// ---------- the smallest DevTools-protocol client that does the job ----------
+interface Message { id?: number; method?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: { message: string } }
+class Cdp {
+  private next = 1;
+  private waiting = new Map<number, { ok: (v: Record<string, unknown>) => void; fail: (e: Error) => void }>();
+  private readonly ws: WebSocket;
+  private readonly onEvent: (m: Message) => void;
+  private constructor(ws: WebSocket, onEvent: (m: Message) => void) {
+    this.ws = ws; this.onEvent = onEvent;
+    ws.addEventListener('message', (e: MessageEvent<string>) => {
+      const msg = JSON.parse(e.data) as Message;
+      if (msg.id === undefined) { this.onEvent(msg); return; }
+      const w = this.waiting.get(msg.id);
+      this.waiting.delete(msg.id);
+      if (msg.error) w?.fail(new Error(msg.error.message)); else w?.ok(msg.result ?? {});
+    });
+  }
+  static open(url: string, onEvent: (m: Message) => void): Promise<Cdp> {
+    const ws = new WebSocket(url);
+    return new Promise((ok, fail) => { ws.addEventListener('open', () => { ok(new Cdp(ws, onEvent)); }); ws.addEventListener('error', () => { fail(new Error(`cannot connect to ${url}`)); }); });
+  }
+  send(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    const id = this.next++;
+    this.ws.send(JSON.stringify({ id, method, params }));
+    return new Promise((ok, fail) => this.waiting.set(id, { ok, fail }));
+  }
+  /** Evaluates an expression in the page and returns its value (awaiting promises). */
+  async run(expression: string): Promise<unknown> {
+    const r = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (r['exceptionDetails'] !== undefined) throw new Error(`in page: ${JSON.stringify(r['exceptionDetails'])}`);
+    return (r['result'] as { value?: unknown } | undefined)?.value;
+  }
+  close(): void { this.ws.close(); }
+}
+
+function findChrome(): string {
+  const candidates = [process.env['CHROME'], '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+  const found = candidates.find((c) => c !== undefined && c !== '' && fs.existsSync(c));
+  assert.ok(found !== undefined, 'Chrome not found: set CHROME to the path of Google Chrome or Chromium');
+  return found;
+}
+
+function describe(m: Message): string | null {
+  const p = m.params ?? {};
+  if (m.method === 'Runtime.exceptionThrown') return `uncaught: ${JSON.stringify((p['exceptionDetails'] as { exception?: { description?: string } } | undefined)?.exception?.description ?? p)}`;
+  if (m.method === 'Runtime.consoleAPICalled' && (p['type'] === 'error' || p['type'] === 'warning')) return `console.${p['type']}: ${JSON.stringify((p['args'] as { value?: unknown; description?: string }[]).map((a) => a.value ?? a.description))}`;
+  // Network errors are not counted: the site looks for optional files (an archaic individual's gene, say)
+  // and copes when they are missing. What it cannot read properly, it reports with console.warn or .error.
+  return null;
+}
+
+before(async () => {
+  assert.ok(fs.existsSync(path.join(WEB, 'js', 'app.js')), 'web/js is not built: npx tsc -p tsconfig.json');
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evo-browser-'));
+  execFileSync('python3', ['-I', path.join(ROOT, 'tests/contract/build_fixtures.py'), dir], { stdio: 'pipe' });
+  data = path.join(dir, 'build', 'v0');
+  server = http.createServer(serve);
+  await new Promise<void>((ok) => server?.listen(0, '127.0.0.1', ok));
+  const addr = server.address();
+  assert.ok(addr !== null && typeof addr === 'object');
+  base = `http://127.0.0.1:${String(addr.port)}`;
+
+  chrome = spawn(findChrome(), ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${path.join(dir, 'profile')}`,
+    '--no-first-run', '--no-default-browser-check', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
+    '--window-size=1200,900', '--overscroll-history-navigation=0', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const browserWs = await new Promise<string>((ok, fail) => {
+    let err = '';
+    chrome?.stderr?.on('data', (b: Buffer) => { err += b.toString(); const m = /DevTools listening on (ws:\S+)/.exec(err); if (m?.[1] !== undefined) ok(m[1]); });
+    chrome?.on('exit', () => { fail(new Error(`Chrome exited: ${err}`)); });
+  });
+  const list = await (await fetch(`http://${new URL(browserWs).host}/json/list`)).json() as { type: string; webSocketDebuggerUrl: string }[];
+  const target = list.find((t) => t.type === 'page');
+  assert.ok(target);
+  page = await Cdp.open(target.webSocketDebuggerUrl, (m) => { const d = describe(m); if (d !== null) problems.push(d); });
+  for (const domain of ['Page', 'Runtime', 'Profiler']) await page.send(`${domain}.enable`);
+  await page.send('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
+  await page.send('Page.navigate', { url: `${base}/#/` });
+  await ready();
+});
+
+after(async () => {
+  try {
+    const cov = await page.send('Profiler.takePreciseCoverage');
+    const out = process.env['NODE_V8_COVERAGE'];
+    if (out !== undefined && out !== '') {
+      const result = (cov['result'] as { url: string }[])
+        .filter((s) => s.url.startsWith(`${base}/js/`))
+        .map((s) => ({ ...s, url: pathToFileURL(path.join(WEB, new URL(s.url).pathname)).href }));
+      fs.writeFileSync(path.join(out, `coverage-browser-${String(process.pid)}.json`), JSON.stringify({ result }));
+    }
+  } finally {
+    page.close();
+    const exited = new Promise((ok) => chrome?.once('exit', ok));
+    chrome?.kill();
+    await exited;   // Chrome writes to its profile until it has gone
+    server?.close();
+    if (dir) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
+
+const sleep = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
+/** Waits until the page has finished loading its view, then lets a few frames draw. */
+async function ready(): Promise<void> {
+  for (let i = 0; i < 200; i++) {
+    const done = await page.run(`(() => { const v = document.getElementById('view'); return document.readyState === 'complete' && v !== null && !v.classList.contains('loading') && v.childElementCount > 0; })()`).catch(() => false);
+    if (done === true) break;
+    await sleep(25);
+  }
+  await page.run('new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 150))))');
+}
+async function go(hash: string): Promise<void> {
+  await page.run(`location.hash = ${JSON.stringify(hash)}`);
+  await ready();
+}
+/** Takes the problems reported so far, so each test fails only for its own. */
+function take(): string[] { return problems.splice(0); }
+
+// ---------- input ----------
+// Keys and typing go through Chrome's own input pipeline. Pointer, wheel and key events on the 3D canvases are
+// dispatched in the page instead: Chrome holds real input until it can draw a frame, and its software GPU cannot
+// keep up with the animated scenes in a headless test. The app's handlers run the same either way.
+async function key(k: string): Promise<void> {
+  const code: Record<string, number> = { Enter: 13, Escape: 27 };
+  for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: k, windowsVirtualKeyCode: code[k] ?? 0 });
+}
+/** Every canvas in the view: hover, drag across it, scroll, ctrl-scroll, click along its middle, double-click, and the keys. */
+const POKE = `(async () => {
+  const frame = () => new Promise((ok) => requestAnimationFrame(() => ok()));
+  for (const c of document.querySelectorAll('#view canvas')) {
+    if (!c.isConnected) continue;
+    c.scrollIntoView({ block: 'center' });
+    const r = c.getBoundingClientRect();
+    if (r.width < 20 || r.height < 20) continue;
+    const at = (f, g) => ({ clientX: r.left + r.width * f, clientY: r.top + r.height * g, bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: 'mouse' });
+    const send = (type, init) => c.dispatchEvent(type.startsWith('pointer') ? new PointerEvent(type, init) : type === 'wheel' ? new WheelEvent(type, init) : new MouseEvent(type, init));
+    send('pointermove', at(0.5, 0.5));
+    send('pointerdown', { ...at(0.5, 0.5), buttons: 1 });
+    for (let k = 1; k <= 4; k++) send('pointermove', { ...at(0.5 + k * 0.02, 0.5 + k * 0.01), buttons: 1 });
+    send('pointerup', at(0.58, 0.54));
+    await frame();
+    for (const [dx, dy, ctrlKey] of [[0, 120, false], [0, -240, false], [80, 0, false], [0, 60, false], [0, -50, true]]) send('wheel', { ...at(0.5, 0.5), deltaX: dx, deltaY: dy, ctrlKey });
+    await frame();
+    for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const g of [0.35, 0.5, 0.65]) { send('pointerdown', { ...at(f, g), buttons: 1 }); send('pointerup', at(f, g)); }
+    send('pointercancel', at(0.5, 0.5));
+    send('dblclick', at(0.5, 0.5));
+    for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '=', '-', 'x']) c.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await frame();
+  }
+})()`;
+async function poke(): Promise<void> {
+  await page.run(POKE);
+  await ready();
+}
+/** Clicks every button in the view, one at a time (a click may change what is shown). The step navigation (the rail,
+ * Next and Back) is left out: every step is visited directly anyway. */
+const BUTTONS = `#view button:not(.mark):not(.go):not([title^="Back to"])`;
+async function pressButtons(): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    const more = await page.run(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(BUTTONS)})][${String(i)}]; if (!b) return false; b.click(); return true; })()`);
+    if (more !== true) break;
+    await ready();
+  }
+}
+
+test('the home page and the list of genomes', async () => {
+  await go('#/');
+  assert.match(String(await page.run('document.querySelector("h1")?.textContent')), /\w/);
+  await go('#/genomes');
+  assert.ok(Number(await page.run('document.querySelectorAll(".organism").length')) >= 2);
+  assert.deepEqual(take(), []);
+});
+
+test('a genome, a chromosome and a gene, explored', async () => {
+  await go('#/human');
+  for (const where of ['#/human/1', '#/human/1?s=0&e=30', '#/human/MT', '#/bonobo/1']) {
+    await go(where);
+    await poke();
+    await pressButtons();
+  }
+  for (const gene of ['#/human/1/gene/GENEA', '#/human/1/gene/GENEB', '#/human/1/gene/GENEC', '#/human/1/gene/GENED', '#/human/MT/gene/MT-X', '#/bonobo/1/gene/GENEA']) {
+    await go(gene);
+    await poke();
+    await pressButtons();
+  }
+  assert.deepEqual(take(), []);
+});
+
+test('gene search: typing, choosing, and nothing found', async () => {
+  await go('#/human');
+  const type = async (text: string): Promise<void> => {
+    await page.run(`(() => { const q = document.getElementById('q'); q.value = ''; q.focus(); })()`);
+    await page.send('Input.insertText', { text });
+    await page.run('new Promise((ok) => setTimeout(ok, 150))');
+  };
+  await type('gene');
+  assert.ok(Number(await page.run(`document.querySelectorAll('#hits a').length`)) > 0, 'no hits for "gene"');
+  await key('Escape');
+  await type('zzzzqq');
+  assert.match(String(await page.run(`document.getElementById('hits').textContent`)), /No gene/);
+  await type('g');   // too short to search
+  await type('genea');
+  await key('Enter');
+  await ready();
+  assert.match(String(await page.run('location.hash')), /gene\/GENEA/);
+  await page.run(`document.body.click()`);
+  assert.deepEqual(take(), []);
+});
+
+test('every step of Inside a cell, turned, zoomed and played', async () => {
+  for (let i = 1; i <= 11; i++) {   // steps count from 1
+    await go(`#/cell?stop=${String(i)}`);
+    await poke();
+    await pressButtons();
+  }
+  await go('#/cell?stop=10&p=0.5');   // part way through a played step
+  await go('#/cell?w=1e-6');         // a zoom level of its own
+  await go('#/?stop=3');   // an old link to the journey
+  assert.match(String(await page.run('location.hash')), /^#\/cell\?stop=3/);
+  assert.deepEqual(take(), []);
+});
+
+test('every step of Meet the relatives, turned and clicked', async () => {
+  for (let i = 1; i <= 14; i++) {   // steps count from 1
+    await go(`#/relatives?step=${String(i)}`);
+    await poke();
+    await pressButtons();
+  }
+  // the genome-wide map, for the other individual and for one chromosome close up
+  for (const q of ['step=14&who=Denisova', 'step=14&chrom=21', 'step=14&chrom=X&still', 'step=13&gene=FOXP2']) {
+    await go(`#/relatives?${q}`);
+    await poke();
+  }
+  // The made-up human genome has only chromosome 1, so the letters at the chromosome 2 join cannot be shown.
+  assert.deepEqual(take().filter((p) => !p.includes('human/seq/2.seq: 404')), []);
+});
+
+test('coming back home offers to carry on where you left off', async () => {
+  await go('#/');
+  assert.match(String(await page.run(`document.getElementById('view').textContent`)), /Carry on at step/);
+  assert.deepEqual(take(), []);
+});
+
+test('a page that cannot be loaded says so, and how to get back', async () => {
+  for (const where of ['#/human/nosuchpiece', '#/nosuchgenome']) {
+    await go(where);
+    assert.equal(await page.run('document.querySelector("#view h1")?.textContent'), 'That page could not be loaded');
+    const logged = take();
+    assert.equal(logged.length, 1, logged.join('\n'));
+    assert.match(logged[0] ?? '', /^console\.error/);
+  }
+});

@@ -11,7 +11,7 @@ RUFF="ruff@0.17.6"     # Python linter and formatter
 ZARR="zarr==3.4.2"     # the reference Zarr implementation, to check our stores are standard
 COVERAGE="coverage==7.17.3"
 # Line coverage floors, per language. Raise them as tests are added; never lower them. The goal is 90 everywhere.
-MIN_TS=18
+MIN_TS=90
 MIN_RUST=95
 MIN_PY=90
 # Rust coverage needs LLVM tools matching rustc. rustup has them (llvm-tools component); Homebrew's rust does not, so
@@ -45,7 +45,9 @@ step "rust: coverage" bash -o pipefail -c "cargo llvm-cov --version > /dev/null 
 step "ts: types"     sh -c 'npx tsc -p tsconfig.json --noEmit && npx tsc -p tests/tsconfig.json --noEmit'
 step "ts: eslint"    npx eslint --max-warnings 0 .
 step "ts: build"     npx tsc -p tsconfig.json
-step "ts: tests and coverage" npx c8 --all --src web/src --include 'web/src/**' --extension .ts --reporter text-summary \
+# web/js/** is included too: the browser test's Chrome coverage is of the compiled files, which c8 maps back to
+# web/src/*.ts through their source maps (the report itself lists only the .ts files)
+step "ts: tests and coverage" npx c8 --all --src web/src --include 'web/src/**' --include 'web/js/**' --extension .ts --extension .js --reporter text-summary \
   --check-coverage --lines "$MIN_TS" node --experimental-strip-types --no-warnings=ExperimentalWarning --test 'tests/js/*.test.ts'
 step "python: ruff lint"   sh -c "command -v uvx > /dev/null && uvx -q $RUFF check ."
 step "python: ruff format" sh -c "command -v uvx > /dev/null && uvx -q $RUFF format --check ."

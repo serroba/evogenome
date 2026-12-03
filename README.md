@@ -60,6 +60,11 @@ schema when it arrives (`web/src/check.ts`), so its types are earned, not assume
 `MIN_PY` at its top). The floors only go up; the goal is 90% everywhere. The zarr-python test checks that the Zarr stores
 our Rust tool writes can be read by the reference implementation, not only by our own reader.
 
+**The site, in a browser.** `tests/js/browser.test.ts` opens every page and every chapter step in headless Chrome
+(set `CHROME` if it is not found), turns, zooms, clicks and types, and fails on any uncaught error or anything the site
+logs as an error or warning. It drives Chrome over the DevTools protocol with no extra dependency, and its coverage of
+the compiled `web/js` is mapped back to `web/src` through the source maps, so it counts toward `MIN_TS`.
+
 **Pipeline and site agree.** `tests/contract/build_fixtures.py` runs every pipeline step on tiny made-up inputs into
 one data folder, and `tests/js/contract.test.ts` checks every file in it against the schemas the browser code uses
 (`web/src/schemas.ts`), the links between files, and reads it back through the site's own loaders. A field renamed on
