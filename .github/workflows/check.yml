@@ -1,0 +1,43 @@
+name: check
+
+# Runs scripts/check: Rust format, clippy and tests; eslint and JS tests; Python tests; shellcheck;
+# and the guard that no data or private address is tracked.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # Actions pinned to exact commits (checkout v7.0.1, setup-node v7.2.0, cache v6.1.0).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Tools
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          npm install --global eslint@10.0.1
+          shellcheck --version | head -2
+          python3 --version
+      - name: Cache Rust build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: rust/target
+          key: rust-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/**/*.rs') }}
+          restore-keys: rust-${{ runner.os }}-
+      - name: Check
+        run: ./scripts/check
