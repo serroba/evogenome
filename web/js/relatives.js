@@ -91,6 +91,25 @@ const STEPS = [
     why: 'Time is squeezed so that recent events fit: each ring to the left is further back than the last, and the jumps grow. Seen this way, the tubes become a family tree, worked out from genomes. '
       + 'The dates are published estimates with wide margins.',
     try: 'Drag to turn the tree back towards you, and watch it become tubes again.' },
+  { kind: 'count', name: 'One pair short', sub: 'guess first',
+    see: 'Your chromosomes: 23 pairs, drawn to scale from the human reference genome. They are numbered roughly from longest to shortest, with the X last. Chimpanzees, gorillas and orangutans each have 24 pairs. The empty place on the right is their extra pair.',
+    whyTitle: 'Make a guess',
+    why: 'If chimpanzees and humans come from one ancestor, the number of pairs must have changed on one side. You do not have to believe that to test it. '
+      + 'Each explanation predicts something different that we can look for in the DNA. Before you look, pick the one you expect.',
+    try: 'Pick a guess, then go on to check it.' },
+  { kind: 'align', name: 'Line them up', sub: 'chimpanzee DNA on ours',
+    see: 'The same chromosomes, now coloured by which chimpanzee chromosome matches each stretch of a million letters. Grey means the chimpanzee chromosome with the same number. Chimpanzee chromosomes 2A and 2B have their own colours.',
+    why: 'The colours come from a published alignment of the whole chimpanzee genome to the human one (UCSC Genome Browser, hg19 to panTro6), in which a computer slid every stretch of chimpanzee DNA along ours to find where it fits best. Nothing was arranged by hand to fit a story. '
+      + 'White gaps are stretches that could not be matched, mostly the repetitive middles and ends of chromosomes.',
+    try: 'Find the one chromosome with two colours. Where the colour changes is where a join would have to be.' },
+  { kind: 'fusion', name: 'The join', sub: 'tips in the middle',
+    see: 'The real letters of your chromosome 2, read from the human reference genome where the colour changed, about 113.6 million letters along. The top half comes before the join, the bottom half after it. '
+      + 'Every chromosome ends in a tip made of the same six letters repeated: TTAGGG, which reads CCCTAA from the other side. Those words are coloured here; a paler colour means one letter is different.',
+    whyTitle: 'What it means',
+    why: 'Two tips, facing each other, in the middle of a chromosome. This is what two chromosomes joined end to end should leave behind. It was predicted, and then found, in 1991 (IJdo et al.). The repeats are worn, with many letters changed, as old copies are. '
+      + 'Later work found a second, silenced chromosome centre further along chromosome 2, where the centre of chimpanzee 2B lines up (Avarello et al. 1992). '
+      + 'What else could explain it? A chromosome 2 made on its own would have no reason to carry tips in its middle, or to match two chimpanzee chromosomes end to end. A shared ancestor predicted both before anyone looked.',
+    try: 'Read across the join: TTAGGG on one side, CCCTAA on the other, like two tips pressed together. Then count them yourself below.' },
   { kind: 'wall', name: 'Ten thousand letters', sub: 'how close',
     see: 'Ten thousand DNA letters, compared between your genome and someone else\'s. Each bar is one letter. The tall coloured ones are where the two differ.',
     why: 'Most of the genome is the same in everyone, so counting differences is the clearest way to measure how close two genomes are. '
@@ -126,6 +145,17 @@ const GENES = [
     text: 'Most of these letters cannot be read with confidence in her genome. HBB looks so like its neighbouring genes that short fragments of ancient DNA cannot be placed on it for certain, so they were left out. '
       + 'Grey means unknown, not missing. Knowing what you do not know is part of the science.' },
 ];
+
+// The chromosome story: what each guess predicts.
+const GUESSES = [
+  { label: 'One pair was lost', reply: 'Then a whole chimpanzee chromosome would have nothing to match in us: its genes would be missing from our DNA. Line them up and look for a chimpanzee chromosome left over.' },
+  { label: 'Two joined into one', reply: 'Then one of our chromosomes would match two of theirs, end to end, and the place where they joined would still carry chromosome tips in its middle. Line them up and look for one chromosome with two colours.' },
+  { label: 'One split in two in the apes', reply: 'That also turns 23 into 24, and it predicts the same first thing: one of ours matching two of theirs. The tips tell the two apart: a join leaves old tips inside our chromosome; a split does not. Line them up, then look at the middle.' },
+  { label: 'They were made separately', reply: 'Then there is no reason for our chromosomes to match a chimpanzee\'s piece for piece at all, and no reason for chromosome tips in the middle of one of ours. Line them up and see.' },
+];
+const CHROMS = [...Array.from({ length: 22 }, (_, i) => String(i + 1)), 'X'];
+const JOIN = 113602928;     // GRCh38 chromosome 2: the first letter after the join (counting from 0); found by scanning for the facing repeats
+const CHR2_LENGTH = 242193529;
 
 // Published figures used until our own present-day and chimpanzee data are processed.
 const PUBLISHED = { person: 1.0, chimp: 12 };
@@ -165,6 +195,7 @@ export function showRelatives(view, params) {
 
   let step = Math.min(STEPS.length - 1, Math.max(0, (+params.get('step') || 1) - 1));
   let who = 'Altai', rise = 1, geneIx = 0, enter = 1;
+  let guess = null;
   let mapWho = params.get('who') === 'Denisova' ? 'Denisova' : 'Altai', mapChrom = params.get('chrom') || null;
   const still = params.has('still');
   if (params.has('gene')) geneIx = Math.max(0, GENES.findIndex((g) => g.name === params.get('gene')));       // for screenshots: skip the entrance animations
@@ -174,6 +205,16 @@ export function showRelatives(view, params) {
   // ----- data -----
   let genome = null; const genes = new Map();
   data.optionalJson('archaic/genome.json').then((g) => { genome = g; dirty = true; if (['wall', 'map'].includes(STEPS[step].kind)) showStep(step); });
+  // Which chimpanzee chromosome matches each million letters of ours (pipeline/build_synteny.py), and the letters at the join.
+  let synteny;
+  data.optionalJson('chimp/synteny.json').then((d) => { synteny = d; dirty = true; if (['count', 'align'].includes(STEPS[step].kind)) showStep(step); });
+  let joinSeq;
+  function loadJoin() {
+    if (joinSeq !== undefined) return;
+    joinSeq = null;
+    data.seq('human', '2', JOIN - 120, JOIN + 120).then((t) => { joinSeq = t.length === 240 ? t : false; }, (e) => { console.warn(e); joinSeq = false; })
+      .finally(() => { dirty = true; if (STEPS[step].kind === 'fusion') showStep(step); });
+  }
   // Window counts at several zoom levels, read in small pieces from a Zarr store (see rust/evo/src/archaic.rs).
   const STORE = 'data/archaic/archaic.zarr';
   let store = null; const tracks = new Map();
@@ -240,6 +281,30 @@ export function showRelatives(view, params) {
       extra = el('p', { class: 'pairbuttons whobuttons' }, GENES.map((x, k) => btn(x.name, x.title, () => { geneIx = k; showStep(i); }, k === geneIx ? 'on' : null)));
       if (!genes.has(g.name)) loadGene(g).then(() => { if (step === i) showStep(i); });
     }
+    if (s.kind === 'count') {
+      const reply = el('p', { class: 'hint', 'aria-live': 'polite' }, guess == null ? '' : GUESSES[guess].reply);
+      extra = el('div', {}, el('p', { class: 'pairbuttons whobuttons' }, GUESSES.map((g, k) => btn(g.label, 'Pick this guess', () => { guess = k; showStep(i); }, k === guess ? 'on' : null))), reply);
+    }
+    if (s.kind === 'align') {
+      const c2 = synteny?.chromosomes?.['2'];
+      if (c2) {
+        const t = c2.totals, all = Object.values(t).reduce((a, b) => a + b, 0), pc = (k) => Math.round((100 * (t[k] || 0)) / all);
+        const same = CHROMS.filter((c) => c !== '2' && synteny.chromosomes[c]).map((c) => { const u = synteny.chromosomes[c].totals, n = Object.values(u).reduce((a, b) => a + b, 0); return (u[c] || 0) / n; });
+        why = `${why} Of the letters on our chromosome 2 that match anywhere, ${pc('2A')}% match chimpanzee 2A and ${pc('2B')}% match 2B, one after the other. `
+          + `On the other ${same.length} chromosomes, at least ${Math.floor(100 * Math.min(...same))}% match the chimpanzee chromosome with the same number. No chimpanzee chromosome is left over.`;
+      }
+      if (guess != null) why = `${why} You guessed: ${GUESSES[guess].label.toLowerCase()}.`;
+    }
+    if (s.kind === 'fusion') {
+      loadJoin();
+      const words = (t, w) => { let exact = 0, near = 0; for (let k = 0; k + 6 <= t.length; k++) { const d = [...w].filter((ch, j) => t[k + j] !== ch).length; if (d === 0) exact++; else if (d === 1) near++; } return [exact, near]; };
+      extra = el('p', { class: 'hint' }, joinSeq ? (() => {
+        const a = joinSeq.slice(0, 120), b = joinSeq.slice(120);
+        const [aT, aTn] = words(a, 'TTAGGG'), [aC, aCn] = words(a, 'CCCTAA'), [bT, bTn] = words(b, 'TTAGGG'), [bC, bCn] = words(b, 'CCCTAA');
+        return `Counted in these letters. Before the join: TTAGGG ${aT} times, plus ${aTn} one letter off; CCCTAA ${aC} times, plus ${aCn}. `
+          + `After it: TTAGGG ${bT} times, plus ${bTn}; CCCTAA ${bC} times, plus ${bCn}. Letters ${fmt(JOIN - 120 + 1)} to ${fmt(JOIN + 120)} of chromosome 2, human reference genome GRCh38.`;
+      })() : joinSeq === false ? 'The letters could not be read.' : 'Reading the letters…');
+    }
     if (s.kind === 'map') {
       const a = genome?.individuals?.[mapWho];
       if (a && mapWho === 'Altai') {
@@ -264,12 +329,12 @@ export function showRelatives(view, params) {
       el('h2', {}, s.kind === 'gene' ? GENES[geneIx].title : s.name),
       el('div', { class: 'guide' }, el('dl', {},
         el('dt', {}, 'What you are looking at'), el('dd', {}, s.see),
-        el('dt', {}, s.kind === 'time' ? 'How we know' : 'Why it is drawn this way'), el('dd', {}, why),
+        el('dt', {}, s.whyTitle || (s.kind === 'time' ? 'How we know' : 'Why it is drawn this way')), el('dd', {}, why),
         el('dt', {}, 'Try this'), el('dd', {}, s.try, extra))),
       i === STEPS.length - 1 ? el('div', { class: 'genecard onward' },
         el('h3', {}, 'Where the data comes from'),
         el('p', {}, 'Neandertal and Denisovan genotypes: Max Planck Institute for Evolutionary Anthropology (Prüfer et al. 2014 and 2017; Meyer et al. 2012), compared against the human reference genome GRCh37. '
-          + 'Dates and the 31,000 changes shared by all living people are from the published studies. More is on the way: a chimpanzee genome aligned to ours, and genomes of present-day people, to show the Neandertal DNA inside living people.'),
+          + 'Dates and the 31,000 changes shared by all living people are from the published studies. Chimpanzee chromosomes: the UCSC Genome Browser alignment of the chimpanzee genome panTro6 to human hg19. Letters at the join: human reference genome GRCh38 (NCBI RefSeq). Coming next: genomes of present-day people, to show the Neandertal DNA inside living people.'),
         el('p', {}, el('a', { class: 'go', href: '#/' }, 'Back to the start'), el('a', { href: '#/human/7/gene/FOXP2' }, 'Read FOXP2 yourself'))) : null);
     put(nav,
       i > 0 ? btn('Back', `Back to: ${STEPS[i - 1].name}`, () => showStep(i - 1)) : null,
@@ -281,6 +346,8 @@ export function showRelatives(view, params) {
     const mid = (j) => alive.reduce((t, q) => t + q[j], 0) / (alive.length || 1);
     const T = s.kind === 'time' ? { W: 13, cx: mid(0), cy: mid(1), cz: -D(s.years) - 1.0, yaw: Math.PI / 2 - 0.42, pitch: 0.2, front: 60 }
       : s.kind === 'side' ? { W: 23, cx: 0.2, cy: 0.4, cz: -D(9e6) / 2, yaw: Math.PI / 2 - 0.22, pitch: 0.18, front: 60 }
+      : s.kind === 'count' || s.kind === 'align' ? { W: 19, cx: 0.3, cy: 3.5, pitch: 0.12, ...flat }
+      : s.kind === 'fusion' ? { W: 16.5, cx: 0, cy: 0.9, pitch: 0, ...flat }
       : s.kind === 'wall' ? { W: 13, cx: 0, cy: 0.5, pitch: 0.95, ...flat }
       : s.kind === 'gene' ? { W: rowsShown > 2 ? 14 : 10.8, cx: 0, cy: 1.0 - (rowsShown - 1) * 1.55, pitch: 0, ...flat }
       : mapChrom ? { W: 19, cx: 0, cy: 3.0, pitch: 0.3, ...flat } : { W: 21, cx: 0, cy: 0.8, pitch: 0.75, ...flat };
@@ -289,6 +356,9 @@ export function showRelatives(view, params) {
     where.textContent = {
       time: s.years ? `${s.name}. Today is to the right; further back in time is to the left.` : 'Today, on the right. The further left, the longer ago.',
       side: 'Long ago on the left, today on the right. Each ring is a stop on the way back.',
+      count: 'One pair of rods per pair of chromosomes; height is length.',
+      align: 'Colour shows which chimpanzee chromosome matches each million letters.',
+      fusion: 'Chromosome 2 at the top; below, 240 of its letters around the join.',
       wall: 'One bar per DNA letter: 100 rows of 100.',
       gene: 'Three letters per building block, as in the first chapter.',
       map: mapChrom ? `Chromosome ${mapChrom}: one bar per 100,000 letters; height is differences per 1,000 letters.` : 'One bar per million letters; height is differences per 1,000 letters.',
@@ -381,6 +451,63 @@ export function showRelatives(view, params) {
     }
   }
 
+  // ----- the chromosome story -----
+  const SAME = mixc(INK, WHITE, 0.62), A2 = STAIN, B2 = DEN, OTHER = CHIMP, NONE = mixc(MUTED, WHITE, 0.6);
+  function chromScene(out, labels, a, coloured) {
+    const C = synteny?.chromosomes;
+    if (!C) { labels.push([[0, 2.5, 0], synteny === null ? 'The chimpanzee alignment is still being prepared.' : 'Reading…', 'centre']); return; }
+    const u = 0.026, gap = 0.72, grow = smooth(0, 1, a), top = 6.6;     // hung from the top, start first, as in a karyotype
+    const slot = (i) => (i - 11.5) * gap;
+    CHROMS.forEach((c, i) => {
+      const d = C[c]; if (!d) return;
+      const x = slot(i), n = Math.ceil(d.windows * grow);
+      for (let k = 0; k < n; k++) {
+        const most = d.bins[k][0], col = !coloured ? SAME : !most || most[1] < 200000 ? NONE : most[0] === c ? SAME : most[0] === '2A' ? A2 : most[0] === '2B' ? B2 : OTHER;
+        for (const dx of [-0.11, 0.11]) out.rods.push(x + dx, top - k * u, 0, x + dx, top - (k + 1) * u, 0, 0.085, ...col);
+      }
+      labels.push([[x, top + 0.05, 0], c, 'up']);
+    });
+    if (!coloured) {                                  // the apes' extra pair: an empty place
+      const x = slot(23);
+      for (let k = 0; k < 14; k++) for (const dx of [-0.11, 0.11]) out.rods.push(x + dx, top - k * 0.22, 0, x + dx, top - k * 0.22 - 0.11, 0, 0.03, ...MUTED);
+      labels.push([[x, top - 3.4, 0], '?', 'down'], [[x, top + 0.05, 0], '24', 'up']);
+    } else {
+      const d = C['2'];
+      const first = d.bins.findIndex((b) => b[0]?.[0] === '2B');
+      if (first > 0) {
+        labels.push([[slot(1), top - first * u * 0.5, 0.3], '2A', 'centre'], [[slot(1), top - (first + d.windows) * u * 0.5, 0.3], '2B', 'centre']);
+        out.rods.push(slot(1) - 0.3, top - first * u, 0, slot(1) + 0.3, top - first * u, 0, 0.03, ...INK);
+      }
+    }
+  }
+  function fusionScene(out, labels, letters) {
+    const y0 = 4.1, x0 = -7.6, len = 15.2, at = x0 + (JOIN / CHR2_LENGTH) * len;
+    out.rods.push(x0, y0, 0, x0 + len, y0, 0, 0.16, ...SAME);
+    out.rods.push(at, y0 - 0.35, 0, at, y0 + 0.35, 0, 0.04, ...INK);
+    labels.push([[x0, y0 + 0.55, 0], 'chromosome 2', 'leftalign'], [[at, y0 + 0.3, 0], 'the join, 113.6 million letters along', 'up']);
+    if (!joinSeq) { labels.push([[0, 1, 0], joinSeq === false ? 'The letters could not be read.' : 'Reading the letters…', 'centre']); return; }
+    const mark = new Array(240).fill(null);
+    for (const [w, col] of [['TTAGGG', A2], ['CCCTAA', B2]]) {
+      for (let k = 0; k + 6 <= 240; k++) {
+        const d = [...w].filter((ch, j) => joinSeq[k + j] !== ch).length;
+        if (d > 1) continue;
+        for (let j = 0; j < 6; j++) if (!mark[k + j] || (d === 0 && mark[k + j][1])) mark[k + j] = [col, d];
+      }
+    }
+    const rowY = (r) => 2.2 - r * 0.62 - (r >= 3 ? 0.55 : 0), colX = (j) => (j - 19.5) * 0.38;
+    // lead lines from the join on the chromosome down to the letters
+    out.rods.push(at, y0 - 0.2, 0, colX(-0.5), rowY(0) + 0.45, 0, 0.012, ...MUTED, at, y0 - 0.2, 0, colX(39.5), rowY(0) + 0.45, 0, 0.012, ...MUTED);
+    for (let i = 0; i < 240; i++) {
+      const r = Math.floor(i / 40), x = colX(i % 40), y = rowY(r), m = mark[i], ch = joinSeq[i];
+      const col = m ? (m[1] ? mixc(m[0], WHITE, 0.45) : m[0]) : mixc(BASE[ch] || MUTED, WHITE, 0.72);
+      out.rods.push(x, y - 0.22, 0, x, y + 0.22, 0, 0.15, ...col);
+      letters.push([[x, y, 0.2], ch, m ? '#fff' : ink, 12]);
+    }
+    const yj = (rowY(2) + rowY(3)) / 2;
+    out.rods.push(colX(-1.5), yj, 0, colX(40.5), yj, 0, 0.02, ...INK);
+    labels.push([[0, yj, 0.3], 'the join', 'centre'], [[colX(-0.5), rowY(0) + 0.55, 0], 'before the join', 'leftalign'], [[colX(-0.5), rowY(5) - 0.55, 0], 'after the join', 'leftalign']);
+  }
+
   function wallScene(out) {
     const r = rate(who), n = r ? Math.round(r.v * 10) : 0, pick = rng(who.length * 7919 + 13), hit = new Set();
     while (hit.size < n) hit.add(Math.floor(pick() * 10000));
@@ -465,14 +592,14 @@ export function showRelatives(view, params) {
     if (enter < 1) { enter = Math.min(1, enter + dt / 2.2); moving = true; }
     if (rise < 1) { rise = calm ? 1 : Math.min(1, rise + dt / 0.9); moving = true; }
     for (const k of ['W', 'cx', 'cy', 'cz', 'yaw', 'pitch', 'front']) { const d = target[k] - cam[k]; if (Math.abs(d) > 1e-3) { cam[k] += d * (1 - Math.exp(-dt * 4)); moving = true; } else cam[k] = target[k]; }
-    if (!calm && !drag && !document.hidden && STEPS[step].kind !== 'gene') { clock += dt; moving = true; }
+    if (!calm && !drag && !document.hidden && !['gene', 'fusion'].includes(STEPS[step].kind)) { clock += dt; moving = true; }
     if (!moving && !dirty) return;
     dirty = false;
 
     const dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w) return;
     for (const c of [canvas, over]) if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-    const k = STEPS[step].kind, sway = k === 'gene' ? 0 : (k === 'time' || k === 'side' ? 0.12 : 0.35) * Math.sin(clock * 0.35);
+    const k = STEPS[step].kind, sway = k === 'gene' || k === 'fusion' ? 0 : (k === 'time' || k === 'side' ? 0.12 : 0.35) * Math.sin(clock * 0.35);
     const rx = cam.pitch + pitch, ry = cam.yaw + yaw + sway;
     const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry);
     const rot = [cy, 0, -sy, sy * sx, cx, cy * sx, sy * cx, -sx, cy * cx];
@@ -480,6 +607,8 @@ export function showRelatives(view, params) {
     const aspect = w / h, tan = Math.tan(FOV / 2), W = cam.W, dist = W / 2 / (tan * aspect);
     const out = { beads: [], rods: [] }, labels = [], letters = [];
     if (k === 'time' || k === 'side') timeScene(out, labels, enter, k === 'side');
+    if (k === 'count' || k === 'align') chromScene(out, labels, enter, k === 'align');
+    if (k === 'fusion') fusionScene(out, labels, letters);
     if (k === 'wall') wallScene(out);
     if (k === 'gene') geneScene(out, labels, letters);
     if (k === 'map') mapScene(out, labels);
@@ -495,7 +624,7 @@ export function showRelatives(view, params) {
     const scale = h / 2 / tan, px = (p) => { const [x, y, z] = turn(p); return [w / 2 + (x * scale) / (dist - z), h / 2 - (y * scale) / (dist - z)]; };
     g2.textBaseline = 'middle';
     g2.font = '700 15px ui-monospace, "SF Mono", Menlo, Consolas, monospace'; g2.textAlign = 'center';
-    for (const [p, ch, fill] of letters) { const [x, y] = px(p); g2.fillStyle = fill; g2.fillText(ch, x, y + 0.5); }
+    for (const [p, ch, fill, size] of letters) { const [x, y] = px(p); g2.font = `700 ${size || 15}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`; g2.fillStyle = fill; g2.fillText(ch, x, y + 0.5); }
     g2.font = '600 13px "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif';
     g2.lineJoin = 'round'; g2.fillStyle = ink;
     for (const [p, text, side] of labels) {
