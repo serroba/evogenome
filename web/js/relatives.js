@@ -346,7 +346,7 @@ export function showRelatives(view, params) {
     const mid = (j) => alive.reduce((t, q) => t + q[j], 0) / (alive.length || 1);
     const T = s.kind === 'time' ? { W: 13, cx: mid(0), cy: mid(1), cz: -D(s.years) - 1.0, yaw: Math.PI / 2 - 0.42, pitch: 0.2, front: 60 }
       : s.kind === 'side' ? { W: 23, cx: 0.2, cy: 0.4, cz: -D(9e6) / 2, yaw: Math.PI / 2 - 0.22, pitch: 0.18, front: 60 }
-      : s.kind === 'count' || s.kind === 'align' ? { W: 19, cx: 0.3, cy: 3.5, pitch: 0.12, ...flat }
+      : s.kind === 'count' || s.kind === 'align' ? { W: 19.5, cx: 0, cy: 3.5, pitch: 0.12, ...flat }
       : s.kind === 'fusion' ? { W: 16.5, cx: 0, cy: 0.9, pitch: 0, ...flat }
       : s.kind === 'wall' ? { W: 13, cx: 0, cy: 0.5, pitch: 0.95, ...flat }
       : s.kind === 'gene' ? { W: rowsShown > 2 ? 14 : 10.8, cx: 0, cy: 1.0 - (rowsShown - 1) * 1.55, pitch: 0, ...flat }
@@ -599,7 +599,8 @@ export function showRelatives(view, params) {
     const dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w) return;
     for (const c of [canvas, over]) if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-    const k = STEPS[step].kind, sway = k === 'gene' || k === 'fusion' ? 0 : (k === 'time' || k === 'side' ? 0.12 : 0.35) * Math.sin(clock * 0.35);
+    // How far the scene rocks from side to side. Wide rows rock gently, or their near end swings out of the picture.
+    const k = STEPS[step].kind, sway = ({ gene: 0, fusion: 0, time: 0.12, side: 0.12, count: 0.12, align: 0.12 }[k] ?? 0.35) * Math.sin(clock * 0.35);
     const rx = cam.pitch + pitch, ry = cam.yaw + yaw + sway;
     const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry);
     const rot = [cy, 0, -sy, sy * sx, cx, cy * sx, sy * cx, -sx, cy * cx];
