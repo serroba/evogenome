@@ -64,7 +64,9 @@ test('every organism in the catalog has its chromosomes, genes, letters and sear
       const letters = fs.readFileSync(path.join(built, o.slug, 'seq', `${c.name}.seq`), 'latin1');
       assert.equal(letters.length, c.length, `${o.slug} ${c.name}: length`);
       assert.match(letters, /^[A-Z]*$/, `${o.slug} ${c.name}: letters are upper case, nothing else`);
-      assert.equal(await data.seq(o.slug, c.name, 0, 5), letters.slice(0, 5));
+      assert.ok(fs.existsSync(path.join(built, o.slug, 'seq', `${c.name}.seq2`)), `${o.slug} ${c.name}: no .seq2`);
+      assert.equal(await data.seq(o.slug, c.name, 0, c.length + 10), letters, `${o.slug} ${c.name}: the two-bit letters`);
+      assert.equal(await data.seq(o.slug, c.name, 1, 6), letters.slice(1, 6));
       for (const g of genes) {
         const found = await data.findGene(o.slug, g.n);
         assert.ok(found, `${o.slug}: search does not find ${g.n}`);
