@@ -1,10 +1,10 @@
 // The shape of every JSON file the site reads from data/, one schema per kind of file.
 // They live together so tests/js/contract.test.ts can check what the pipeline writes against exactly
-// what the browser code expects (see tests/contract/build_fixtures.py).
+// what the browser code expects (see tests/contract/fixtures.ts).
 
 import { arr, bool, int, nullable, num, obj, optional, record, str, tuple, type Infer } from './check.ts';
 
-// ----- provenance (pipeline/provenance.py): the exact input files and code a metadata file was built from -----
+// ----- provenance (rust/evo/src/provenance.rs): the exact input files and code a metadata file was built from -----
 export const provenanceSchema = obj({
   built_utc: str,
   code: obj({ script: str, sha256: str, git: nullable(str), git_dirty: nullable(bool) }),

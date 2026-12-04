@@ -3,7 +3,7 @@
 # after a drug, a gene knockdown or a cytokine. 51 files, 15.6 GB, from Hugging Face, pinned to one revision.
 #   https://huggingface.co/google/cellgemma-e4b
 # Every file is checked against the size the Hub lists, and the large ones against their SHA-256 too. A
-# manifest.tsv in the provenance format (pipeline/provenance.py) records where each file came from.
+# manifest.tsv in the provenance format (rust/evo/src/provenance.rs) records where each file came from.
 # Only the weights (.safetensors) and plain data files are fetched; nothing here is ever executed.
 # Resumable: finished files are skipped, partial files continue. Runs on the NAS (see nas_start_downloads.sh).
 # Exit status is non-zero if anything is still missing.
@@ -17,14 +17,10 @@ fail=0
 mkdir -p "$DEST"
 echo "$REV" > "$DEST/REVISION"
 
-# the file list at that revision: path, size, SHA-256 (empty for small files kept outside Git LFS)
-curl -sS -f -A "$UA" "https://huggingface.co/api/models/$REPO/tree/$REV?recursive=1" \
-  | python3 -I -c '
-import json, sys
-for f in json.load(sys.stdin):
-    if f["type"] == "file":
-        print("\t".join([f["path"], str(f["size"]), (f.get("lfs") or {}).get("oid", "")]))
-' > "$DEST/files.tsv" || { echo "!! could not list $REPO at $REV"; exit 1; }
+# the file list at that revision, kept beside this script: path, size, SHA-256 (empty for small files kept outside
+# Git LFS). It is what https://huggingface.co/api/models/$REPO/tree/$REV?recursive=1 lists; a pinned revision never
+# changes, so its list is pinned here too rather than fetched.
+cp "$(dirname "$0")/cellgemma-e4b.tsv" "$DEST/files.tsv" || { echo "!! no file list for $REPO at $REV"; exit 1; }
 
 [ -f "$DEST/manifest.tsv" ] || printf 'file\tsource_url\tbytes\tmd5\tsha256\tretrieved_utc\n' > "$DEST/manifest.tsv"
 

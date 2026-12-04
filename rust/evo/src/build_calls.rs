@@ -11,7 +11,7 @@
 //!    <data>/build/v0/calls/<who>/manifest.tsv         size and MD5 of each copy, and the VCF it was made from
 //!
 //! <data> is $EVOGENOME_DATA_DIR. A copy that exists is kept unless --force. The manifest has the columns
-//! pipeline/provenance.py reads (file, source_url, bytes, md5, retrieved_utc), so later steps record the copies
+//! provenance.rs reads (file, source_url, bytes, md5, retrieved_utc), so later steps record the copies
 //! without reading them again.
 
 use std::collections::HashMap;
@@ -139,7 +139,7 @@ fn compact_one(p: &Paths, who: &str, chrom: &str) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&report).into_owned())
 }
 
-/// One row per copy: the columns provenance.py reads, plus the VCF it was made from. Rows of other copies stay.
+/// One row per copy: the columns provenance.rs reads, plus the VCF it was made from. Rows of other copies stay.
 fn write_manifest(p: &Paths, who: &str, chroms: &[String], evo_sha: &str) -> io::Result<()> {
     let path = p.calls.join(who).join("manifest.tsv");
     let mut rows: HashMap<String, Vec<String>> = HashMap::new();

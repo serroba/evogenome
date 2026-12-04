@@ -14,10 +14,6 @@ raw/
 
 .DS_Store
 
-# Python bytecode
-__pycache__/
-*.pyc
-
 # Node tooling and the compiled browser code (web/src is the source)
 node_modules/
 web/js/
