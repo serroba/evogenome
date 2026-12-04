@@ -23,7 +23,9 @@ fn base(b: u8) -> Option<usize> {
 /// One amino acid per whole codon; 'X' for a codon with a letter other than A, C, G or T.
 pub fn translate(cds: &[u8], table: u32) -> String {
     let diff = differences(table);
-    cds.chunks_exact(3)
+    cds.as_chunks::<3>()
+        .0
+        .iter()
         .map(|c| {
             if let Some(&(_, a)) = diff.iter().find(|(codon, _)| codon[..] == *c) {
                 return a as char;
