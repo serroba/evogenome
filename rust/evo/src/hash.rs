@@ -40,11 +40,10 @@ impl<B: Block> Hasher<B> {
             self.state.block(&b);
             self.n = 0;
         }
-        let mut blocks = data.chunks_exact(64);
-        for b in &mut blocks {
-            self.state.block(b.try_into().expect("64 bytes"));
+        let (blocks, rest) = data.as_chunks::<64>();
+        for b in blocks {
+            self.state.block(b);
         }
-        let rest = blocks.remainder();
         self.buf[..rest.len()].copy_from_slice(rest);
         self.n = rest.len();
     }
@@ -81,7 +80,7 @@ impl Block for Md5State {
 
     fn block(&mut self, b: &[u8; 64]) {
         let (k, s) = md5_tables();
-        let m: Vec<u32> = b.chunks_exact(4).map(|w| u32::from_le_bytes(w.try_into().expect("4 bytes"))).collect();
+        let m: Vec<u32> = b.as_chunks::<4>().0.iter().map(|w| u32::from_le_bytes(*w)).collect();
         let [mut a, mut bb, mut c, mut d] = self.0;
         for i in 0..64 {
             let (f, g) = match i / 16 {
@@ -131,8 +130,8 @@ impl Block for Sha256State {
     fn block(&mut self, b: &[u8; 64]) {
         let k = sha256_k();
         let mut w = [0u32; 64];
-        for (i, c) in b.chunks_exact(4).enumerate() {
-            w[i] = u32::from_be_bytes(c.try_into().expect("4 bytes"));
+        for (i, c) in b.as_chunks::<4>().0.iter().enumerate() {
+            w[i] = u32::from_be_bytes(*c);
         }
         for i in 16..64 {
             let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
