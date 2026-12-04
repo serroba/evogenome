@@ -216,6 +216,7 @@ def main(out):
                 os.remove(catalog)
             shutil.copytree(os.path.join(d, "build"), os.path.join(out, "build"), dirs_exist_ok=True)
     join(out)
+    bf.letters(out)
 
 
 if __name__ == "__main__":

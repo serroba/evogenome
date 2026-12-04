@@ -14,6 +14,7 @@
 //!                                                               $EVOGENOME_DATA_DIR; see build_calls.rs)
 //!   evo build three [--force] [--jobs N] [--chroms 1,2,X]        (the "Three kinds of human" chapter; build_three.rs)
 //!   evo calls pair A.calls B.calls --reference DIR [--window N]
+//!   evo build letters [--force] [--jobs N]                     (two-bit copies of every genome's letters; letters.rs)
 //!
 //! Build: cargo build --release --manifest-path rust/Cargo.toml   (binary: rust/target/release/evo)
 
@@ -24,6 +25,7 @@ mod calls;
 mod gzip;
 mod hash;
 mod jobs;
+mod letters;
 mod matches;
 mod protein;
 mod provenance;
@@ -49,7 +51,8 @@ const USAGE: &str = "usage:
   evo calls count A.calls --reference DIR [--window N]
   evo calls pair A.calls B.calls --reference DIR [--window N]
   evo build calls [--force] [--jobs N] [--who Altai,Denisova]   (data in $EVOGENOME_DATA_DIR)
-  evo build three [--force] [--jobs N] [--chroms 1,2,X]          (the chapter Three kinds of human)";
+  evo build three [--force] [--jobs N] [--chroms 1,2,X]          (the chapter Three kinds of human)
+  evo build letters [--force] [--jobs N]                         (two-bit copies of every genome's letters)";
 
 /// Where the data is: $EVOGENOME_DATA_DIR, or the NAS share as the laptop mounts it.
 fn data_dir() -> std::path::PathBuf {
@@ -105,9 +108,7 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
             if let Some(w) = who {
                 o.who = w.split(',').filter(|s| !s.is_empty()).map(String::from).collect();
             }
-            let data =
-                std::env::var_os("EVOGENOME_DATA_DIR").map_or_else(|| "/Volumes/home/evogenome-data".into(), std::path::PathBuf::from);
-            build_calls::run(&o, &data, &mut out)
+            build_calls::run(&o, &data_dir(), &mut out)
         }
         ["build", "three"] => {
             let mut o = build_three::Options { force, ..build_three::Options::default() };
@@ -118,6 +119,13 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
                 o.chroms = c.split(',').filter(|s| !s.is_empty()).map(String::from).collect();
             }
             build_three::run(&o, &data_dir(), &mut out)
+        }
+        ["build", "letters"] => {
+            let mut o = letters::Options { force, ..letters::Options::default() };
+            if let Some(j) = jobs {
+                o.jobs = j.parse().ok().filter(|&j| j > 0).ok_or("--jobs needs a positive whole number")?;
+            }
+            letters::run(&o, &data_dir(), &mut out)
         }
         ["reference", dir] => calls::reference(input, Path::new(dir)),
         ["compact", refdir, dir] => calls::compact(input, Path::new(refdir), Path::new(dir), &mut out),
@@ -203,6 +211,11 @@ mod tests {
         assert_eq!(go("build three --jobs x", ""), Err("--jobs needs a positive whole number".into()));
         let e = go("build three --force --jobs 1 --chroms 21", "").unwrap_err();
         assert!(e.contains("hg19.panTro6.net.axt.gz"), "{e}");
+        assert_eq!(go("build letters --jobs -1", ""), Err("--jobs needs a positive whole number".into()));
+        assert!(go("build letters --force --jobs 1", "").unwrap().contains("0 files packed"), "no letters yet");
+        std::fs::create_dir_all(d.join("build/v0/human/seq")).unwrap();
+        std::fs::write(d.join("build/v0/human/seq/1.seq"), "ACGTN").unwrap();
+        assert!(go("build letters", "").unwrap().contains("1 files packed"));
         let _ = std::fs::remove_dir_all(&d);
     }
 

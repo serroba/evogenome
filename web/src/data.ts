@@ -38,19 +38,62 @@ export function search(slug: string): Search {
   return s;
 }
 
-const CHUNK = 1 << 15;
+// Letters are stored two bits each in <slug>/seq/<chrom>.seq2 (format: rust/evo/src/letters.rs): a 16-byte header,
+// a list of the stretches that are not A, C, G or T, then four letters a byte. The header and list are read once
+// per chromosome, then only the bytes of the letters asked for.
+const CHUNK = 1 << 15; // letters; a multiple of 4, so a chunk starts on a byte
+const MAGIC = 'EVOSEQ2\0';
+const ACGT = Array.from({ length: 256 }, (_, b) => [6, 4, 2, 0].map((s) => 'ACGT'.charAt((b >> s) & 3)).join(''));
+interface Packed { path: string; length: number; body: number; stretches: [number, number, string][] }
+const heads = new Map<string, Promise<Packed>>();
+
+async function bytes(path: string, from: number, to: number): Promise<Uint8Array> {
+  const r = await fetch(`${DATA}/${path}`, { headers: { Range: `bytes=${String(from)}-${String(to - 1)}` } });
+  if (!r.ok) throw new Error(`${path}: ${String(r.status)}`);
+  if (r.status !== 206) throw new Error('This server does not support partial file reads.');
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+function head(slug: string, chrom: string): Promise<Packed> {
+  const path = `${slug}/seq/${encodeURIComponent(chrom)}.seq2`;
+  let p = heads.get(path);
+  if (!p) {
+    p = (async (): Promise<Packed> => {
+      const h = await bytes(path, 0, 16), v = new DataView(h.buffer, h.byteOffset, h.byteLength);
+      if (h.length < 16 || String.fromCharCode(...h.subarray(0, 8)) !== MAGIC) throw new Error(`${path}: not a .seq2 file`);
+      const length = v.getUint32(8, true), k = v.getUint32(12, true), body = 16 + 9 * k;
+      const list = k > 0 ? await bytes(path, 16, body) : new Uint8Array(0), w = new DataView(list.buffer, list.byteOffset, list.byteLength);
+      const stretches = Array.from({ length: k }, (_, i): [number, number, string] =>
+        [w.getUint32(9 * i, true), w.getUint32(9 * i + 4, true), String.fromCharCode(list[9 * i + 8] ?? 0)]);
+      return { path, length, body, stretches };
+    })().catch((e: unknown) => { heads.delete(path); throw e; });
+    heads.set(path, p);
+  }
+  return p;
+}
+
+/** Letters [a, b) of a packed chromosome, b at most its length. */
+async function unpack(f: Packed, a: number, b: number): Promise<string> {
+  const raw = await bytes(f.path, f.body + a / 4, f.body + Math.ceil(b / 4));
+  let s = '';
+  for (const x of raw) s += ACGT[x] ?? '';
+  s = s.slice(0, b - a);
+  for (const [start, n, letter] of f.stretches) {
+    const from = Math.max(start, a), to = Math.min(start + n, b);
+    if (from < to) s = s.slice(0, from - a) + letter.repeat(to - from) + s.slice(to - a);
+  }
+  return s;
+}
+
 const chunks = new Map<string, Promise<string>>(); // most recently used last
 function chunk(slug: string, chrom: string, i: number): Promise<string> {
   const key = `${slug}/${chrom}/${i}`;
   let p = chunks.get(key);
   if (p) chunks.delete(key);
   else {
-    p = fetch(`${DATA}/${slug}/seq/${encodeURIComponent(chrom)}.seq`, {
-      headers: { Range: `bytes=${String(i * CHUNK)}-${String((i + 1) * CHUNK - 1)}` },
-    }).then((r) => {
-      if (!r.ok) throw new Error(`${slug}/seq/${chrom}.seq: ${String(r.status)}`);
-      if (r.status !== 206) throw new Error('This server does not support partial file reads.');
-      return r.text();
+    p = head(slug, chrom).then((f) => {
+      const a = Math.min(i * CHUNK, f.length);
+      return a < f.length ? unpack(f, a, Math.min(a + CHUNK, f.length)) : '';
     }).catch((e: unknown) => { chunks.delete(key); throw e; });
   }
   chunks.set(key, p);

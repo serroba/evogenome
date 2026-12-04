@@ -256,6 +256,13 @@ def main(out):
             os.environ["EVOGENOME_DATA_DIR"] = d  # the pipeline scripts read it when they start
             step(d)
             shutil.copytree(os.path.join(d, "build"), os.path.join(out, "build"), dirs_exist_ok=True)
+    letters(out)
+
+
+def letters(out):
+    """The two-bit letters the site reads, packed from every .seq under out by `evo build letters`."""
+    env = dict(os.environ, EVOGENOME_DATA_DIR=out)
+    subprocess.run([EVO, "build", "letters"], env=env, check=True, stdout=subprocess.DEVNULL)
 
 
 if __name__ == "__main__":

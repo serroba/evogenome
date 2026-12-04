@@ -23,9 +23,10 @@ export const JSON_FILES: [RegExp, Schema<unknown>][] = [
   [/^compare\/[a-z]+__[a-z]+\.json$/, s.comparePairSchema],
   [/^three\/genome\.json$/, s.threeSchema],
 ];
-export const SEQ = /^[a-z]+\/seq\/[^/]+\.seq$/;
-// Working files of build_matches.py and `evo build three`, kept so a rerun only redoes what changed. The site does not read them.
-export const WORK = /^(compare\/(raw\/[a-z]+__[a-z]+\.tsv|proteins\/[a-z]+\.fa)|three\/(raw\/[^/]+\.tsv|chimp\/[^/]+\.bin))$/;
+export const SEQ = /^[a-z]+\/seq\/[^/]+\.seq2$/;
+// Working files, kept so a rerun only redoes what changed; the site does not read them: those of build_matches.py
+// and `evo build three`, and the one-byte letters (.seq) that `evo build letters` packs and the build steps still read.
+export const WORK = /^(compare\/(raw\/[a-z]+__[a-z]+\.tsv|proteins\/[a-z]+\.fa)|three\/(raw\/[^/]+\.tsv|chimp\/[^/]+\.bin)|[a-z]+\/seq\/[^/]+\.seq)$/;
 export const ZARR = /^archaic\/archaic\.zarr\/(.+\/)?(zarr\.json|c\/[\d/]+)$/;
 
 /** Every file under `d`, as paths relative to it with / between parts. */
