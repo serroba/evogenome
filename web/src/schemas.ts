@@ -55,14 +55,14 @@ export type SearchRow = Infer<typeof searchRowSchema>;
 export const searchNameFileSchema = arr(searchRowSchema);
 export const searchWordFileSchema = arr(tuple(str, arr(int)));
 
-// Haemoglobin structures (pipeline/build_structures.py): alpha-carbon positions, flat x y z, and the haem irons.
+// Haemoglobin structures (`evo build structures`): alpha-carbon positions, flat x y z, and the haem irons.
 const v3 = tuple(num, num, num);
 export const structureSchema = obj({
   chains: arr(obj({ id: str, start: int, seq: str, ca: arr(num) })),
   hemes: arr(obj({ chain: str, fe: v3, normal: v3 })),
 });
 
-// ----- the files the relatives chapter reads: pipeline/build_relatives.py, build_synteny.py, and `evo zarr archaic` -----
+// ----- the files the relatives chapter reads: `evo build relatives`, `evo build synteny` and `evo zarr archaic` -----
 export const genomeSchema = obj({
   individuals: record(obj({ chromosomes_done: int, confident_letters: int, per_1000_vs_reference: num, own_copies_differ_per_1000: num })),
 });

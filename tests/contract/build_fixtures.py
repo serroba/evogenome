@@ -15,6 +15,7 @@ No network, no real data.
 
 import contextlib
 import gzip
+import importlib
 import io
 import json
 import os
@@ -31,8 +32,6 @@ EVO = os.path.join(ROOT, "rust", "target", "release", "evo")
 
 import test_build_archaic as ta  # noqa: E402
 import test_build_genome as tg  # noqa: E402
-import test_build_small as tsm  # noqa: E402
-import test_build_structures as tst  # noqa: E402
 
 
 def genome(d):
@@ -82,6 +81,21 @@ def archaic_genes(d):
     shutil.rmtree(os.path.join(d, "build", "v0", "human"))
 
 
+def fresh(module, data_dir):
+    """Import a pipeline module with EVOGENOME_DATA_DIR pointing at data_dir (it is read at import)."""
+    os.environ["EVOGENOME_DATA_DIR"] = data_dir
+    sys.modules.pop(module, None)
+    return importlib.import_module(module)
+
+
+def evo(data_dir, *args):
+    """Run one `evo` command on the data under data_dir."""
+    if not os.path.exists(EVO):
+        sys.exit(f"missing {EVO}: cargo build --release --manifest-path rust/Cargo.toml")
+    env = dict(os.environ, EVOGENOME_DATA_DIR=data_dir)
+    subprocess.run([EVO, *args], env=env, check=True, stdout=subprocess.DEVNULL)
+
+
 def counts(d):
     """Window counts in the layout `evo vcf count` and `evo vcf pair` write, for two individuals."""
     c = os.path.join(d, "counts")
@@ -101,39 +115,93 @@ def counts(d):
 def relatives(d):
     c = counts(d)
     os.makedirs(os.path.join(d, "build", "v0", "archaic"))
-    tsm.run_main(os.path.join(ROOT, "pipeline", "build_relatives.py"), c)
+    evo(d, "build", "relatives", c)
     store = os.path.join(d, "build", "v0", "archaic", "archaic.zarr")
-    if not os.path.exists(EVO):
-        sys.exit(f"missing {EVO}: cargo build --release --manifest-path rust/Cargo.toml")
-    subprocess.run(
-        [EVO, "zarr", "archaic", c, store, "--individuals", "Altai,Denisova", "--window", "1000000"],
-        check=True,
-        stdout=subprocess.DEVNULL,
-    )
+    evo(d, "zarr", "archaic", c, store, "--individuals", "Altai,Denisova", "--window", "1000000")
 
 
-def synteny(d):
-    path = os.path.join(d, "a.net.axt.gz")
+AXT = """##matrix=axtChain 16 90,-330
+0 chr2 999001 1001000 chr2A 5 2004 + 1000
+ACGT
+ACGT
+
+1 chr2 1500001 1500500 chr2B 1 500 - 100
+ACGT
+ACGT
+
+2 chr1 1 3000000 chr1 1 3000000 + 5000
+ACGT
+ACGT
+"""
+
+
+def synteny(d, text=AXT):
+    """Which chimpanzee chromosome matches each stretch of the human ones, through `evo build synteny`."""
+    path = os.path.join(d, "raw", "ucsc", "hg19.panTro6", "hg19.panTro6.net.axt.gz")
+    os.makedirs(os.path.dirname(path))
     with gzip.open(path, "wt") as f:
-        f.write(tsm.AXT)
-    tsm.run_main(os.path.join(ROOT, "pipeline", "build_synteny.py"), path)
+        f.write(text)
+    evo(d, "build", "synteny")
+
+
+def atom(rec, serial, name, res, chain, num, xyz, alt=" "):
+    """One ATOM/HETATM line in PDB fixed columns (coordinates in angstroms)."""
+    x, y, z = xyz
+    return f"{rec:<6}{serial:>5} {name:<4}{alt}{res:>3} {chain}{num:>4}    {x:8.3f}{y:8.3f}{z:8.3f}  1.00  0.00\n"
+
+
+# Alpha carbons, in angstroms. Chain B starts VHL, as beta-globin does, so it gets pos6.
+CA = {
+    "A": [("VAL", 1, (10.0, 0.0, 0.0)), ("LEU", 2, (0.0, 20.0, 0.0)), ("SER", 3, (0.0, 0.0, 30.0))],
+    "B": [
+        ("VAL", 1, (5.0, 5.0, 0.0)),
+        ("HIS", 2, (-5.0, 5.0, 2.0)),
+        ("LEU", 3, (-5.0, -5.0, 4.0)),
+        ("THR", 4, (5.0, -5.0, 6.0)),
+        ("PRO", 5, (7.0, 1.0, -3.0)),
+        ("GLU", 6, (1.0, 8.0, -6.0)),
+        ("GLU", 7, (-2.0, 3.0, 9.0)),
+    ],
+}
+# A haem on chain A whose ring lies flat in the x-y plane.
+HEME_A = {
+    "FE": (1.0, 2.0, 3.0),
+    "NA": (1.0, 0.0, 0.0),
+    "NB": (0.0, 1.0, 0.0),
+    "NC": (-1.0, 0.0, 0.0),
+    "ND": (0.0, -1.0, 0.0),
+}
+
+
+def pdb_text(turn=lambda v: v):
+    """A small PDB file; `turn` moves every atom. The same made-up haemoglobin as rust/evo/src/build_structures.rs."""
+    lines = ["TITLE     MADE-UP HAEMOGLOBIN\n", "TITLE    2 FOR TESTS\n", "MODEL        1\n"]
+    n = 0
+    for ch, residues in CA.items():
+        for res, num, xyz in residues:
+            n += 1
+            lines.append(atom("ATOM", n, "CA", res, ch, num, turn(xyz)))
+    for name, xyz in HEME_A.items():
+        lines.append(atom("HETATM", 200, name, "HEM", "A", 142, turn(xyz)))
+    lines.append("ENDMDL\nEND\n")
+    return "".join(lines)
 
 
 def structures(d):
+    """Two made-up haemoglobins, the second turned a quarter about x, through `evo build structures`."""
     os.makedirs(os.path.join(d, "raw", "pdb"))
-    for pdb_id, text in (("2HHB", tst.pdb_text()), ("2HBS", tst.pdb_text(turn=tst.turn_x))):
+    for pdb_id, text in (("2HHB", pdb_text()), ("2HBS", pdb_text(turn=lambda v: (v[0], -v[2], v[1])))):
         with open(os.path.join(d, "raw", "pdb", f"{pdb_id}.pdb"), "w") as f:
             f.write(text)
-    s = tst.fresh("build_structures", d)
-    s.build("2HHB")
-    s.build("2HBS", onto="2HHB")
+    evo(d, "build", "structures", "2HHB")
+    evo(d, "build", "structures", "2HBS", "--onto", "2HHB")
 
 
 def matches(d):
     """The tiny genomes again, then their matched genes. Their proteins are far too short for `evo match` to
     pair, so a stand-in for its output pairs the first protein of each: the rest is the real step."""
     genome(d)
-    m = tsm.fresh("build_matches", d)
+    m = fresh("build_matches", d)
     m.MIN_LENGTH = 1
     first = {}
     for slug in ("bonobo", "human"):
@@ -241,7 +309,7 @@ def ta_header():
 def three(d):
     """The four genomes of one made-up stretch of chromosome 1, through `evo build three`."""
     write_inputs(d)
-    subprocess.run([EVO, "build", "three", "--chroms", "1"], env=dict(os.environ, EVOGENOME_DATA_DIR=d), check=True)
+    evo(d, "build", "three", "--chroms", "1")
     # the archaic genes and the human annotation are this step's input, not its output
     for sub in ("archaic", "human"):
         shutil.rmtree(os.path.join(d, "build", "v0", sub))
@@ -261,8 +329,7 @@ def main(out):
 
 def letters(out):
     """The two-bit letters the site reads, packed from every .seq under out by `evo build letters`."""
-    env = dict(os.environ, EVOGENOME_DATA_DIR=out)
-    subprocess.run([EVO, "build", "letters"], env=env, check=True, stdout=subprocess.DEVNULL)
+    evo(out, "build", "letters")
 
 
 if __name__ == "__main__":

@@ -20,7 +20,6 @@ JSON here against the site's schemas, as the contract test does for the fixtures
 """
 
 import contextlib
-import gzip
 import io
 import os
 import random
@@ -36,7 +35,7 @@ sys.path.insert(0, HERE)
 import build_fixtures as bf  # noqa: E402
 import build_genome as bg  # noqa: E402  (only its pure translate())
 
-ta, tg, tsm = bf.ta, bf.tg, bf.tsm
+ta, tg = bf.ta, bf.tg
 JOIN = 113_602_928  # web/src/relatives.ts: the first letter after the chromosome 2 join, from 0
 CHR2_LENGTH = 242_193_529
 SHIFT = 10_000  # made-up hg19 position = GRCh38 position + SHIFT
@@ -182,10 +181,7 @@ def synteny(d):
     """Human chromosome 2 against chimpanzee 2A then 2B, a million letters each, and chromosome 1 against 1."""
     blocks = [("chr2", 1, 1_000_000, "chr2A"), ("chr2", 1_000_001, 2_000_000, "chr2B"), ("chr1", 1, 3_000_000, "chr1")]
     text = "".join(f"{i} {h} {s} {e} {c} 1 {e - s + 1} + 100\nACGT\nACGT\n\n" for i, (h, s, e, c) in enumerate(blocks))
-    path = os.path.join(d, "a.net.axt.gz")
-    with gzip.open(path, "wt") as f:
-        f.write(text)
-    tsm.run_main(os.path.join(bf.ROOT, "pipeline", "build_synteny.py"), path)
+    bf.synteny(d, text)
 
 
 def join(out):
