@@ -26,10 +26,12 @@ def write_fasta(d):
     """The GRCh37 reference of chromosome 1 up to just past the planted stretch, and a piece the step leaves out."""
     seq = "".join(t3.ref19(p) for p in range(1, t3.LAST + 10)).lower()
     lines = "\n".join(seq[i : i + 60] for i in range(0, len(seq), 60))
-    t3.write_gz(
-        os.path.join(d, "raw", "1000genomes", "GRCh37", "human_g1k_v37.fasta.gz"),
-        f">1 dna:chromosome chromosome:GRCh37:1:1:249250621:1\n{lines}\n>GL000192.1\nACGT\n",
-    )
+    fasta = os.path.join(d, "raw", "1000genomes", "GRCh37", "human_g1k_v37.fasta.gz")
+    t3.write_gz(fasta, f">1 dna:chromosome chromosome:GRCh37:1:1:249250621:1\n{lines}\n>GL000192.1\nACGT\n")
+    with open(fasta, "ab") as f:
+        f.write(b"\0" * 16)  # like the real file: bytes after the end that gzip warns about
+    with open(fasta[: -len(".gz")] + ".fai", "w") as f:
+        f.write(f"1\t{len(seq)}\t52\t60\t61\nX\t3\t0\t60\t61\nGL000192.1\t4\t0\t4\t5\n")
 
 
 def run(module, script, *args):
@@ -47,7 +49,10 @@ class EndToEnd(unittest.TestCase):
         write_fasta(self.d)
         self.three = ta.fresh("build_three", self.d)
         self.calls = ta.fresh("build_calls", self.d)
-        self.patches = [mock.patch.object(m, "CHROMS", ["1", "X"]) for m in (self.three, self.calls)]
+        self.patches = [
+            mock.patch.object(self.three, "CHROMS", ["1", "X"]),
+            mock.patch.object(self.calls, "CHROMS", ["1"]),
+        ]
         for p in self.patches:
             p.start()
 
@@ -103,6 +108,12 @@ class EndToEnd(unittest.TestCase):
         with self.assertRaises(SystemExit) as e:
             run(self.calls, "build_calls.py")
         self.assertIn("gzip -dc", str(e.exception))
+        write_fasta(self.d)
+        with open(self.calls.FASTA[: -len(".gz")] + ".fai", "w") as f:
+            f.write("1\t5\t0\t60\t61\n")
+        with self.assertRaises(SystemExit) as e:
+            run(self.calls, "build_calls.py")
+        self.assertIn("but the FASTA index says 5", str(e.exception))
         write_fasta(self.d)
         empty = self.calls.vcf_of("Altai", "1")
         t3.write_gz(empty, t3.ta_header())

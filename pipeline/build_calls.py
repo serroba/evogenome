@@ -31,7 +31,7 @@ RAW = os.path.join(DATA_DIR, "raw")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EVO = os.path.join(ROOT, "rust", "target", "release", "evo")
 
-FASTA = os.path.join(RAW, "1000genomes", "GRCh37", "human_g1k_v37.fasta.gz")
+FASTA = os.path.join(RAW, "1000genomes", "GRCh37", "human_g1k_v37.fasta.gz")  # with its .fai next to it
 VCF_DIR = os.path.join(RAW, "mpi-eva", "VCF")
 REFERENCE = os.path.join(BUILD, "reference", "GRCh37")
 CALLS = os.path.join(BUILD, "calls")
@@ -60,14 +60,26 @@ def calls_of(who, chrom):
     return os.path.join(CALLS, who, f"{chrom}.calls")
 
 
-def piped(source, command):
-    """Runs `gzip -dc source | command`; exits if either fails. Returns what the command printed."""
+def piped(source, command, warning_ok=False):
+    """Runs `gzip -dc source | command`; exits if either fails. Returns what the command printed.
+    With `warning_ok`, gzip's status 2 (a warning, such as "trailing garbage ignored") is not a failure."""
     with subprocess.Popen(["gzip", "-dc", source], stdout=subprocess.PIPE) as gz:
         done = subprocess.run(command, stdin=gz.stdout, stdout=subprocess.PIPE, check=False)
         gz.stdout.close()
-    if gz.returncode or done.returncode:
+    if gz.returncode not in ((0, 2) if warning_ok else (0,)) or done.returncode:
         sys.exit(f"gzip -dc {source} | {' '.join(command)} failed")
     return done.stdout.decode()
+
+
+def check_reference():
+    """Every chromosome's letters as long as the FASTA's own index (.fai) says."""
+    with open(FASTA[: -len(".gz")] + ".fai") as f:
+        lengths = {r[0]: int(r[1]) for r in (line.split("\t") for line in f) if len(r) > 1}
+    for c in CHROMS:
+        path = os.path.join(REFERENCE, f"{c}.bin")
+        have = os.path.getsize(path) if os.path.exists(path) else 0
+        if have != lengths.get(c):
+            sys.exit(f"{path}: {have:,} letters, but the FASTA index says {lengths.get(c)}")
 
 
 def compact(who, chrom):
@@ -114,7 +126,9 @@ def main():
         sys.exit(f"{EVO} not found: cargo build --release --manifest-path rust/Cargo.toml")
     if force or not all(os.path.exists(os.path.join(REFERENCE, f"{c}.bin")) for c in CHROMS):
         log("== reference letters")
-        piped(FASTA, [EVO, "reference", REFERENCE])
+        # 1000 Genomes' FASTA ends in bytes gzip warns about; every letter is there, as the index below confirms
+        piped(FASTA, [EVO, "reference", REFERENCE], warning_ok=True)
+        check_reference()
     with open(EVO, "rb") as f:
         evo_sha = hashlib.sha256(f.read()).hexdigest()
     todo = [(w, c) for w in who for c in CHROMS if os.path.exists(vcf_of(w, c))]
