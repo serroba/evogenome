@@ -15,7 +15,7 @@
 //!    A chromosome's files are kept if they are newer than evo, unless --force.
 //! 3. For the site, <build>/three/genome.json: totals, the patterns grouped by who carries the newer letter
 //!    (GROUPS), how often two genomes differ, per chromosome the groups in windows of 1,000,000 letters, and for
-//!    the genes of build_archaic.py every letter inside the gene where they differ, at its GRCh38 position.
+//!    the genes of `evo build archaic` every letter inside the gene where they differ, at its GRCh38 position.
 //!
 //! <build> is $EVOGENOME_DATA_DIR/build/v0.
 
@@ -268,7 +268,7 @@ fn read_json(path: &Path) -> io::Result<Value> {
     serde_json::from_str(&text).map_err(|e| fail(format!("{}: {e}", path.display())))
 }
 
-/// A gene of build_archaic.py, with its established hg19 <-> GRCh38 shift.
+/// A gene of `evo build archaic`, with its established hg19 <-> GRCh38 shift.
 struct Span {
     gene: String,
     chrom: String,
