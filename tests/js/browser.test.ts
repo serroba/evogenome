@@ -334,6 +334,34 @@ test('the side path into a power station: every step, turned and zoomed', async 
   assert.deepEqual(take(), []);
 });
 
+test('a cell to explore: clicked, zoomed, slid, and every kind of part visited close up', async () => {
+  await go('#/cell?stop=1');
+  await page.run(`document.querySelector('.sidepath a:not(.go)').click()`);   // from the guided path's first step
+  await ready();
+  assert.match(String(await page.run('location.hash')), /^#\/cell\?path=explore/);
+  await poke();            // a click on the picture flies to the part under it
+  await pressButtons();    // and so does each name in the list
+  for (const kind of ['nucleus', 'nucleolus', 'rer', 'ser', 'golgi', 'mito', 'lyso', 'perox', 'vesicle', 'centrosome', 'ribosome', 'membrane']) {
+    await go(`#/cell?path=explore&at=${kind}&n=1`);
+    assert.ok(await shows(/What it does/), `${kind}: no card`);
+    await poke();
+  }
+  // slide the view with Shift held, leave the picture, then fly back out to the whole cell from the card and from the keyboard
+  await go('#/cell?path=explore&at=ribosome&n=7');
+  await page.run(`(() => { const c = document.querySelector('#view canvas.helix'), r = c.getBoundingClientRect();
+    const at = (f) => ({ clientX: r.left + r.width * f, clientY: r.top + r.height / 2, bubbles: true, pointerId: 1, buttons: 1, shiftKey: true });
+    c.dispatchEvent(new PointerEvent('pointerdown', at(0.5))); c.dispatchEvent(new PointerEvent('pointermove', at(0.6))); c.dispatchEvent(new PointerEvent('pointerup', at(0.6)));
+    c.dispatchEvent(new PointerEvent('pointerleave', at(0.6)));
+    document.querySelector('#view .sidepath button').click();
+    c.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })); })()`);
+  await ready();
+  assert.equal(await page.run('location.hash'), '#/cell?path=explore');
+  await go('#/cell?path=explore&at=nosuch&n=3');   // a part that does not exist: the whole cell
+  await go('#/cell?path=explore&at=mito&n=999');   // a number too high: the first of that kind
+  assert.ok(await shows(/A mitochondrion/));
+  assert.deepEqual(take(), []);
+});
+
 test('every step of Meet the relatives, turned and clicked', async () => {
   for (let i = 1; i <= 14; i++) {   // steps count from 1
     await go(`#/relatives?step=${String(i)}`);
@@ -404,7 +432,7 @@ test('without WebGL2, each 3D view says what it needs and offers a way on', asyn
   await page.run(`(() => { const p = HTMLCanvasElement.prototype; p.realGetContext = p.getContext;
     p.getContext = function (kind, ...rest) { return kind === 'webgl2' ? null : this.realGetContext(kind, ...rest); }; })()`);
   try {
-    for (const where of ['#/cell', '#/cell?path=mito', '#/compare?a=bonobo&b=human', '#/relatives', '#/kin', '#/human/11/gene/HBB']) {
+    for (const where of ['#/cell', '#/cell?path=mito', '#/cell?path=explore', '#/compare?a=bonobo&b=human', '#/relatives', '#/kin', '#/human/11/gene/HBB']) {
       await go(where);
       assert.ok(await shows(/WebGL2/), `${where}: no word about WebGL2`);
     }

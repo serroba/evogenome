@@ -300,7 +300,8 @@ export function showJourney(view: HTMLElement, params: URLSearchParams): (() => 
         el('dt', {}, 'What you are looking at'), el('dd', {}, s.see),
         el('dt', {}, 'Why it is drawn this way'), el('dd', {}, s.why),
         el('dt', {}, 'Try this'), el('dd', {}, s.quiz === true ? quiz() : s.try ?? game()))),
-      i === 0 ? el('p', { class: 'sidepath' }, el('a', { class: 'go', href: '#/cell?path=mito&stop=2' }, 'Side path: zoom into a power station and its own DNA')) : null,
+      i === 0 ? el('p', { class: 'sidepath' }, el('a', { class: 'go', href: '#/cell?path=mito&stop=2' }, 'Side path: zoom into a power station and its own DNA'),
+        el('a', { href: '#/cell?path=explore' }, 'Or explore the whole cell freely: fly to any part of it')) : null,
       lastStop ? onward() : null);
     put(nav,
       i > 0 ? btn('Back', `Back to: ${nth(STOPS, i - 1).name}`, () => { goTo(i - 1); }) : null,

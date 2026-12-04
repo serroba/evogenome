@@ -240,4 +240,12 @@ canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2
 .listhead { font-size: 1rem; margin: 28px 0 4px; color: var(--muted); }
 
 /* the side path from Inside a cell into a mitochondrion */
-.sidepath { margin: 14px 0 0; }
+.sidepath { margin: 14px 0 0; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+/* Explore a cell: the picture takes the full width, the parts to fly to sit under the text */
+.stage + .step.explore, .step.explore { margin-top: 20px; }
+.helixwrap.explorewrap { height: min(70vh, 600px); }
+.helixwrap.explorewrap canvas.helix { touch-action: none; }
+.partlist { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 18px 0 0; }
+.partlist span { color: var(--muted); font-size: 14px; margin-right: 4px; }
+.partlist .chip { font-family: inherit; cursor: pointer; }
+@media (max-width: 760px) { .helixwrap.explorewrap { height: 62vh; } }
