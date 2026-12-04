@@ -1,0 +1,6 @@
+# The Rust toolchain for evo, the same on every machine and in CI (the version Homebrew has on the laptop). rustup reads this file and installs the exact
+# version with these components on first use. Raise it on purpose, in its own change, after `./scripts/check` passes.
+[toolchain]
+channel = "1.93.1"
+components = ["rustfmt", "clippy", "llvm-tools-preview"]
+profile = "minimal"

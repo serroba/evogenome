@@ -15,6 +15,10 @@ llvm=$(rustc -vV 2>/dev/null | sed -n 's/^LLVM version: \([0-9]*\).*/\1/p')
 if [ -z "${LLVM_COV:-}" ] && [ -n "$llvm" ] && [ -x "/opt/homebrew/opt/llvm@$llvm/bin/llvm-cov" ]; then
   export LLVM_COV="/opt/homebrew/opt/llvm@$llvm/bin/llvm-cov" LLVM_PROFDATA="/opt/homebrew/opt/llvm@$llvm/bin/llvm-profdata"
 fi
+# the Rust version CI uses (rust-toolchain.toml); rustup follows the pin by itself, other installs (Homebrew) do not
+pinned=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+have=$(rustc -V 2>/dev/null | cut -d' ' -f2)
+[ "$have" = "$pinned" ] || echo "!! rustc is ${have:-missing}, but rust-toolchain.toml pins $pinned (CI uses that): install rustup so the pin applies"
 fix=0; [ "${1:-}" = "--fix" ] && fix=1
 failed=()
 
