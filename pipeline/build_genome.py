@@ -286,6 +286,7 @@ def read_gff(gff, chroms, guide=None):
     avoids picking long read-through transcripts); else the longest coding sequence.
     """
     name_of = {c["acc"]: c["name"] for c in chroms}
+    by_acc = {c["acc"]: c for c in chroms}
     genes, txs = {}, {}
     for line in gzip.open(gff, "rt", encoding="utf-8"):
         if line[0] == "#":
@@ -294,7 +295,15 @@ def read_gff(gff, chroms, guide=None):
         if len(c) < 9 or c[0] not in name_of:
             continue
         ftype, start, end = c[2], int(c[3]) - 1, int(c[4])
-        if ftype in ("region", "cDNA_match", "match"):
+        # the shape of each molecule, for the 3D overview: is it a circle, and where is its centromere
+        if ftype == "region":
+            if "Is_circular=true" in c[8]:
+                by_acc[c[0]]["circular"] = True
+            continue
+        if ftype == "centromere":
+            by_acc[c[0]]["cen"] = [start, end]
+            continue
+        if ftype in ("cDNA_match", "match"):
             continue
         a = parse_attrs(c[8])
         fid, parent = a.get("ID"), a.get("Parent")

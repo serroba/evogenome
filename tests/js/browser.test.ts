@@ -239,6 +239,26 @@ test('the home page and the list of genomes', async () => {
   assert.deepEqual(take(), []);
 });
 
+test('a genome as 3D chromosomes: turned, hovered, and one chosen', async () => {
+  for (const slug of ['human', 'bonobo']) {
+    await go(`#/${slug}`);
+    assert.ok(Number(await page.run(`document.querySelectorAll('#view canvas.karyo').length`)) === 1, `${slug}: no 3D chromosomes`);
+    await page.run(`document.querySelector('canvas.karyo').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))`);
+    await poke();
+    // a click across the middle, left to right, until one lands on a chromosome and opens it
+    await page.run(`(() => { const c = document.querySelector('canvas.karyo'); if (!c) return; const r = c.getBoundingClientRect();
+      for (let f = 0.02; f < 1 && /^#\\/[a-z]+$/.test(location.hash); f += 0.01) for (const type of ['pointerdown', 'pointerup']) {
+        c.dispatchEvent(new PointerEvent(type, { clientX: r.left + r.width * f, clientY: r.top + r.height * 0.3, bubbles: true, pointerId: 1, isPrimary: true, buttons: type === 'pointerdown' ? 1 : 0 }));
+      } })()`);
+    await ready();
+    assert.match(String(await page.run('location.hash')), new RegExp(`^#/${slug}/`), `${slug}: choosing a chromosome did not open it`);
+  }
+  await go('#/human');
+  await page.run(`(() => { const c = document.querySelector('canvas.karyo'); c.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true })); })()`);
+  assert.match(String(await page.run(`document.querySelector('.karyohint').textContent`)), /Drag to turn/);
+  assert.deepEqual(take(), []);
+});
+
 test('a genome, a chromosome and a gene, explored', async () => {
   await go('#/human');
   // chromosome 3 is crowded: whole, it shows gene density; 7 is zoomed onto FOXP2, so clicks land on the gene

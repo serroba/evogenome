@@ -68,6 +68,8 @@ HUMAN_GFF = "\n".join(
         "##gff-version 3",
         "#!genome-build TinyRef1",
         gff_line("NC_1", "region", 0, 60, "+", "ID=NC_1:1..60"),
+        gff_line("NC_1", "centromere", 30, 34, "+", "ID=cen-1;Note=a model"),
+        gff_line("NC_M", "region", 0, 24, "+", "ID=NC_M:1..24;Is_circular=true;genome=mitochondrion"),
         gff_line("NC_1", "match", 0, 10, "+", "ID=m1"),
         "too\tshort",
         gff_line("NT_1", "gene", 0, 5, "+", "ID=gene-skip;Name=SKIP"),  # not an assembled chromosome
@@ -253,6 +255,12 @@ class Built(unittest.TestCase):
                 ("chromosome", "NC_E", "Chromosome", 12),  # no assigned name: called "chromosome"
                 ("pX", "NC_P", "Plasmid", 8),  # no assigned name and not a chromosome: its sequence name
             ],
+        )
+        shapes = [(c["name"], c.get("circular", False), c.get("cen")) for c in m["chromosomes"]]
+        self.assertEqual(
+            shapes,
+            [("1", False, [30, 34]), ("MT", True, None), ("chromosome", False, None), ("pX", False, None)],
+            "circles and centromeres come from the annotation; nothing is assumed where it says nothing",
         )
         c1 = m["chromosomes"][0]
         self.assertEqual((c1["genes"], c1["coding"]), (8, 6))
