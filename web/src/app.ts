@@ -8,6 +8,7 @@ import { showGene } from './gene.ts';
 import { STARTERS } from './stories.ts';
 import { showJourney } from './journey.ts';
 import { showMito } from './mito.ts';
+import { showExplore } from './explore.ts';
 import { showRelatives } from './relatives.ts';
 import { showCompare } from './compare.ts';
 import { showKin } from './kin.ts';
@@ -72,7 +73,8 @@ async function showHome(): Promise<void> {
           el('p', { class: 'fine' }, c.steps !== null ? `${c.steps} steps. ${c.note}` : c.note),
           el('p', { class: 'chapteractions' },
             el('a', { class: 'go', href: `#/${c.route}` }, c.steps !== null ? (resume ? 'Start again' : 'Start') : 'Explore'),
-            resume ? el('a', { href: `#/${c.route}?${c.route === 'cell' ? 'stop' : 'step'}=${was.step}` }, `Carry on at step ${was.step}: ${was.name}`) : null)));
+            resume ? el('a', { href: `#/${c.route}?${c.route === 'cell' ? 'stop' : 'step'}=${was.step}` }, `Carry on at step ${was.step}: ${was.name}`) : null,
+            c.route === 'cell' ? el('a', { href: '#/cell?path=explore' }, 'Or explore a cell freely') : null)));
     })),
     el('section', { class: 'jump' },
       el('h2', {}, 'Or jump straight to a gene'),
@@ -193,7 +195,7 @@ async function route(): Promise<void> {
     if (parts.length === 0 && q.has('stop')) { location.replace(`#/cell?${query}`); return; }   // old links to the journey
     const [first, second, third, fourth] = parts;
     if (first === undefined) await showHome();
-    else if (first === 'cell') { setCrumbs([], false); setSource('journey'); search.hidden = true; leave = q.get('path') === 'mito' ? showMito(view, q) : showJourney(view, q); }
+    else if (first === 'cell') { setCrumbs([], false); setSource('journey'); search.hidden = true; const side = q.get('path'); leave = side === 'mito' ? showMito(view, q) : side === 'explore' ? showExplore(view, q) : showJourney(view, q); }
     else if (first === 'genomes') await showOrganisms();
     else if (first === 'kin') { setCrumbs([], false); setSource('kin'); search.hidden = true; leave = showKin(view, q); }
     else if (first === 'compare') { setCrumbs([], false); setSource('compare'); search.hidden = true; leave = showCompare(view, q); }

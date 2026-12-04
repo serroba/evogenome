@@ -43,37 +43,39 @@ const W_MAX = 125000, W_MIN = 300, FOV = (30 * Math.PI) / 180;
 const MT_LETTERS = 16569, RING = (MT_LETTERS * 0.34) / (2 * Math.PI);   // 0.34 nm per letter: the ring opened out is about 1.8 thousandths of a mm across
 const KIND: Readonly<Record<string, RGB>> = { protein_coding: hex('#7b3f96'), rRNA: hex('#2466d6'), tRNA: hex('#1f9d55') };
 
-interface Detail { outer: Float32Array<ArrayBuffer>; inner: Float32Array<ArrayBuffer>; cristae: Float32Array<ArrayBuffer>; dna: Float32Array<ArrayBuffer>; loop: V3[]; clump: V3; shelf: V3 }
-/** The focus mitochondrion in detail: two skins of dots, the inner one folded into shelves, and clumps of DNA. */
-function buildDetail(col: Colours): Detail {
-  const rnd = rng(23), u = FOCUS.axis, v = unit(cross(u, Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), w = cross(u, v);
+export interface Detail { outer: Float32Array<ArrayBuffer>; inner: Float32Array<ArrayBuffer>; cristae: Float32Array<ArrayBuffer>; dna: Float32Array<ArrayBuffer>; loop: V3[]; clump: V3; shelf: V3 }
+/** A capsule: its centre, which way it points, half its length (without the rounded ends) and its radius, in nm. */
+export interface Capsule { c: V3; axis: V3; half: number; r: number }
+/** One mitochondrion in detail: two skins of dots, the inner one folded into shelves, and clumps of DNA. */
+export function buildDetail(col: Colours, m: Capsule = FOCUS, seed = 23): Detail {
+  const rnd = rng(seed), u = m.axis, v = unit(cross(u, Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), w = cross(u, v);
   const item = (out: number[], a: V3, b: V3, r: number, c: RGB): void => { out.push(...a, ...b, r, ...c); };
   const skin = (out: number[], r: number, dotR: number, c: RGB): void => {
-    for (let t = -FOCUS.half - r; t <= FOCUS.half + r; t += dotR * 2.6) {
-      const ring = Math.abs(t) <= FOCUS.half ? r : Math.sqrt(Math.max(0, r * r - (Math.abs(t) - FOCUS.half) ** 2)), n = Math.max(1, Math.round((2 * Math.PI * ring) / (dotR * 2.6)));
-      for (let k = 0; k < n; k++) { const a = (k / n) * 2 * Math.PI + t * 0.01; item(out, add(add(FOCUS.c, mul(u, t)), add(mul(v, Math.cos(a) * ring), mul(w, Math.sin(a) * ring))), [0, 0, 0], dotR, c); }
+    for (let t = -m.half - r; t <= m.half + r; t += dotR * 2.6) {
+      const ring = Math.abs(t) <= m.half ? r : Math.sqrt(Math.max(0, r * r - (Math.abs(t) - m.half) ** 2)), n = Math.max(1, Math.round((2 * Math.PI * ring) / (dotR * 2.6)));
+      for (let k = 0; k < n; k++) { const a = (k / n) * 2 * Math.PI + t * 0.01; item(out, add(add(m.c, mul(u, t)), add(mul(v, Math.cos(a) * ring), mul(w, Math.sin(a) * ring))), [0, 0, 0], dotR, c); }
     }
   };
   const outer: number[] = [], inner: number[] = [], cristae: number[] = [], dna: number[] = [];
-  skin(outer, FOCUS.r, 15, col.mito);
-  skin(inner, FOCUS.r - 40, 13, hex('#e0a63a'));
+  skin(outer, m.r, 15, col.mito);
+  skin(inner, m.r - 40, 13, hex('#e0a63a'));
   // the shelves: thin discs across the inside, each joined to the inner skin on one side
-  let shelf: V3 = FOCUS.c;
-  for (let k = 0, t = -FOCUS.half + 60; t < FOCUS.half - 40; k++, t += 150) {
+  let shelf: V3 = m.c;
+  for (let k = 0, t = -m.half + 60; t < m.half - 40; k++, t += 150) {
     const side = k % 2 === 0 ? 1 : -1, a = (k * 2.1) % (2 * Math.PI), dir = add(mul(v, Math.cos(a) * side), mul(w, Math.sin(a) * side));
-    const c = add(add(FOCUS.c, mul(u, t)), mul(dir, (FOCUS.r - 40) * 0.3));
-    item(cristae, sub(c, mul(u, 9)), add(c, mul(u, 9)), (FOCUS.r - 40) * 0.62, hex('#c98a2a'));
-    if (k === 3) shelf = add(c, mul(dir, (FOCUS.r - 40) * 0.5));
+    const c = add(add(m.c, mul(u, t)), mul(dir, (m.r - 40) * 0.3));
+    item(cristae, sub(c, mul(u, 9)), add(c, mul(u, 9)), (m.r - 40) * 0.62, hex('#c98a2a'));
+    if (k === 3) shelf = add(c, mul(dir, (m.r - 40) * 0.5));
   }
   // the DNA: a few clumps between the shelves, each one ring drawn as a loose closed tangle about 100 nm across
-  let loop: V3[] = [], clump: V3 = FOCUS.c;
+  let loop: V3[] = [], clump: V3 = m.c;
   for (let k = 0; k < 5; k++) {
-    const c = add(add(FOCUS.c, mul(u, -FOCUS.half * 0.8 + k * FOCUS.half * 0.4 + 75)), mul(v, (rnd() - 0.5) * 160));
+    const c = add(add(m.c, mul(u, -m.half * 0.8 + k * m.half * 0.4 + 75)), mul(v, (rnd() - 0.5) * 160));
     const f = [1, 2, 3, 4, 5].map(() => [rnd() * 6, rnd() * 6, rnd() * 6] as const), pts: V3[] = [];
     for (let i = 0; i <= 160; i++) {
       const th = (i / 160) * 2 * Math.PI;
       let p: V3 = [0, 0, 0];
-      f.forEach(([a, b, d], j) => { const m = j + 1, s = 46 / m; p = add(p, [s * Math.cos(m * th + a), s * Math.sin(m * th + b), s * 0.7 * Math.sin(m * th + d)]); });
+      f.forEach(([a, b, d], j) => { const h = j + 1, s = 46 / h; p = add(p, [s * Math.cos(h * th + a), s * Math.sin(h * th + b), s * 0.7 * Math.sin(h * th + d)]); });
       pts.push(add(c, p));
     }
     for (let i = 1; i < pts.length; i++) item(dna, nth(pts, i - 1), nth(pts, i), 3.5, col.ink);
@@ -81,17 +83,6 @@ function buildDetail(col: Colours): Detail {
   }
   const f32 = (a: number[]): Float32Array<ArrayBuffer> => new Float32Array(a);
   return { outer: f32(outer), inner: f32(inner), cristae: f32(cristae), dna: f32(dna), loop, clump, shelf };
-}
-
-/** Moves a list of beads or rods (10 numbers per item) by -c, so the camera can centre on c. */
-function shifted(src: Float32Array<ArrayBuffer>, c: V3, out?: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> {
-  const o = out?.length === src.length ? out : new Float32Array(src.length);
-  for (let i = 0; i < src.length; i += 10) {
-    o[i] = (src[i] ?? 0) - c[0]; o[i + 1] = (src[i + 1] ?? 0) - c[1]; o[i + 2] = (src[i + 2] ?? 0) - c[2];
-    o[i + 3] = (src[i + 3] ?? 0) - c[0]; o[i + 4] = (src[i + 4] ?? 0) - c[1]; o[i + 5] = (src[i + 5] ?? 0) - c[2];
-    for (let k = 6; k < 10; k++) o[i + k] = src[i + k] ?? 0;
-  }
-  return o;
 }
 
 /** Where letter `at` of the ring sits: the top is letter 1, and the letters run clockwise. */
@@ -206,8 +197,6 @@ export function showMito(view: HTMLElement, params: URLSearchParams): (() => voi
     [detail.shelf, 'inner skin, folded', 2200, 7000],
     [add(detail.clump, [0, 75, 0]), 'a clump of its DNA: one ring', 500, 2200],
   ];
-  const bufs = new Map<string, Float32Array<ArrayBuffer>>();
-  const at = (key: string, src: Float32Array<ArrayBuffer>, c: V3): Float32Array<ArrayBuffer> => { const b = shifted(src, c, bufs.get(key)); bufs.set(key, b); return b; };
 
   function frame(now: number): void {
     raf = requestAnimationFrame(frame);
@@ -243,34 +232,34 @@ export function showMito(view: HTMLElement, params: URLSearchParams): (() => voi
     const rot = [cy, 0, -sy, sy * sx, cx, cy * sx, sy * cx, -sx, cy * cx];
     const turn = ([x, y, z]: V3): V3 => [cy * x + sy * sx * y + sy * cx * z, cx * y - sx * z, -sy * x + cy * sx * y + cy * cx * z];
     const centre = centreAt(W), aspect = w / h, tan = Math.tan(FOV / 2), dist = W / 2 / (tan * aspect), npp = W / w;
-    const base: DrawOptions = { proj: perspective(FOV, aspect, dist * 0.05, dist * 40), dist, depth: 1, fog: [1, 1, 1], rot, keep: true, fogMax: 0.85 };
+    const base: DrawOptions = { proj: perspective(FOV, aspect, dist * 0.05, dist * 40), dist, depth: 1, fog: [1, 1, 1], rot, keep: true, fogMax: 0.85, at: centre, fixed: true };
     const layer = (alpha: number, o: Partial<DrawOptions>): void => { if (alpha > 0.01) stage.draw({ ...base, alpha, ...o }); };
     stage.draw({ ...base, keep: false });
     // the cell is cut open along the same plane as on the main path, wherever the camera has moved to
     const cellCut = -turn(centre)[2], mitoCut = -turn(sub(centre, FOCUS.c))[2];
 
     const dim = 1 - 0.9 * open;
-    layer(smooth(9000, 32000, W), { beads: at('skin', model.skin, centre), rods: at('mito', model.mito, centre), front: cellCut, depth: 26000, minR: 1.3 * npp });
-    layer(smooth(2500, 7000, W), { beads: at('shell', model.shell, centre), front: cellCut, depth: 5000, minR: 1.2 * npp });
+    layer(smooth(9000, 32000, W), { beads: model.skin, rods: model.mito, front: cellCut, depth: 26000, minR: 1.3 * npp });
+    layer(smooth(2500, 7000, W), { beads: model.shell, front: cellCut, depth: 5000, minR: 1.2 * npp });
     const inMito = (1 - smooth(9000, 20000, W)) * dim, slab = { depth: Math.min(0.9 * W, 2000), fogMax: 0.6 };
     const skins = inMito * lerp(0.18, 1, smooth(1100, 2800, W));   // close up, the skins step back so the DNA stands out
-    layer(skins, { beads: at('outer', detail.outer, centre), front: mitoCut, ...slab, minR: 0.8 * npp });
-    layer(skins, { beads: at('inner', detail.inner, centre), front: mitoCut, ...slab, minR: 0.8 * npp });
-    layer(inMito, { rods: at('cristae', detail.cristae, centre), front: mitoCut, ...slab, minR: 0.8 * npp });
-    layer((1 - smooth(2500, 6000, W)) * (playing ? 0 : 1), { rods: at('dna', detail.dna, centre), front: mitoCut + 200, ...slab, minR: 1.1 * npp });
+    layer(skins, { beads: detail.outer, front: mitoCut, ...slab, minR: 0.8 * npp });
+    layer(skins, { beads: detail.inner, front: mitoCut, ...slab, minR: 0.8 * npp });
+    layer(inMito, { rods: detail.cristae, front: mitoCut, ...slab, minR: 0.8 * npp });
+    layer((1 - smooth(2500, 6000, W)) * (playing ? 0 : 1), { rods: detail.dna, front: mitoCut + 200, ...slab, minR: 1.1 * npp });
 
     // one ring, untangled into a circle at its true size, with its genes in their real places
     const marks: [V3, string][] = [];
     if (playing) {
       const ringRods: number[] = [], n = detail.loop.length - 1;
-      const point = (i: number): V3 => mix(sub(nth(detail.loop, i), centre), sub(ringAt((i / n) * MT_LETTERS, centre), centre), open);
+      const point = (i: number): V3 => mix(nth(detail.loop, i), ringAt((i / n) * MT_LETTERS, centre), open);
       for (let i = 1; i <= n; i++) ringRods.push(...point(i - 1), ...point(i), 2, ...col.ink);
       layer(1, { rods: ringRods, depth: W, fogMax: 0, minR: 1.1 * npp });
       if (named > 0.01) {
         const arcs: number[] = [];
         for (const g of genes) {
           const c = KIND[g.b] ?? col.hidden, k = Math.max(2, Math.ceil((g.e - g.s) / 90));
-          for (let j = 0; j < k; j++) arcs.push(...sub(ringAt(g.s + ((g.e - g.s) * j) / k, centre), centre), ...sub(ringAt(g.s + ((g.e - g.s) * (j + 1)) / k, centre), centre), g.b === 'tRNA' ? 12 : 18, ...c);
+          for (let j = 0; j < k; j++) arcs.push(...ringAt(g.s + ((g.e - g.s) * j) / k, centre), ...ringAt(g.s + ((g.e - g.s) * (j + 1)) / k, centre), g.b === 'tRNA' ? 12 : 18, ...c);
           if (g.b !== 'tRNA') marks.push([add(ringAt((g.s + g.e) / 2, centre), mul(unit(sub(ringAt((g.s + g.e) / 2, centre), centre)), RING * 0.13)), g.n]);
         }
         layer(named, { rods: arcs, depth: W, fogMax: 0, minR: 2.4 * npp });
