@@ -86,9 +86,10 @@ files: 1.65 GB for every genome instead of 6.6 GB. Every build step reads the `.
 ./scripts/check --fix  # let rustfmt and eslint fix what they can first
 ```
 
-The same script runs on every push and pull request (`.github/workflows/check.yml`). It needs cargo with rustfmt,
-clippy and [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov), Node 22.15 or later with `npm ci` run,
-shellcheck, and Google Chrome or Chromium for the browser test.
+The same script runs on every push and pull request (`.github/workflows/check.yml`). It needs cargo with rustfmt
+and clippy (rustup installs the version pinned in `rust-toolchain.toml`, the one CI uses),
+[cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov), Node 22.15 or later with `npm ci` run, shellcheck, and
+Google Chrome or Chromium for the browser test.
 
 **Types.** The browser code is TypeScript with every strictness option on (`strict`, `noUncheckedIndexedAccess`,
 `exactOptionalPropertyTypes` and the rest; see `tsconfig.json`), linted with typescript-eslint's strict type-checked

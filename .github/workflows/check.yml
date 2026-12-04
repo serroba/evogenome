@@ -30,7 +30,8 @@ jobs:
           cache: npm
       - name: Tools
         run: |
-          rustup toolchain install stable --profile minimal --component rustfmt,clippy,llvm-tools-preview
+          rustup toolchain install   # the version and components in rust-toolchain.toml
+          rustc --version
           npm ci --ignore-scripts
           shellcheck --version | head -2
       - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21
