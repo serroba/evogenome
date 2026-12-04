@@ -345,6 +345,19 @@ test('every step of Compare two, turned and clicked, and the pair the other way 
   assert.deepEqual(take(), []);
 });
 
+test('every step of Three kinds of human, turned and clicked', async () => {
+  for (let i = 1; i <= 5; i++) {   // steps count from 1
+    await go(`#/kin?step=${String(i)}`);
+    await poke();
+    await pressButtons();
+  }
+  for (const q of ['step=2&group=nean_us', 'step=4&group=archaic&chr=1', 'step=4&chr=99', 'step=5&gene=TST', 'step=5&gene=NOSUCH', 'step=9', 'step=x&group=nosuch']) {
+    await go(`#/kin?${q}`);
+    await poke();
+  }
+  assert.deepEqual(take(), []);
+});
+
 test('coming back home offers to carry on where you left off', async () => {
   await go('#/');
   assert.match(String(await page.run(`document.getElementById('view').textContent`)), /Carry on at step/);
@@ -366,7 +379,7 @@ test('without WebGL2, each 3D view says what it needs and offers a way on', asyn
   await page.run(`(() => { const p = HTMLCanvasElement.prototype; p.realGetContext = p.getContext;
     p.getContext = function (kind, ...rest) { return kind === 'webgl2' ? null : this.realGetContext(kind, ...rest); }; })()`);
   try {
-    for (const where of ['#/cell', '#/compare?a=bonobo&b=human', '#/relatives', '#/human/11/gene/HBB']) {
+    for (const where of ['#/cell', '#/compare?a=bonobo&b=human', '#/relatives', '#/kin', '#/human/11/gene/HBB']) {
       await go(where);
       assert.ok(await shows(/WebGL2/), `${where}: no word about WebGL2`);
     }

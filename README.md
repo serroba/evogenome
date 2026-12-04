@@ -2,7 +2,8 @@
 
 A free, open "Google Earth for DNA" for high-school students and anyone new to biology. Start with one cell
 from your cheek, zoom in until you can read the letters of your DNA, watch them build a protein, and then meet
-your ancient relatives: the Neandertals and Denisovans whose genomes have been read from bones. Then put any two
+your ancient relatives: the Neandertals and Denisovans whose genomes have been read from bones, and compare them
+with living people letter by letter, with the chimpanzee to tell old letters from new ones. Then put any two
 living things side by side, from their cells down to the building blocks of one shared protein.
 
 Everything shown comes from real, published data with its source named on the page. No accounts, no tracking,
@@ -40,7 +41,8 @@ python3 tools/serve.py                      # http://127.0.0.1:8737
 ```
 
 The other `scripts/fetch_*.sh` and `pipeline/build_*.py` files build the protein and archaic-genome chapters;
-each explains its own usage at the top.
+each explains its own usage at the top. `pipeline/build_three.py` (the "Three kinds of human" chapter) reads the
+archaic genomes, 1000 Genomes and the chimpanzee alignment, well over 100 GB, so it is slow over a network share.
 
 ## Checks
 

@@ -9,25 +9,26 @@
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::process::{Command, Stdio};
 
-const MIN_GQ: f64 = 30.0;
+pub(crate) const MIN_GQ: f64 = 30.0;
 /// Positions at or beyond this are ignored (no human chromosome is this long).
 const MAX_POS: u64 = 260_000_000;
 pub const DEFAULT_WINDOW: u64 = 1_000_000;
 
 /// One parsed data row (the chromosome name is returned separately, borrowed from the line).
-struct Row {
-    pos: u64,
-    reference: u8,
-    alt: u8,
-    single: bool,
-    gq: f64,
-    g1: u8,
-    g2: u8,
+#[derive(Clone, Copy)]
+pub(crate) struct Row {
+    pub(crate) pos: u64,
+    pub(crate) reference: u8,
+    pub(crate) alt: u8,
+    pub(crate) single: bool,
+    pub(crate) gq: f64,
+    pub(crate) g1: u8,
+    pub(crate) g2: u8,
 }
 
 /// Parses a VCF data line (without its newline). Returns None for headers and malformed lines.
 /// Also returns the chromosome name as a byte range of `line`.
-fn parse(line: &[u8]) -> Option<(Row, &[u8])> {
+pub(crate) fn parse(line: &[u8]) -> Option<(Row, &[u8])> {
     if line.first() == Some(&b'#') {
         return None;
     }
@@ -59,7 +60,7 @@ fn parse(line: &[u8]) -> Option<(Row, &[u8])> {
     Some((row, f[0]))
 }
 
-fn leading_u64(s: &[u8]) -> u64 {
+pub(crate) fn leading_u64(s: &[u8]) -> u64 {
     s.iter().take_while(|c| c.is_ascii_digit()).fold(0u64, |n, &c| n * 10 + (c - b'0') as u64)
 }
 
@@ -68,7 +69,7 @@ fn leading_f64(s: &[u8]) -> f64 {
     std::str::from_utf8(&s[..n]).ok().and_then(|t| t.parse().ok()).unwrap_or(0.0)
 }
 
-fn allele(g: u8, r: &Row) -> u8 {
+pub(crate) fn allele(g: u8, r: &Row) -> u8 {
     if g == b'0' {
         r.reference
     } else {
@@ -77,7 +78,7 @@ fn allele(g: u8, r: &Row) -> u8 {
 }
 
 /// Reads lines into `buf` (newline stripped). Returns false at end of input.
-fn next_line(reader: &mut impl BufRead, buf: &mut Vec<u8>) -> io::Result<bool> {
+pub(crate) fn next_line(reader: &mut impl BufRead, buf: &mut Vec<u8>) -> io::Result<bool> {
     buf.clear();
     if reader.read_until(b'\n', buf)? == 0 {
         return Ok(false);

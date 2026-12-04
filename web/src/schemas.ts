@@ -87,3 +87,20 @@ export const compareIndexSchema = obj({
   provenance: provenanceSchema,
 });
 export type CompareIndex = Infer<typeof compareIndexSchema>;
+
+// ----- three kinds of human, under three/ (pipeline/build_three.py, with `evo three`) -----
+/** One letter of a gene where they differ: [GRCh38 position (0-based), reference, chimpanzee, newer letter,
+ *  Neandertal copies (0-2), Denisovan copies (0-2), living people (0 none, 1 some, 2 all), share of living copies, coding]. */
+export const threeSiteSchema = tuple(int, str, str, str, int, int, int, num, bool);
+export type ThreeSite = Infer<typeof threeSiteSchema>;
+export const threeGeneSchema = obj({ gene: str, chrom: str, start: int, end: int, cds: arr(span), sites: arr(threeSiteSchema) });
+export type ThreeGene = Infer<typeof threeGeneSchema>;
+export const threeSchema = obj({
+  compared: int, skipped: int, patterns: arr(int), groups: record(int), differ_per_1000: record(num),
+  /** Per chromosome, one row per `window` letters: [letters compared, then one count per group in `group_order`]. */
+  window: int, group_order: arr(str), chromosomes: record(arr(arr(int))),
+  genes: arr(threeGeneSchema), people: int, reference: str, min_gq: int,
+  method: obj({ compared: str, older_letter: str, living: str, evo_sha256: str }),
+  provenance: provenanceSchema,
+});
+export type Three = Infer<typeof threeSchema>;
