@@ -312,6 +312,28 @@ test('every step of Inside a cell, turned, zoomed and played', async () => {
   assert.deepEqual(take(), []);
 });
 
+test('the side path into a power station: every step, turned and zoomed', async () => {
+  await go('#/cell?stop=1');
+  await page.run(`document.querySelector('.sidepath a').click()`);
+  await ready();
+  assert.match(String(await page.run('location.hash')), /^#\/cell\?path=mito&stop=/);   // it zooms in from the whole cell
+  for (let i = 1; i <= 5; i++) {
+    await go(`#/cell?path=mito&stop=${String(i)}`);
+    await poke();
+    await pressButtons();
+  }
+  await go('#/cell?path=mito&stop=4');
+  assert.ok(await shows(/MT-X/), 'the ring has no gene links');
+  for (let n = 5; n >= 1; n--) {   // the depth gauge, out and back in
+    await page.run(`document.querySelectorAll('#view .mark')[${String(n - 1)}]?.click()`);
+    await ready();
+  }
+  await go('#/cell?path=mito&stop=5');
+  await page.run(`document.querySelector('#view .stepnav button')?.click()`);   // back from a played step
+  await ready();
+  assert.deepEqual(take(), []);
+});
+
 test('every step of Meet the relatives, turned and clicked', async () => {
   for (let i = 1; i <= 14; i++) {   // steps count from 1
     await go(`#/relatives?step=${String(i)}`);
@@ -382,7 +404,7 @@ test('without WebGL2, each 3D view says what it needs and offers a way on', asyn
   await page.run(`(() => { const p = HTMLCanvasElement.prototype; p.realGetContext = p.getContext;
     p.getContext = function (kind, ...rest) { return kind === 'webgl2' ? null : this.realGetContext(kind, ...rest); }; })()`);
   try {
-    for (const where of ['#/cell', '#/compare?a=bonobo&b=human', '#/relatives', '#/kin', '#/human/11/gene/HBB']) {
+    for (const where of ['#/cell', '#/cell?path=mito', '#/compare?a=bonobo&b=human', '#/relatives', '#/kin', '#/human/11/gene/HBB']) {
       await go(where);
       assert.ok(await shows(/WebGL2/), `${where}: no word about WebGL2`);
     }

@@ -9,11 +9,11 @@ import * as data from './data.ts';
 import { type Infer } from './check.ts';
 import { structureSchema } from './schemas.ts';
 
-type V3 = [number, number, number];
-type RGB = [number, number, number];
+export type V3 = [number, number, number];
+export type RGB = [number, number, number];
 
 /** xs[i], or a loud error if i is out of range (only used where the index is known to be inside). */
-function nth<T>(xs: readonly T[], i: number): T {
+export function nth<T>(xs: readonly T[], i: number): T {
   const x = xs[i];
   if (x === undefined) throw new RangeError(`index ${String(i)} is outside a list of ${String(xs.length)}`);
   return x;
@@ -32,7 +32,8 @@ interface Stop { w: number; name: string; size: string; see: string; why: string
 const STOPS: readonly Stop[] = [
   { w: 110000, name: 'One cell', size: '0.06 mm across',
     see: 'A model of one cell from the inside of your cheek, the kind a cotton swab picks up. The dotted skin is its outer wall, cut open so you can look in. The purple ball is its nucleus.',
-    why: 'A real cheek cell is flatter than this and crowded with machinery. Almost all of that is left out, so that one thing stands out: the nucleus, where the instructions for building you are kept. The small yellow rods are the cell\'s power stations.',
+    why: 'A real cheek cell is flatter than this and crowded with machinery. Almost all of that is left out, so that one thing stands out: the nucleus, where the instructions for building you are kept. '
+      + 'The yellow capsules are the cell\'s power stations, called mitochondria. They hold a little DNA of their own, apart from the nucleus: the side path below zooms into one.',
     try: 'Drag to turn the cell over. Then zoom in on the purple ball.' },
   { w: 17000, name: 'The nucleus', size: '8 thousandths of a mm',
     see: 'The nucleus, opened up. It is a bag, and it is stuffed with tangled thread.',
@@ -93,27 +94,29 @@ interface Molecule { chains: Chain[]; hemes: Heme[] }
 interface Protein { normal: Molecule; sickle: Molecule }
 const K_CHAINS = (prot: Protein): Chain[] => prot.sickle.chains.slice(4);     // the second molecule in the sickle crystal
 
-const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-const css = (name: string): RGB => hex(getComputedStyle(document.documentElement).getPropertyValue(name).trim());
-const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
-const mix = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
-const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const len = (a: V3): number => Math.hypot(a[0], a[1], a[2]);
-const unit = (a: V3): V3 => { const l = len(a); return mul(a, 1 / (l === 0 ? 1 : l)); };
-function rng(seed: number): () => number {   // small repeatable random numbers, so the model looks the same on every visit
+export const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+export const css = (name: string): RGB => hex(getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+export const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+export const mix = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+export const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const len = (a: V3): number => Math.hypot(a[0], a[1], a[2]);
+export const unit = (a: V3): V3 => { const l = len(a); return mul(a, 1 / (l === 0 ? 1 : l)); };
+export function rng(seed: number): () => number {   // small repeatable random numbers, so the model looks the same on every visit
   return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
 // ---------- the model, built once, in nanometres, centred on the spot we zoom into ----------
-const CELL: { c: V3; r: V3 } = { c: [7000, -3000, 0], r: [30000, 21000, 12000] }, NUCLEUS = 4000;
-interface Colours { ink: RGB; stain: RGB; A: RGB; C: RGB; G: RGB; T: RGB; skin: RGB; mito: RGB; spool: RGB; hidden: RGB; threads: RGB[] }
-type Model = Record<'skin' | 'mito' | 'shell' | 'threads' | 'chosen' | 'chosenJoints' | 'rope' | 'joints' | 'spools', Float32Array<ArrayBuffer>>;
-function buildModel(col: Colours): Model {
+export const CELL: { c: V3; r: V3 } = { c: [7000, -3000, 0], r: [30000, 21000, 12000] }, NUCLEUS = 4000;
+/** The one power station the side path zooms into (#/cell?path=mito): where it is, which way it points, and its size in nm. */
+export const FOCUS: { c: V3; axis: V3; half: number; r: number } = { c: [-12000, 7000, -4000], axis: unit([1, 0.3, 0.2]), half: 1100, r: 460 };
+export interface Colours { ink: RGB; stain: RGB; A: RGB; C: RGB; G: RGB; T: RGB; skin: RGB; mito: RGB; spool: RGB; hidden: RGB; threads: RGB[] }
+export type Model = Record<'skin' | 'mito' | 'shell' | 'threads' | 'chosen' | 'chosenJoints' | 'rope' | 'joints' | 'spools', Float32Array<ArrayBuffer>>;
+export function buildModel(col: Colours): Model {
   const rnd = rng(11), ball = (): V3 => unit([rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1]);
   const item = (out: number[], a: V3, b: V3, r: number, c: RGB): void => { out.push(a[0], a[1], a[2], b[0], b[1], b[2], r, c[0], c[1], c[2]); };
   const dots = (n: number, place: (d: V3) => V3, r: number, c: RGB): number[] => { const out: number[] = [];
@@ -121,13 +124,18 @@ function buildModel(col: Colours): Model {
       item(out, place([q * Math.cos(f), y, q * Math.sin(f)]), [0, 0, 0], r, c); }
     return out; };
 
-  // the cell: its outer skin as dots, and a scatter of power stations
+  // the cell: its outer skin as dots, and a scatter of power stations (mitochondria): capsules, rounded at both ends
   const skin = dots(2600, (d) => add(CELL.c, [d[0] * CELL.r[0], d[1] * CELL.r[1], d[2] * CELL.r[2]]), 300, col.skin);
   const mito: number[] = [];
-  while (mito.length < 90 * 10) {
+  const capsule = (c: V3, axis: V3, half: number, r: number): void => {
+    const a = sub(c, mul(axis, half)), b = add(c, mul(axis, half));
+    item(mito, a, b, r, col.mito); item(skin, a, [0, 0, 0], r, col.mito); item(skin, b, [0, 0, 0], r, col.mito);
+  };
+  capsule(FOCUS.c, FOCUS.axis, FOCUS.half, FOCUS.r);
+  for (let n = 1; n < 160;) {
     const d = mul(ball(), Math.cbrt(rnd()) * 0.86), p = add(CELL.c, [d[0] * CELL.r[0], d[1] * CELL.r[1], d[2] * CELL.r[2]]);
-    if (len(p) < NUCLEUS + 2500) continue;
-    item(mito, p, add(p, mul(ball(), 1900)), 420, col.mito);
+    if (len(p) < NUCLEUS + 2500 || len(sub(p, FOCUS.c)) < 3500) continue;
+    capsule(p, ball(), 500 + rnd() * 700, 300 + rnd() * 160); n++;
   }
   const shell = dots(1100, (d) => mul(d, NUCLEUS), 70, col.stain);
 
@@ -190,6 +198,7 @@ function buildModel(col: Colours): Model {
 const LABELS: readonly [V3, string, number, number][] = [   // [where, text, shown while the view is between these widths]
   [[CELL.c[0] - CELL.r[0], CELL.c[1], 0], 'outer skin of the cell', 30000, 1e9],
   [[0, NUCLEUS, 0], 'nucleus', 7000, 1e9],
+  [add(FOCUS.c, [0, FOCUS.r, 0]), 'a power station', 30000, 1e9],
   [[0, 0, 0], 'chromosome 11', 700, 5000],
   [[9, 9.5, 0], 'spool of protein', 30, 420],
   [[0, 1, 0], 'DNA', 30, 420],
@@ -197,12 +206,12 @@ const LABELS: readonly [V3, string, number, number][] = [   // [where, text, sho
   [[1.2, 0, 0], 'rung', 8.6, 15],
 ];
 
-function widthText(w: number): string {
+export function widthText(w: number): string {
   if (w >= 1e5) return `${(w / 1e6).toFixed(2)} mm`;
-  if (w >= 1e3) return `${fmt(w / 1e3)} thousandths of a millimetre`;
+  if (w >= 1e3) return `${fmt(w / 1e3)} ${fmt(w / 1e3) === '1' ? 'thousandth' : 'thousandths'} of a millimetre`;
   return `${w >= 20 ? fmt(w) : w.toFixed(1)} millionths of a millimetre`;
 }
-function times(n: number): string {
+export function times(n: number): string {
   const r = Number(n.toPrecision(1));
   return r >= 1e6 ? `${fmt(r / 1e6)} million` : fmt(r);
 }
@@ -291,6 +300,7 @@ export function showJourney(view: HTMLElement, params: URLSearchParams): (() => 
         el('dt', {}, 'What you are looking at'), el('dd', {}, s.see),
         el('dt', {}, 'Why it is drawn this way'), el('dd', {}, s.why),
         el('dt', {}, 'Try this'), el('dd', {}, s.quiz === true ? quiz() : s.try ?? game()))),
+      i === 0 ? el('p', { class: 'sidepath' }, el('a', { class: 'go', href: '#/cell?path=mito&stop=2' }, 'Side path: zoom into a power station and its own DNA')) : null,
       lastStop ? onward() : null);
     put(nav,
       i > 0 ? btn('Back', `Back to: ${nth(STOPS, i - 1).name}`, () => { goTo(i - 1); }) : null,
