@@ -9,7 +9,7 @@ chimpanzee alignment share. Only the gene positions are moved to GRCh38, the ref
        <build>/three/chimp/<chrom>.bin
 2. Patterns: `evo three`, per chromosome, walks the Altai Neandertal, the Denisovan, the 2,504 living people of
    1000 Genomes and the chimpanzee together. The archaic genomes are read from their compact copies
-   (build_calls.py) when both exist, which is much faster, and from their VCFs otherwise; the answer is the same.
+   (`evo build calls`) when both exist, which is much faster, and from their VCFs otherwise; the answer is the same.
    At each letter all of them can be read, it takes the chimpanzee's letter as the older one and records who
    carries the other, the newer letter:
        <build>/three/raw/<chrom>.tsv         per 100,000 letters: the 27 patterns and nine sums (see three.rs)
@@ -46,7 +46,7 @@ PEOPLE = os.path.join(RAW, "1000genomes", "phase3")
 MASK = os.path.join(PEOPLE, "20141020.strict_mask.whole_genome.bed")
 PANEL = os.path.join(PEOPLE, "integrated_call_samples_v3.20130502.ALL.panel")
 AXT = os.path.join(RAW, "ucsc", "hg19.panTro6", "hg19.panTro6.net.axt.gz")
-CALLS = os.path.join(BUILD, "calls")  # build_calls.py
+CALLS = os.path.join(BUILD, "calls")  # evo build calls
 REFERENCE = os.path.join(BUILD, "reference", "GRCh37")
 
 CHROMS = [str(i) for i in range(1, 23)] + ["X"]

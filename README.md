@@ -18,11 +18,30 @@ range requests.
 |---|---|
 | `web/` | The site: strict TypeScript in `web/src` (compiled to `web/js`) and our own WebGL2 renderer, no frameworks or runtime dependencies |
 | `rust/` | `evo`, the native data tool: VCF counting, a gzip writer, and a Zarr v3 writer |
-| `pipeline/` | Python build steps that turn downloaded data into the files the site reads |
+| `pipeline/` | Python build steps, moving to `evo` one at a time (see Languages) |
 | `scripts/` | Download scripts (resumable, checksum-verified) and `scripts/check` |
 | `tests/` | TypeScript (`node --test`) and Python (`unittest`) tests, including a zarr-python interoperability test |
 | `tools/serve.py` | A small local server with range-request support |
 | `reports/`, `research_notes/` | The background research behind the design |
+
+## Languages
+
+Every language here has to earn its place. Two do:
+
+- **Rust**, for everything that handles data: downloads turned into files the site reads, counting, comparing,
+  file formats. It is fast, its types catch mistakes, and one binary (`evo`) runs anywhere without a runtime.
+- **TypeScript**, because the site runs in a browser.
+
+Anything else needs a reason that Rust or TypeScript cannot meet. Today that leaves:
+
+- **Shell**, for the download scripts on the NAS: thin wrappers around `curl` and checksum tools.
+- **Python**, being retired. The build steps in `pipeline/` and their tests were written in Python first; they
+  move to Rust one at a time, starting with the newest, and each step's tests move with it. No new Python is
+  written. One Python test stays on purpose: it checks with zarr-python, the reference implementation, that the
+  Zarr stores our own Rust writer makes are standard Zarr, a check we cannot write ourselves.
+
+Rust may use a small number of well-known crates (for now `serde_json`, to read JSON), each pinned to a version;
+everything else, gzip and Zarr included, is written here from the specifications.
 
 ## Running it
 
@@ -43,8 +62,8 @@ python3 tools/serve.py                      # http://127.0.0.1:8737
 The other `scripts/fetch_*.sh` and `pipeline/build_*.py` files build the protein and archaic-genome chapters;
 each explains its own usage at the top. `pipeline/build_three.py` (the "Three kinds of human" chapter) reads the
 archaic genomes, 1000 Genomes and the chimpanzee alignment, well over 100 GB, so it is slow over a network share.
-Run `pipeline/build_calls.py` once first: it reads each archaic genome's VCF (about 50 GB each) a last time and keeps
-a compact copy, which `build_three.py` then reads instead, with the same result.
+Run `evo build calls` once first: it reads each archaic genome's VCF (about 50 GB each) a last time and keeps
+a compact copy, about 50 MB, which `build_three.py` then reads instead, with the same result.
 
 ## Checks
 
