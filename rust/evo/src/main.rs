@@ -6,11 +6,16 @@
 //!   evo match A.fa B.fa [--exhaustive]                        > matches.tsv   (reciprocal best hits)
 //!   evo align PROTEIN_A PROTEIN_B                             (one alignment, as JSON)
 //!   gzip -dc hg19.panTro6.net.axt.gz | evo chimp OUTDIR      (one file of chimpanzee letters per chromosome)
-//!   evo three ALTAI DENISOVA PEOPLE MASK CHIMP.bin [--window N] [--sites OUT.tsv]   > patterns.tsv
+//!   evo three ALTAI DENISOVA PEOPLE MASK CHIMP.bin [--window N] [--sites OUT.tsv] [--reference DIR]   > patterns.tsv
+//!   gzip -dc human_g1k_v37.fasta.gz | evo reference OUTDIR   (one file of reference letters per chromosome)
+//!   gzip -dc A.vcf.gz | evo compact REFDIR OUTDIR            (a compact copy of one archaic genome)  > report.tsv
+//!   evo calls count A.calls --reference DIR [--window N]     (the same as `vcf count`, from a compact copy)
+//!   evo calls pair A.calls B.calls --reference DIR [--window N]
 //!
 //! Build: cargo build --release --manifest-path rust/Cargo.toml   (binary: rust/target/release/evo)
 
 mod archaic;
+mod calls;
 mod gzip;
 mod matches;
 mod protein;
@@ -29,7 +34,12 @@ const USAGE: &str = "usage:
   evo match A.fa B.fa [--exhaustive]     (reciprocal best hits between two protein sets)
   evo align PROTEIN_A PROTEIN_B          (one Smith-Waterman alignment, as JSON)
   evo chimp OUTDIR                       (UCSC .axt text on standard input)
-  evo three ALTAI.vcf.gz DENISOVA.vcf.gz PEOPLE.vcf.gz MASK.bed CHIMP.bin [--window N] [--sites OUT.tsv]";
+  evo three ALTAI DENISOVA PEOPLE.vcf.gz MASK.bed CHIMP.bin [--window N] [--sites OUT.tsv] [--reference DIR]
+                                         (ALTAI and DENISOVA: .vcf.gz, or .calls read with --reference)
+  evo reference OUTDIR                   (GRCh37 FASTA text on standard input)
+  evo compact REFDIR OUTDIR              (one archaic genome's VCF text on standard input)
+  evo calls count A.calls --reference DIR [--window N]
+  evo calls pair A.calls B.calls --reference DIR [--window N]";
 
 /// Removes `--name value` from args and returns the value.
 fn take_opt(args: &mut Vec<String>, name: &str) -> Option<String> {
@@ -47,13 +57,29 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
     };
     let individuals = take_opt(&mut args, "--individuals");
     let sites = take_opt(&mut args, "--sites");
+    let reference = take_opt(&mut args, "--reference");
     let exhaustive = args.iter().any(|a| a == "--exhaustive");
     args.retain(|a| a != "--exhaustive");
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let mut out = BufWriter::new(out);
     let result = match args.as_slice() {
-        ["vcf", "count"] => vcf::count(input, window, &mut out),
-        ["vcf", "pair", other] => vcf::pair(input, other, window, &mut out),
+        ["vcf", "count"] => vcf::count(&mut vcf::VcfRows::new(vcf::Input::from_read(input)), window, &mut out),
+        ["vcf", "pair", other] => vcf::Input::open(other).and_then(|b| {
+            let (a, b) = (vcf::VcfRows::new(vcf::Input::from_read(input)), vcf::VcfRows::new(b));
+            vcf::pair(Box::new(a), Box::new(b), window, &mut out)
+        }),
+        ["calls", "count", a] => {
+            let mut refs = calls::References::new(Path::new(reference.as_deref().ok_or("--reference is required")?));
+            calls::open(a, Some(&mut refs)).and_then(|mut s| vcf::count(&mut *s, window, &mut out))
+        }
+        ["calls", "pair", a, b] => {
+            let mut refs = calls::References::new(Path::new(reference.as_deref().ok_or("--reference is required")?));
+            calls::open(a, Some(&mut refs))
+                .and_then(|a| Ok((a, calls::open(b, Some(&mut refs))?)))
+                .and_then(|(a, b)| vcf::pair(a, b, window, &mut out))
+        }
+        ["reference", dir] => calls::reference(input, Path::new(dir)),
+        ["compact", refdir, dir] => calls::compact(input, Path::new(refdir), Path::new(dir), &mut out),
         ["zarr", "archaic", counts, dest] => {
             let who = individuals.ok_or("--individuals is required")?;
             let who: Vec<&str> = who.split(',').filter(|s| !s.is_empty()).collect();
@@ -61,7 +87,7 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
         }
         ["chimp", dir] => three::chimp(input, Path::new(dir)),
         ["three", altai, denisova, people, mask, chimp] => {
-            let files = three::Files { altai, denisova, people, mask, chimp };
+            let files = three::Files { altai, denisova, people, mask, chimp, reference: reference.as_deref() };
             three::run(&files, window, sites.as_deref().map(Path::new), &mut out)
         }
         ["match", a, b] => matches::run(Path::new(a), Path::new(b), exhaustive, &mut out),
@@ -138,6 +164,26 @@ mod tests {
     fn vcf_count_reads_input_and_writes_output() {
         let line = "22\t15\t.\tA\tG\t.\t.\t.\tGT:GQ\t1/1:50\n";
         assert_eq!(go("vcf count --window 10", line).unwrap(), "22\t0\t0\t0\t0\n22\t1\t1\t0\t1\n");
+    }
+
+    #[test]
+    fn compact_copies_are_written_and_counted_from_the_command_line() {
+        let d = std::env::temp_dir().join(format!("evo-main-calls-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (refs, out) = (d.join("ref"), d.join("calls"));
+        assert_eq!(go(&format!("reference {}", refs.display()), ">22 x\nACGTACGTACGTACGTACGT\n"), Ok(String::new()));
+        let vcf = "22\t15\t.\tG\tC\t.\t.\t.\tGT:GQ\t1/1:50\n22\t16\t.\tT\t.\t.\t.\t.\tGT:GQ\t0/0:50\n";
+        let report = go(&format!("compact {} {}", refs.display(), out.display()), vcf).unwrap();
+        assert!(report.ends_with("22\t2\t0\t1\t0\t1\t0\t0\t0\n"), "{report}");
+        let a = out.join("22.calls");
+        let r = format!("--reference {}", refs.display());
+        assert_eq!(go(&format!("calls count {} --window 10 {r}", a.display()), ""), go("vcf count --window 10", vcf));
+        assert_eq!(go(&format!("calls pair {} {} {r}", a.display(), a.display()), "").unwrap(), "22\t0\t2\t1.0\t1.0\t0.00\t0\t0\n");
+        for cmd in [format!("calls count {}", a.display()), format!("calls pair {} {}", a.display(), a.display())] {
+            assert_eq!(go(&cmd, ""), Err("--reference is required".into()));
+        }
+        assert!(go(&format!("calls pair {} /nonexistent/b.calls {r}", a.display()), "").unwrap_err().contains("/nonexistent/b.calls"));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

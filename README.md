@@ -43,6 +43,8 @@ python3 tools/serve.py                      # http://127.0.0.1:8737
 The other `scripts/fetch_*.sh` and `pipeline/build_*.py` files build the protein and archaic-genome chapters;
 each explains its own usage at the top. `pipeline/build_three.py` (the "Three kinds of human" chapter) reads the
 archaic genomes, 1000 Genomes and the chimpanzee alignment, well over 100 GB, so it is slow over a network share.
+Run `pipeline/build_calls.py` once first: it reads each archaic genome's VCF (about 50 GB each) a last time and keeps
+a compact copy, which `build_three.py` then reads instead, with the same result.
 
 ## Checks
 

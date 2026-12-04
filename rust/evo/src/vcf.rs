@@ -6,12 +6,13 @@
 //!          A-vs-reference, B-vs-reference, A-vs-B (averaged over the four pairings of their two copies),
 //!          and how often each one's own two copies differ.
 
+use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 
 pub(crate) const MIN_GQ: f64 = 30.0;
 /// Positions at or beyond this are ignored (no human chromosome is this long).
-const MAX_POS: u64 = 260_000_000;
+pub(crate) const MAX_POS: u64 = 260_000_000;
 pub const DEFAULT_WINDOW: u64 = 1_000_000;
 
 /// One parsed data row (the chromosome name is returned separately, borrowed from the line).
@@ -102,20 +103,107 @@ fn grow<T: Default + Clone>(k: usize, vs: &mut [&mut Vec<T>]) {
     }
 }
 
-pub fn count(input: impl Read, size: u64, out: &mut impl Write) -> io::Result<()> {
-    let mut reader = BufReader::with_capacity(1 << 20, input);
+/// A file being read, through `gzip -dc` when its name ends in .gz, or an input already open.
+pub(crate) struct Input<'a> {
+    reader: Box<dyn BufRead + 'a>,
+    child: Option<Child>,
+    path: String,
+    pub(crate) ended: bool,
+}
+
+impl<'a> Input<'a> {
+    pub(crate) fn open(path: &str) -> io::Result<Input<'static>> {
+        let (reader, child): (Box<dyn BufRead>, _) = if path.ends_with(".gz") {
+            let mut child = Command::new("gzip").args(["-dc", path]).stdout(Stdio::piped()).spawn()?;
+            let out = child.stdout.take().expect("piped stdout");
+            (Box::new(BufReader::with_capacity(1 << 20, out)), Some(child))
+        } else {
+            (Box::new(BufReader::with_capacity(1 << 20, fs::File::open(path)?)), None)
+        };
+        Ok(Input { reader, child, path: path.into(), ended: false })
+    }
+
+    pub(crate) fn from_read(input: impl Read + 'a) -> Input<'a> {
+        Input { reader: Box::new(BufReader::with_capacity(1 << 20, input)), child: None, path: String::new(), ended: false }
+    }
+
+    pub(crate) fn line(&mut self, buf: &mut Vec<u8>) -> io::Result<bool> {
+        let more = next_line(&mut self.reader, buf)?;
+        self.ended |= !more;
+        Ok(more)
+    }
+
+    /// Stops reading. A file read to its end must have been decompressed without error; one left early may see
+    /// gzip stop on a broken pipe, which is expected.
+    pub(crate) fn finish(self) -> io::Result<()> {
+        let Input { reader, child, path, ended } = self;
+        drop(reader);
+        if let Some(mut c) = child {
+            let status = c.wait()?;
+            if ended && !status.success() {
+                return Err(io::Error::other(format!("gzip -dc {path} failed ({status})")));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The rows of one genome, in order of position: from its VCF, or from its compact copy (calls.rs).
+pub(crate) trait Source {
+    /// The next row; None at the end. A compact copy gives only confident rows; a VCF gives every row.
+    fn next_row(&mut self) -> io::Result<Option<Row>>;
+    /// The chromosome of the last row given.
+    fn chrom(&self) -> &[u8];
+    /// Stops reading, reporting a file that could not be read to its end.
+    fn finish(self: Box<Self>) -> io::Result<()>;
+}
+
+/// The rows of a VCF; lines that are not data rows are passed over.
+pub(crate) struct VcfRows<'a> {
+    input: Input<'a>,
+    line: Vec<u8>,
+    chrom: Vec<u8>,
+}
+
+impl<'a> VcfRows<'a> {
+    pub(crate) fn new(input: Input<'a>) -> VcfRows<'a> {
+        VcfRows { input, line: Vec::with_capacity(1 << 12), chrom: Vec::new() }
+    }
+}
+
+impl Source for VcfRows<'_> {
+    fn next_row(&mut self) -> io::Result<Option<Row>> {
+        while self.input.line(&mut self.line)? {
+            if let Some((row, name)) = parse(&self.line) {
+                if self.chrom != name {
+                    self.chrom = name.to_vec();
+                }
+                return Ok(Some(row));
+            }
+        }
+        Ok(None)
+    }
+
+    fn chrom(&self) -> &[u8] {
+        &self.chrom
+    }
+
+    fn finish(self: Box<Self>) -> io::Result<()> {
+        self.input.finish()
+    }
+}
+
+pub(crate) fn count(src: &mut dyn Source, size: u64, out: &mut impl Write) -> io::Result<()> {
     let (mut call, mut het, mut hom) = (Vec::<u64>::new(), Vec::<u64>::new(), Vec::<u64>::new());
     let mut chrom = Vec::new();
     let mut maxbin: Option<usize> = None;
-    let mut line = Vec::with_capacity(1 << 12);
-    while next_line(&mut reader, &mut line)? {
-        let Some((a, name)) = parse(&line) else { continue };
+    while let Some(a) = src.next_row()? {
         if a.gq < MIN_GQ {
             continue;
         }
         let Some(k) = window(a.pos, size) else { continue };
-        if chrom != name {
-            chrom = name.to_vec();
+        if chrom != src.chrom() {
+            chrom = src.chrom().to_vec();
         }
         maxbin = maxbin.max(Some(k));
         grow(k, &mut [&mut call, &mut het, &mut hom]);
@@ -135,70 +223,42 @@ pub fn count(input: impl Read, size: u64, out: &mut impl Write) -> io::Result<()
     Ok(())
 }
 
-pub fn pair(input: impl Read, other_gz: &str, size: u64, out: &mut impl Write) -> io::Result<()> {
-    let mut child = Command::new("gzip").args(["-dc", other_gz]).stdout(Stdio::piped()).spawn()?;
-    let mut rb = BufReader::with_capacity(1 << 20, child.stdout.take().expect("piped stdout"));
-    let mut ra = BufReader::with_capacity(1 << 20, input);
-
+pub(crate) fn pair(a: Box<dyn Source + '_>, b: Box<dyn Source + '_>, size: u64, out: &mut impl Write) -> io::Result<()> {
+    let (mut a, mut b) = (a, b);
     let (mut n, mut h_a, mut h_b) = (Vec::<u64>::new(), Vec::<u64>::new(), Vec::<u64>::new());
     let (mut a_ref, mut b_ref, mut a_b) = (Vec::<f64>::new(), Vec::<f64>::new(), Vec::<f64>::new());
     let mut chrom = Vec::new();
     let mut maxbin: Option<usize> = None;
-    let (mut la, mut lb) = (Vec::with_capacity(1 << 12), Vec::with_capacity(1 << 12));
 
-    // B is kept one parsed row ahead; `b` is None once B is exhausted.
-    let mut b: Option<Row> = None;
-    let advance_b = |rb: &mut BufReader<_>, lb: &mut Vec<u8>| -> io::Result<Option<Row>> {
-        while next_line(rb, lb)? {
-            if let Some((r, _)) = parse(lb) {
-                return Ok(Some(r));
-            }
+    // B is kept one row ahead; None once B is exhausted.
+    let mut next_b = b.next_row()?;
+    while let Some(ra) = a.next_row()? {
+        while next_b.is_some_and(|r| r.pos < ra.pos) {
+            next_b = b.next_row()?;
         }
-        Ok(None)
-    };
-    let mut b_done = false;
-    match advance_b(&mut rb, &mut lb)? {
-        Some(r) => b = Some(r),
-        None => b_done = true,
-    }
-
-    while next_line(&mut ra, &mut la)? {
-        let Some((a, name)) = parse(&la) else { continue };
-        while !b_done && b.as_ref().is_some_and(|r| r.pos < a.pos) {
-            match advance_b(&mut rb, &mut lb)? {
-                Some(r) => b = Some(r),
-                None => b_done = true,
-            }
-        }
-        if b_done {
-            break;
-        }
-        let bb = b.as_ref().expect("b present while not done");
-        if bb.pos != a.pos || a.gq < MIN_GQ || bb.gq < MIN_GQ || !a.single || !bb.single || a.reference != bb.reference {
+        let Some(bb) = next_b else { break };
+        if bb.pos != ra.pos || ra.gq < MIN_GQ || bb.gq < MIN_GQ || !ra.single || !bb.single || ra.reference != bb.reference {
             continue;
         }
-        let Some(k) = window(a.pos, size) else { continue };
-        if chrom != name {
-            chrom = name.to_vec();
+        let Some(k) = window(ra.pos, size) else { continue };
+        if chrom != a.chrom() {
+            chrom = a.chrom().to_vec();
         }
         maxbin = maxbin.max(Some(k));
         grow(k, &mut [&mut n, &mut h_a, &mut h_b]);
         grow(k, &mut [&mut a_ref, &mut b_ref, &mut a_b]);
-        let (a1, a2, b1, b2) = (allele(a.g1, &a), allele(a.g2, &a), allele(bb.g1, bb), allele(bb.g2, bb));
+        let (a1, a2, b1, b2) = (allele(ra.g1, &ra), allele(ra.g2, &ra), allele(bb.g1, &bb), allele(bb.g2, &bb));
         let ne = |x: u8, y: u8| (x != y) as u32 as f64;
         n[k] += 1;
-        a_ref[k] += (ne(a1, a.reference) + ne(a2, a.reference)) / 2.0;
+        a_ref[k] += (ne(a1, ra.reference) + ne(a2, ra.reference)) / 2.0;
         b_ref[k] += (ne(b1, bb.reference) + ne(b2, bb.reference)) / 2.0;
         a_b[k] += (ne(a1, b1) + ne(a1, b2) + ne(a2, b1) + ne(a2, b2)) / 4.0;
         h_a[k] += (a1 != a2) as u64;
         h_b[k] += (b1 != b2) as u64;
     }
-    drop(rb); // stop reading B; if A ended first, gzip may exit with SIGPIPE, which is expected
-    let status = child.wait()?;
-    if b_done && !status.success() {
-        // B was read to its end, so a failing gzip means B itself could not be read (missing or corrupt)
-        return Err(io::Error::other(format!("gzip -dc {other_gz} failed ({status})")));
-    }
+    // if A ended first, B's gzip may stop on a broken pipe, which is expected; a B read to its end must be whole
+    a.finish()?;
+    b.finish()?;
 
     let chrom = String::from_utf8_lossy(&chrom);
     for k in 0..maxbin.map_or(0, |m| m + 1) {
@@ -213,9 +273,13 @@ mod tests {
 
     const HEAD: &str = "##fileformat=VCFv4.1\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tAltai\n";
 
+    fn vcf_rows(text: &[u8]) -> Box<dyn Source + '_> {
+        Box::new(VcfRows::new(Input::from_read(text)))
+    }
+
     fn run_count(body: &str) -> String {
         let mut out = Vec::new();
-        count(format!("{HEAD}{body}").as_bytes(), DEFAULT_WINDOW, &mut out).unwrap();
+        count(&mut VcfRows::new(Input::from_read(format!("{HEAD}{body}").as_bytes())), DEFAULT_WINDOW, &mut out).unwrap();
         String::from_utf8(out).unwrap()
     }
 
@@ -256,7 +320,8 @@ mod tests {
         let path = std::env::temp_dir().join(format!("evo-pair-{name}-{}.vcf.gz", std::process::id()));
         std::fs::write(&path, crate::gzip::gzip(format!("{HEAD}{b}").as_bytes())).unwrap();
         let mut out = Vec::new();
-        let r = pair(format!("{HEAD}{a}").as_bytes(), path.to_str().unwrap(), size, &mut out);
+        let a = format!("{HEAD}{a}");
+        let r = pair(vcf_rows(a.as_bytes()), Box::new(VcfRows::new(Input::open(path.to_str().unwrap()).unwrap())), size, &mut out);
         std::fs::remove_file(&path).unwrap();
         r.map(|_| String::from_utf8(out).unwrap())
     }
@@ -306,7 +371,8 @@ mod tests {
     #[test]
     fn pair_reports_a_b_file_it_cannot_read() {
         let mut out = Vec::new();
-        let e = pair(HEAD.as_bytes(), "/nonexistent/evo-test.vcf.gz", DEFAULT_WINDOW, &mut out).unwrap_err();
+        let b = Box::new(VcfRows::new(Input::open("/nonexistent/evo-test.vcf.gz").unwrap()));
+        let e = pair(vcf_rows(HEAD.as_bytes()), b, DEFAULT_WINDOW, &mut out).unwrap_err();
         assert!(e.to_string().contains("gzip -dc /nonexistent/evo-test.vcf.gz failed"), "{e}");
     }
 
@@ -314,7 +380,7 @@ mod tests {
     fn count_skips_far_positions_and_uses_the_window_size() {
         let body = [row(5, "A", "G", "0/1", 40), row(25, "A", "G", "1/1", 40), row(300_000_000, "A", "G", "1/1", 40)].concat();
         let mut out = Vec::new();
-        count(format!("{HEAD}{body}").as_bytes(), 10, &mut out).unwrap();
+        count(&mut VcfRows::new(Input::from_read(format!("{HEAD}{body}").as_bytes())), 10, &mut out).unwrap();
         assert_eq!(String::from_utf8(out).unwrap(), "21\t0\t1\t1\t0\n21\t1\t0\t0\t0\n21\t2\t1\t0\t1\n");
     }
 
