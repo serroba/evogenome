@@ -7,6 +7,7 @@ import { showChromosome } from './track.ts';
 import { showGene } from './gene.ts';
 import { STARTERS } from './stories.ts';
 import { showJourney } from './journey.ts';
+import { showMito } from './mito.ts';
 import { showRelatives } from './relatives.ts';
 import { showCompare } from './compare.ts';
 import { showKin } from './kin.ts';
@@ -192,7 +193,7 @@ async function route(): Promise<void> {
     if (parts.length === 0 && q.has('stop')) { location.replace(`#/cell?${query}`); return; }   // old links to the journey
     const [first, second, third, fourth] = parts;
     if (first === undefined) await showHome();
-    else if (first === 'cell') { setCrumbs([], false); setSource('journey'); search.hidden = true; leave = showJourney(view, q); }
+    else if (first === 'cell') { setCrumbs([], false); setSource('journey'); search.hidden = true; leave = q.get('path') === 'mito' ? showMito(view, q) : showJourney(view, q); }
     else if (first === 'genomes') await showOrganisms();
     else if (first === 'kin') { setCrumbs([], false); setSource('kin'); search.hidden = true; leave = showKin(view, q); }
     else if (first === 'compare') { setCrumbs([], false); setSource('compare'); search.hidden = true; leave = showCompare(view, q); }

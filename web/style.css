@@ -238,3 +238,6 @@ canvas.karyo { touch-action: pan-y; cursor: grab; }
 canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2px; }
 .karyohint { min-height: 1.5em; margin: 8px 0 0; }
 .listhead { font-size: 1rem; margin: 28px 0 4px; color: var(--muted); }
+
+/* the side path from Inside a cell into a mitochondrion */
+.sidepath { margin: 14px 0 0; }
