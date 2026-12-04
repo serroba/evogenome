@@ -34,3 +34,6 @@ start fetch_ena_study.sh fetch_ena_PRJEB78725.nas.log ./scripts/fetch_ena_study.
 start fetch_relatives.sh fetch_relatives.nas.log ./scripts/fetch_relatives.sh
 # CellGemma, Google DeepMind's open cell-response model (15.6 GB), to explore for the cell chapter.
 start fetch_cellgemma.sh fetch_cellgemma.nas.log ./scripts/fetch_cellgemma.sh
+# Arthropods: common house spider, honey bee, red fire ant, monarch butterfly (NCBI RefSeq, annotated).
+start fetch_ncbi_assembly.sh fetch_arthropods.nas.log ./scripts/fetch_ncbi_assembly.sh \
+  GCF_016802725.1 GCF_003254395.2 GCF_018135715.1 GCF_982258835.1

@@ -12,6 +12,7 @@ set -euo pipefail
 DATA_DIR="${EVOGENOME_DATA_DIR:-/Volumes/home/evogenome-data}"
 DEST="$DATA_DIR/raw/ncbi"
 BASE="https://ftp.ncbi.nlm.nih.gov/genomes/all"
+UA="evogenome-fetch/0.1"
 
 # Smallest first, so problems show up before the human download starts.
 DEFAULT_ACCESSIONS=(
@@ -44,14 +45,14 @@ failures=0
 for acc in "${ACCESSIONS[@]}"; do
   prefix="${acc%%_*}"; digits="${acc#*_}"; digits="${digits%%.*}"
   parent="$BASE/$prefix/${digits:0:3}/${digits:3:3}/${digits:6:3}"
-  asm="$(curl -fsS --retry 5 "$parent/" | grep -o "${acc}_[^/\"<]*" | head -1)"
+  asm="$(curl -A "$UA" -fsS --retry 5 "$parent/" | grep -o "${acc}_[^/\"<]*" | head -1)"
   [ -n "$asm" ] || { echo "!! could not find directory for $acc" >&2; failures=$((failures+1)); continue; }
 
   url="$parent/$asm"
   out="$DEST/$asm"
   mkdir -p "$out"
   echo "== $asm"
-  curl -fsS --retry 5 -o "$out/md5checksums.txt" "$url/md5checksums.txt"
+  curl -A "$UA" -fsS --retry 5 -o "$out/md5checksums.txt" "$url/md5checksums.txt"
 
   manifest="$out/manifest.tsv"
   printf 'assembly\tfile\tsource_url\tbytes\tmd5\tretrieved_utc\n' > "$manifest"
@@ -66,8 +67,8 @@ for acc in "${ACCESSIONS[@]}"; do
       echo "   ok $name (already verified)"
     else
       echo "   .. $name"
-      curl -fL --retry 5 --retry-delay 10 -C - -o "$file.part" "$url/$name" \
-        || curl -fL --retry 5 --retry-delay 10 -o "$file.part" "$url/$name"
+      curl -A "$UA" -fL --retry 5 --retry-delay 10 -C - -o "$file.part" "$url/$name" \
+        || curl -A "$UA" -fL --retry 5 --retry-delay 10 -o "$file.part" "$url/$name"
       if [ "$(md5_of "$file.part")" != "$expected" ]; then
         echo "!! checksum mismatch for $name (left as $name.part)" >&2
         failures=$((failures+1)); continue
