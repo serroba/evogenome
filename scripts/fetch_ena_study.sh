@@ -8,7 +8,8 @@
 #   The files are BAM read alignments, not finished genotype calls.
 #
 # Files land in $EVOGENOME_DATA_DIR/raw/ena/<study>/<run>/, smallest first.
-# Safe to re-run: verified files are skipped, partial downloads resume.
+# Safe to re-run: verified files are skipped, partial downloads resume, and a file that fails its checksum is
+# deleted so it is fetched again from the start.
 set -euo pipefail
 
 STUDY="${1:?usage: fetch_ena_study.sh <ENA study accession>}"
@@ -45,8 +46,11 @@ while IFS=$'\t' read -r bytes expected run url; do
   curl -fL --retry 8 --retry-delay 15 -C - -o "$file.part" "$url" </dev/null \
     || curl -fL --retry 8 --retry-delay 15 -o "$file.part" "$url" </dev/null \
     || { echo "!! download failed: $url" >&2; failures=$((failures+1)); continue; }
+  # A bad copy is discarded, not kept to resume: once it is full size there is nothing left to fetch, so resuming would
+  # fail the same way on every run. (This happened: an error page saved at the start, the rest filled in by a resume.)
   if [ "$(md5_of "$file.part")" != "$expected" ]; then
-    echo "!! checksum mismatch for $run/$name (left as .part)" >&2; failures=$((failures+1)); continue
+    echo "!! checksum mismatch for $run/$name (discarded; the next run downloads it again)" >&2
+    rm -f "$file.part"; failures=$((failures+1)); continue
   fi
   mv "$file.part" "$file"
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$run" "$name" "$url" "$bytes" "$expected" \
