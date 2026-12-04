@@ -5,7 +5,6 @@ Run: python3 -I -m unittest discover -s tests/python
 
 import importlib
 import json
-import math
 import os
 import sys
 import tempfile
@@ -77,21 +76,6 @@ class SearchIndex(unittest.TestCase):
             self.assertEqual(n, 3)
             self.assertEqual(read_json(os.path.join(tmp, "search", "n", "0.json"))[0][0], "HBB")
             self.assertEqual(read_json(os.path.join(tmp, "search", "index.json"))["genes"], 1)
-
-
-class Superpose(unittest.TestCase):
-    def test_recovers_a_known_turn_and_shift(self):
-        s = fresh("build_structures", tempfile.gettempdir())
-        P = [[1.0, 0.2, 0.0], [0.0, 1.5, 0.3], [-0.7, 0.1, 1.1], [0.4, -0.9, -0.5], [2.0, 1.0, -1.0]]
-        a = 0.7
-        R = [[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]]
-        t = [0.5, -2.0, 3.0]
-        Q = [[sum(R[i][j] * p[j] for j in range(3)) + t[i] for i in range(3)] for p in P]
-        move, _turn, rmsd = s.superpose(P, Q)
-        self.assertLess(rmsd, 1e-6)
-        for p, q in zip(P, Q):
-            for x, y in zip(move(p), q):
-                self.assertAlmostEqual(x, y, places=6)
 
 
 if __name__ == "__main__":

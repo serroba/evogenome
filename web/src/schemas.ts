@@ -55,7 +55,7 @@ export type SearchRow = Infer<typeof searchRowSchema>;
 export const searchNameFileSchema = arr(searchRowSchema);
 export const searchWordFileSchema = arr(tuple(str, arr(int)));
 
-// Haemoglobin structures (pipeline/build_structures.py): alpha-carbon positions, flat x y z, and the haem irons.
+// Haemoglobin structures (`evo build structures`): alpha-carbon positions, flat x y z, and the haem irons.
 const v3 = tuple(num, num, num);
 export const structureSchema = obj({
   chains: arr(obj({ id: str, start: int, seq: str, ca: arr(num) })),

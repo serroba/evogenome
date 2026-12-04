@@ -69,6 +69,8 @@ with the same result. 1000 Genomes (about 15 GB) is still read in full, so a reb
 `evo build synteny` reads the same chimpanzee alignment for the relatives chapter: which chimpanzee chromosome
 matches each million letters of every human one. `evo build relatives` turns the archaic window counts (`evo vcf
 count` and `evo vcf pair`, in `build/v0/archaic/counts/w1m`) into the chapter's genome-wide numbers.
+`evo build structures 2HHB` and `evo build structures 2HBS --onto 2HHB` make the 3D haemoglobins of the protein
+chapter from Protein Data Bank files, the sickle-cell one laid onto the normal one.
 
 `evo build letters` packs each chromosome's one-byte letters (`<organism>/seq/<chrom>.seq`, written by
 `build_genome.py`) into `<chrom>.seq2`, two bits a letter with a short list of everything that is not A, C, G or T,

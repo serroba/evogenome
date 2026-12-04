@@ -32,7 +32,6 @@ EVO = os.path.join(ROOT, "rust", "target", "release", "evo")
 
 import test_build_archaic as ta  # noqa: E402
 import test_build_genome as tg  # noqa: E402
-import test_build_structures as tst  # noqa: E402
 
 
 def genome(d):
@@ -145,14 +144,57 @@ def synteny(d, text=AXT):
     evo(d, "build", "synteny")
 
 
+def atom(rec, serial, name, res, chain, num, xyz, alt=" "):
+    """One ATOM/HETATM line in PDB fixed columns (coordinates in angstroms)."""
+    x, y, z = xyz
+    return f"{rec:<6}{serial:>5} {name:<4}{alt}{res:>3} {chain}{num:>4}    {x:8.3f}{y:8.3f}{z:8.3f}  1.00  0.00\n"
+
+
+# Alpha carbons, in angstroms. Chain B starts VHL, as beta-globin does, so it gets pos6.
+CA = {
+    "A": [("VAL", 1, (10.0, 0.0, 0.0)), ("LEU", 2, (0.0, 20.0, 0.0)), ("SER", 3, (0.0, 0.0, 30.0))],
+    "B": [
+        ("VAL", 1, (5.0, 5.0, 0.0)),
+        ("HIS", 2, (-5.0, 5.0, 2.0)),
+        ("LEU", 3, (-5.0, -5.0, 4.0)),
+        ("THR", 4, (5.0, -5.0, 6.0)),
+        ("PRO", 5, (7.0, 1.0, -3.0)),
+        ("GLU", 6, (1.0, 8.0, -6.0)),
+        ("GLU", 7, (-2.0, 3.0, 9.0)),
+    ],
+}
+# A haem on chain A whose ring lies flat in the x-y plane.
+HEME_A = {
+    "FE": (1.0, 2.0, 3.0),
+    "NA": (1.0, 0.0, 0.0),
+    "NB": (0.0, 1.0, 0.0),
+    "NC": (-1.0, 0.0, 0.0),
+    "ND": (0.0, -1.0, 0.0),
+}
+
+
+def pdb_text(turn=lambda v: v):
+    """A small PDB file; `turn` moves every atom. The same made-up haemoglobin as rust/evo/src/build_structures.rs."""
+    lines = ["TITLE     MADE-UP HAEMOGLOBIN\n", "TITLE    2 FOR TESTS\n", "MODEL        1\n"]
+    n = 0
+    for ch, residues in CA.items():
+        for res, num, xyz in residues:
+            n += 1
+            lines.append(atom("ATOM", n, "CA", res, ch, num, turn(xyz)))
+    for name, xyz in HEME_A.items():
+        lines.append(atom("HETATM", 200, name, "HEM", "A", 142, turn(xyz)))
+    lines.append("ENDMDL\nEND\n")
+    return "".join(lines)
+
+
 def structures(d):
+    """Two made-up haemoglobins, the second turned a quarter about x, through `evo build structures`."""
     os.makedirs(os.path.join(d, "raw", "pdb"))
-    for pdb_id, text in (("2HHB", tst.pdb_text()), ("2HBS", tst.pdb_text(turn=tst.turn_x))):
+    for pdb_id, text in (("2HHB", pdb_text()), ("2HBS", pdb_text(turn=lambda v: (v[0], -v[2], v[1])))):
         with open(os.path.join(d, "raw", "pdb", f"{pdb_id}.pdb"), "w") as f:
             f.write(text)
-    s = tst.fresh("build_structures", d)
-    s.build("2HHB")
-    s.build("2HBS", onto="2HHB")
+    evo(d, "build", "structures", "2HHB")
+    evo(d, "build", "structures", "2HBS", "--onto", "2HHB")
 
 
 def matches(d):

@@ -17,12 +17,14 @@
 //!   evo build letters [--force] [--jobs N]                     (two-bit copies of every genome's letters; letters.rs)
 //!   evo build synteny [AXT]                                    (chimpanzee chromosome per human stretch; build_synteny.rs)
 //!   evo build relatives [COUNTS_DIR]                           (genome-wide archaic numbers; build_relatives.rs)
+//!   evo build structures ID... [--onto REF]                    (3D protein structures; build_structures.rs)
 //!
 //! Build: cargo build --release --manifest-path rust/Cargo.toml   (binary: rust/target/release/evo)
 
 mod archaic;
 mod build_calls;
 mod build_relatives;
+mod build_structures;
 mod build_synteny;
 mod build_three;
 mod calls;
@@ -58,7 +60,8 @@ const USAGE: &str = "usage:
   evo build three [--force] [--jobs N] [--chroms 1,2,X]          (the chapter Three kinds of human)
   evo build letters [--force] [--jobs N]                         (two-bit copies of every genome's letters)
   evo build synteny [AXT]                (UCSC's hg19.panTro6 net in $EVOGENOME_DATA_DIR, or the file named)
-  evo build relatives [COUNTS_DIR]       (the archaic counts in $EVOGENOME_DATA_DIR, or the folder named)";
+  evo build relatives [COUNTS_DIR]       (the archaic counts in $EVOGENOME_DATA_DIR, or the folder named)
+  evo build structures ID... [--onto REF]   (Protein Data Bank files in $EVOGENOME_DATA_DIR/raw/pdb)";
 
 /// Where the data is: $EVOGENOME_DATA_DIR, or the NAS share as the laptop mounts it.
 fn data_dir() -> std::path::PathBuf {
@@ -85,6 +88,7 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
     let jobs = take_opt(&mut args, "--jobs");
     let who = take_opt(&mut args, "--who");
     let chroms = take_opt(&mut args, "--chroms");
+    let onto = take_opt(&mut args, "--onto");
     let exhaustive = args.iter().any(|a| a == "--exhaustive");
     let force = args.iter().any(|a| a == "--force");
     args.retain(|a| a != "--exhaustive" && a != "--force");
@@ -135,6 +139,9 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
         }
         ["build", "synteny"] => build_synteny::run(None, &data_dir(), &mut out),
         ["build", "synteny", axt] => build_synteny::run(Some(Path::new(axt)), &data_dir(), &mut out),
+        ["build", "structures", ids @ ..] if !ids.is_empty() => {
+            ids.iter().try_for_each(|id| build_structures::build(id, onto.as_deref(), &data_dir(), &mut out))
+        }
         ["build", "relatives"] => build_relatives::run(None, &data_dir(), &mut out),
         ["build", "relatives", counts] => build_relatives::run(Some(Path::new(counts)), &data_dir(), &mut out),
         ["reference", dir] => calls::reference(input, Path::new(dir)),
@@ -234,6 +241,8 @@ mod tests {
         std::fs::create_dir_all(d.join("counts/Altai")).unwrap();
         std::fs::write(d.join("counts/Altai/21.tsv"), "21\t0\t100\t1\t0\n").unwrap();
         assert!(go(&format!("build relatives {}", d.join("counts").display()), "").unwrap().contains("Altai: 1 chromosomes"));
+        assert_eq!(go("build structures", "").unwrap_err(), USAGE, "no ids");
+        assert!(go("build structures 2HHB --onto 1ABC", "").unwrap_err().contains("2HHB.pdb"));
         let _ = std::fs::remove_dir_all(&d);
     }
 
