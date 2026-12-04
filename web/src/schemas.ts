@@ -19,7 +19,11 @@ export const organismSchema = obj({
   length: int, genes: geneCounts,
 });
 export type Organism = Infer<typeof organismSchema>;
-export const chromosomeSchema = obj({ name: str, acc: str, type: str, length: int, genes: int, coding: int, density: arr(num) });
+export const chromosomeSchema = obj({ name: str, acc: str, type: str, length: int, genes: int, coding: int, density: arr(num),
+  /** a closed circle of DNA (mitochondria, chloroplasts, most bacteria), when the annotation says so */
+  circular: optional(bool),
+  /** where the centromere is, [start, end) from 0, when the annotation records it (so far only human) */
+  cen: optional(tuple(int, int)) });
 export type Chromosome = Infer<typeof chromosomeSchema>;
 export const metaSchema = obj({
   slug: str, common: str, kind: str, blurb: str, scientific: str, assembly: str, accession: str, source: str, length: int,

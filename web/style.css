@@ -230,3 +230,11 @@ button.chip.on, button.chip:hover { background: var(--stain); color: #fff; }
 .aln.cmp .alike { background: #f2dfa6; }
 .aln.cmp .diff { color: #fff; background: #d63a3a; }
 .aln.cmp .gap { color: var(--muted); }
+
+/* the genome as 3D chromosomes */
+.karyotype { margin: 18px 0 8px; }
+.karyowrap { height: auto; aspect-ratio: 1 / var(--ratio, 0.5); min-height: 280px; max-height: 620px; }
+canvas.karyo { touch-action: pan-y; cursor: grab; }
+canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2px; }
+.karyohint { min-height: 1.5em; margin: 8px 0 0; }
+.listhead { font-size: 1rem; margin: 28px 0 4px; color: var(--muted); }

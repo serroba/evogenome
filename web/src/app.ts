@@ -10,6 +10,7 @@ import { showJourney } from './journey.ts';
 import { showRelatives } from './relatives.ts';
 import { showCompare } from './compare.ts';
 import { showKin } from './kin.ts';
+import { mountKaryotype } from './karyotype.ts';
 
 const view = byId('view'), crumbs = byId('crumbs'), source = byId('source'), search = byId('search');
 
@@ -115,7 +116,7 @@ function densityCanvas(c: Chromosome, peak: number): HTMLCanvasElement {
   });
   return cv;
 }
-async function showGenome(slug: string): Promise<void> {
+async function showGenome(slug: string): Promise<() => void> {
   const m = await data.meta(slug);
   setCrumbs([[m.common, null]]); setSource(m); enableSearch(slug);
   const longest = Math.max(...m.chromosomes.map((c) => c.length));
@@ -132,15 +133,20 @@ async function showGenome(slug: string): Promise<void> {
     .flatMap((found) => found.slice(0, 1))
     .map((r) => el('a', { class: 'chip', href: link(slug, r[1], r[0]), title: r[4] }, r[0]));
   const chk = m.translation_check;
+  const shape = el('div', { class: 'karyotype' });
+  const karyo = mountKaryotype(shape, m.chromosomes, (name) => { location.hash = link(slug, name); });
   put(view, 
     el('section', { class: 'intro' },
       el('h1', {}, `${m.common}: ${bp(m.length)} in ${m.chromosomes.length} ${m.chromosomes.length === 1 ? 'piece' : 'pieces'}`),
       el('p', {}, `${m.blurb} Darker stretches hold more genes. Choose a piece to zoom in.`)),
     starters.length > 0 ? el('p', { class: 'starters' }, 'Good places to start: ', starters) : null,
+    shape,
+    el('h2', { class: 'listhead' }, 'The same pieces, as a list'),
     el('div', { class: 'chroms' }, rows),
     el('p', { class: 'fine' },
       `${fmt(coding)} protein-coding genes in this annotation. Self-check: reading the DNA with this site's own code reproduced `
       + `${fmt(chk.matched)} of ${fmt(chk.checked)} proteins exactly as NCBI lists them.`));
+  return () => { karyo?.destroy(); };
 }
 
 // ---------- gene search ----------
@@ -191,7 +197,7 @@ async function route(): Promise<void> {
     else if (first === 'kin') { setCrumbs([], false); setSource('kin'); search.hidden = true; leave = showKin(view, q); }
     else if (first === 'compare') { setCrumbs([], false); setSource('compare'); search.hidden = true; leave = showCompare(view, q); }
     else if (first === 'relatives') { setCrumbs([], false); setSource('relatives'); search.hidden = true; leave = showRelatives(view, new URLSearchParams(query)); }
-    else if (second === undefined) await showGenome(first);
+    else if (second === undefined) leave = await showGenome(first);
     else {
       const m = await data.meta(first);
       const c = m.chromosomes.find((x) => x.name === second);
