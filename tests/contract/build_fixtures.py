@@ -32,7 +32,165 @@ sys.path.insert(0, os.path.join(ROOT, "tests", "python"))
 sys.path.insert(0, os.path.join(ROOT, "pipeline"))
 EVO = os.path.join(ROOT, "rust", "target", "release", "evo")
 
-import test_build_genome as tg  # noqa: E402
+HUMAN_DIR = "GCF_000001405.40_GRCh38.p14"  # the NCBI folder names `evo build genome` reads (build_genome.rs)
+BONOBO_DIR = "GCF_029289425.2_NHGRI_mPanPan1-v2.1_pri"
+
+
+# ----- chromosome 1 of the tiny "human": 60 letters, every gene placed by hand (0-based, half-open) -----
+CHR1 = (
+    "ATGGCT"  # 0-6    GENEA exon 1 / CDS 1
+    "GGGG"  # 6-10   intron
+    "TGGTAA"  # 10-16  GENEA exon 2 / CDS 2: ATG GCT TGG TAA = MAW*
+    "CCCCCCCCCCCCCC"  # 16-30  GENEA's longer second transcript runs to 22; pseudogene, lncRNA
+    "TTATTTCAT"  # 30-39  GENEB on the minus strand: ATG AAA TAA = MK*
+    "ATGCCCTGA"  # 39-48  GENEC: MP*, but NCBI says MQ, so the check fails and flags it
+    "ATGAAATAA"  # 48-57  GENED (translation exception) and GENEE (protein missing)
+    "ACG"  # 57-60
+)
+MT = "ATGTGATAA" + "A" * 15  # table 2: TGA is Trp, so MW*
+ECOLI = "ATGAAATAGCCC"  # a bacterial gene whose CDS hangs straight off the gene
+PLASMID = "acgtacgt"  # lower case in the FASTA, upper case in the output
+assert len(CHR1) == 60
+
+REPORT = """# Assembly name:  TinyRef1
+# Organism name:  Homo sapiens (human)
+# Date:           2024-01-31
+# RefSeq assembly accession: GCF_TINY.1
+# a comment line without a colon
+# Sequence-Name\tSequence-Role\tAssigned-Molecule\tAssigned-Molecule-Location/Type\t...
+1\tassembled-molecule\t1\tChromosome\tCM1\t=\tNC_1\tPrimary\t60\tchr1
+un1\tunlocalized-scaffold\t1\tChromosome\tGL1\t=\tNT_1\tPrimary\t5\tna
+Y\tassembled-molecule\tY\tChromosome\tCMY\t<>\tna\tPrimary\t99\tchrY
+MT\tassembled-molecule\tMT\tMitochondrion\tCMM\t=\tNC_M\tnon-nuclear\t24\tchrM
+ANONYMOUS\tassembled-molecule\tna\tChromosome\tCME\t=\tNC_E\tPrimary\t12\tna
+pX\tassembled-molecule\tna\tPlasmid\tCMP\t=\tNC_P\tPrimary\t8\tna
+"""
+
+
+def gff_line(seqid, ftype, start, end, strand, attrs):
+    """One GFF3 feature; start/end are 0-based half-open here and written 1-based inclusive, as NCBI does."""
+    return f"{seqid}\tRefSeq\t{ftype}\t{start + 1}\t{end}\t.\t{strand}\t.\t{attrs}"
+
+
+HUMAN_GFF = "\n".join(
+    [
+        "##gff-version 3",
+        "#!genome-build TinyRef1",
+        gff_line("NC_1", "region", 0, 60, "+", "ID=NC_1:1..60"),
+        gff_line("NC_1", "centromere", 30, 34, "+", "ID=cen-1;Note=a model"),
+        gff_line("NC_M", "region", 0, 24, "+", "ID=NC_M:1..24;Is_circular=true;genome=mitochondrion"),
+        gff_line("NC_1", "match", 0, 10, "+", "ID=m1"),
+        "too\tshort",
+        gff_line("NT_1", "gene", 0, 5, "+", "ID=gene-skip;Name=SKIP"),  # not an assembled chromosome
+        # GENEA: MANE transcript (12 coding letters) beats a longer one (18)
+        gff_line(
+            "NC_1",
+            "gene",
+            0,
+            16,
+            "+",
+            "ID=gene-A;Dbxref=GeneID:101,HGNC:5;Name=GENEA;gene_biotype=protein_coding;description=alpha%3B globin",
+        ),
+        gff_line("NC_1", "mRNA", 0, 16, "+", "ID=rna-A1;Parent=gene-A;transcript_id=NM_1.1;tag=MANE Select;product=a"),
+        gff_line("NC_1", "exon", 0, 6, "+", "ID=exon-A1-1;Parent=rna-A1"),
+        gff_line("NC_1", "exon", 10, 16, "+", "ID=exon-A1-2;Parent=rna-A1"),
+        gff_line("NC_1", "CDS", 0, 6, "+", "ID=cds-A1;Parent=rna-A1;protein_id=NP_1.1;product=alpha protein"),
+        gff_line("NC_1", "CDS", 10, 16, "+", "ID=cds-A1;Parent=rna-A1;protein_id=NP_1.1;product=alpha protein"),
+        gff_line("NC_1", "mRNA", 0, 22, "+", "ID=rna-A2;Parent=gene-A;transcript_id=XM_2.1"),
+        gff_line("NC_1", "exon", 0, 6, "+", "ID=exon-A2-1;Parent=rna-A2"),
+        gff_line("NC_1", "exon", 10, 22, "+", "ID=exon-A2-2;Parent=rna-A2"),
+        gff_line("NC_1", "CDS", 0, 6, "+", "ID=cds-A2;Parent=rna-A2;protein_id=XP_2.1"),
+        gff_line("NC_1", "CDS", 10, 22, "+", "ID=cds-A2;Parent=rna-A2;protein_id=XP_2.1"),
+        # GENEB, minus strand
+        gff_line("NC_1", "gene", 30, 39, "-", "ID=gene-B;Name=GENEB;gene_biotype=protein_coding;description=beta"),
+        gff_line("NC_1", "mRNA", 30, 39, "-", "ID=rna-B1;Parent=gene-B;transcript_id=NM_B.1"),
+        gff_line("NC_1", "exon", 30, 39, "-", "ID=exon-B1;Parent=rna-B1"),
+        gff_line("NC_1", "CDS", 30, 39, "-", "ID=cds-B1;Parent=rna-B1;protein_id=NP_B.1"),
+        # GENEC: named by the gene= attribute; its translation disagrees with NCBI's protein
+        gff_line("NC_1", "gene", 39, 48, "+", "ID=gene-C;gene=GENEC;gene_biotype=protein_coding"),
+        gff_line("NC_1", "mRNA", 39, 48, "+", "ID=rna-C1;Parent=gene-C;transcript_id=NM_C.1"),
+        gff_line("NC_1", "CDS", 39, 48, "+", "ID=cds-C1;Parent=rna-C1;protein_id=NP_C.1"),
+        # GENED: a translation exception, so the self-check skips it
+        gff_line("NC_1", "gene", 48, 57, "+", "ID=gene-D;Name=GENED;gene_biotype=protein_coding"),
+        gff_line("NC_1", "mRNA", 48, 57, "+", "ID=rna-D1;Parent=gene-D;transcript_id=NM_D.1"),
+        gff_line("NC_1", "CDS", 48, 57, "+", "ID=cds-D1;Parent=rna-D1;protein_id=NP_D.1;exception=ribosomal slippage"),
+        # GENEE: partial, and its protein is not in the protein file
+        gff_line("NC_1", "gene", 48, 57, "+", "ID=gene-E;Name=GENEE;gene_biotype=protein_coding"),
+        gff_line("NC_1", "mRNA", 48, 57, "+", "ID=rna-E1;Parent=gene-E;transcript_id=NM_E.1"),
+        gff_line("NC_1", "CDS", 48, 57, "+", "ID=cds-E1;Parent=rna-E1;protein_id=NP_NONE.1;partial=true"),
+        # GENEF: no transcripts at all; named by its locus tag
+        gff_line("NC_1", "gene", 16, 20, "+", "ID=gene-F;locus_tag=LT_F;gene_biotype=protein_coding"),
+        # a pseudogene without a biotype, and an lncRNA whose description comes from its transcript
+        gff_line("NC_1", "pseudogene", 20, 28, "+", "ID=gene-P;Name=PSEU1"),
+        gff_line("NC_1", "gene", 22, 29, "+", "ID=gene-L;Name=LINC1;gene_biotype=lncRNA"),
+        gff_line("NC_1", "lnc_RNA", 22, 29, "+", "ID=rna-L1;Parent=gene-L;transcript_id=NR_L.1;product=long RNA"),
+        gff_line("NC_1", "exon", 22, 25, "+", "ID=exon-L1-1;Parent=rna-L1"),
+        gff_line("NC_1", "exon", 26, 29, "+", "ID=exon-L1-2;Parent=rna-L1"),
+        gff_line("NC_1", "exon", 26, 29, "+", "ID=exon-orphan;Parent=rna-nowhere"),  # parent unknown: ignored
+        gff_line("NC_1", "tRNA", 22, 29, "+", "ID=rna-orphan;Parent=gene-nowhere"),  # ditto
+        # mitochondrion: CDS straight off the gene, translation table 2
+        gff_line("NC_M", "gene", 0, 9, "+", "ID=gene-M;Name=MT-X;gene_biotype=protein_coding"),
+        gff_line("NC_M", "CDS", 0, 9, "+", "ID=cds-M;Parent=gene-M;protein_id=YP_M.1;transl_table=2"),
+        # the bacterium-like chromosome: no Name, no biotype, no exons
+        gff_line("NC_E", "gene", 0, 9, "+", "ID=gene-E1;locus_tag=b0001"),
+        gff_line("NC_E", "CDS", 0, 9, "+", "ID=cds-E1x;Parent=gene-E1;protein_id=NP_E.1;product=a thing"),
+    ]
+)
+
+HUMAN_PROTEINS = {
+    "NP_1.1": "MAW",
+    "XP_2.1": "MAWXX",
+    "NP_B.1": "MK",
+    "NP_C.1": "MQ",
+    "NP_D.1": "MK",
+    "YP_M.1": "MW",
+    "NP_E.1": "MK",
+}
+
+# The tiny "bonobo": its GENEA has two transcripts and no MANE tag. Guided by human GENEA (12 coding letters),
+# it must pick the 12-letter one, not the longer 18-letter one.
+BONOBO_SEQ = "ATGGCTTGGTAACCCCCCAAAAAAAAAAAA"
+BONOBO_REPORT = """# Assembly name:  TinyPan1
+# Organism name:  Pan paniscus (bonobo)
+1\tassembled-molecule\t1\tChromosome\tCMB\t=\tNC_B1\tPrimary\t30\tchr1
+"""
+BONOBO_GFF = "\n".join(
+    [
+        gff_line("NC_B1", "gene", 0, 30, "+", "ID=gene-A;Name=GENEA;gene_biotype=protein_coding;description=alpha"),
+        gff_line("NC_B1", "mRNA", 0, 18, "+", "ID=rna-X1;Parent=gene-A;transcript_id=XM_B1.1"),
+        gff_line("NC_B1", "CDS", 0, 18, "+", "ID=cds-X1;Parent=rna-X1;protein_id=XP_B1.1"),
+        gff_line("NC_B1", "mRNA", 0, 30, "+", "ID=rna-X2;Parent=gene-A;transcript_id=XM_B2.1"),
+        gff_line("NC_B1", "exon", 0, 12, "+", "ID=exon-X2-1;Parent=rna-X2"),
+        gff_line("NC_B1", "exon", 19, 30, "+", "ID=exon-X2-2;Parent=rna-X2"),
+        gff_line("NC_B1", "CDS", 0, 12, "+", "ID=cds-X2;Parent=rna-X2;protein_id=XP_B2.1"),
+    ]
+)
+
+
+def fasta(records, width=7):
+    """FASTA text with short, wrapped lines, as NCBI's are (just shorter)."""
+    out = []
+    for name, seq in records:
+        out.append(f">{name} some description")
+        out += [seq[i : i + width] for i in range(0, len(seq), width)]
+    return "\n".join(out) + "\n"
+
+
+def write_assembly(raw, folder, report, records, gff, proteins):
+    d = os.path.join(raw, "ncbi", folder)
+    os.makedirs(d)
+    with open(os.path.join(d, folder + "_assembly_report.txt"), "w", encoding="utf-8") as f:
+        f.write(report)
+    for suffix, text in (
+        ("_genomic.fna.gz", fasta(records)),
+        ("_genomic.gff.gz", gff + "\n"),
+        ("_protein.faa.gz", fasta(proteins.items(), width=2)),
+    ):
+        with gzip.open(os.path.join(d, folder + suffix), "wt") as f:
+            f.write(text)
+    with open(os.path.join(d, folder + "_unrelated.txt"), "w") as f:  # other files in the folder are ignored
+        f.write("x")
+
 
 # ----- writing BGZF and tabix, the formats `evo build archaic` reads with its own small reader -----
 
@@ -100,26 +258,19 @@ REF38 = SEQ[GS:GE]
 
 
 def genome(d):
-    g = tg.fresh("build_genome", d)
     raw = os.path.join(d, "raw")
-    tg.write_assembly(
+    write_assembly(
         raw,
-        g.ORGANISMS["human"]["dir"],
-        tg.REPORT,
-        [("NC_1", tg.CHR1), ("NT_1", "AAAAA"), ("NC_M", tg.MT), ("NC_E", tg.ECOLI), ("NC_P", tg.PLASMID)],
-        tg.HUMAN_GFF,
-        tg.HUMAN_PROTEINS,
+        HUMAN_DIR,
+        REPORT,
+        [("NC_1", CHR1), ("NT_1", "AAAAA"), ("NC_M", MT), ("NC_E", ECOLI), ("NC_P", PLASMID)],
+        HUMAN_GFF,
+        HUMAN_PROTEINS,
     )
-    tg.write_assembly(
-        raw,
-        g.ORGANISMS["bonobo"]["dir"],
-        tg.BONOBO_REPORT,
-        [("NC_B1", tg.BONOBO_SEQ)],
-        tg.BONOBO_GFF,
-        {"XP_B1.1": "MAWPP", "XP_B2.1": "MAW"},
+    write_assembly(
+        raw, BONOBO_DIR, BONOBO_REPORT, [("NC_B1", BONOBO_SEQ)], BONOBO_GFF, {"XP_B1.1": "MAWPP", "XP_B2.1": "MAW"}
     )
-    g.build("human")
-    g.build("bonobo")
+    evo(d, "build", "genome", "human", "bonobo")
 
 
 def archaic_genes(d):

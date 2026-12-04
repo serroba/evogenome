@@ -1,8 +1,8 @@
-// Gene search over the chunked index that pipeline/build_genome.py writes (see search_index there).
+// Gene search over the chunked index that `evo build genome` writes (see search_index in rust/evo/src/build_genome.rs).
 // Nothing here downloads the whole gene list: index.json names the first entry of every file, a binary
 // search picks the file, and a search reads one or two files of a few kilobytes each.
 
-/** How typed text is split into words. Must match search_words in pipeline/build_genome.py. */
+/** How typed text is split into words. Must match search_words in rust/evo/src/build_genome.rs. */
 export const words = (text: string): string[] => (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => w.length > 1);
 
 /** Number of the first entry of a sorted list that is not below `key`. */

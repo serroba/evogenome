@@ -3,7 +3,7 @@
 //!
 //! 1. Proteins: for each organism, one protein per protein-coding gene on its chromosomes (organelles are left
 //!    out: their genes are copied and inherited differently), translated from the representative transcript that
-//!    build_genome.py chose and the letters it wrote (genetics.rs, letters::read). Proteins shorter than
+//!    `evo build genome` chose and the letters it wrote (genetics.rs, letters::read). Proteins shorter than
 //!    MIN_LENGTH are left out, too short to match with confidence:
 //!    <build>/compare/proteins/<slug>.fa  >NAME@CHROM:START  (START is 0-based)
 //! 2. Matches: reciprocal best hits (matches.rs) for every pair of organisms:
@@ -225,7 +225,7 @@ pub fn run(opts: &Options, data: &Path, log: &mut impl Write) -> io::Result<()> 
         }
     }
     let method = json!({
-        "proteins": "one per protein-coding gene: the representative transcript chosen by build_genome.py, translated by this project",
+        "proteins": "one per protein-coding gene: the representative transcript chosen by evo build genome, translated by this project",
         "matching": "reciprocal best hits of Smith-Waterman alignments (BLOSUM62, gaps 11/1), at least 50 bits and half the shorter protein",
         "source": "NCBI RefSeq annotations, as listed in each organism's meta.json",
         "evo_sha256": hash::sha256_file(&std::env::current_exe()?)?,

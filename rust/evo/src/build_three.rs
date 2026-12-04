@@ -21,13 +21,13 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{self, BufRead, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
 use crate::build_calls::{clock, gunzip, thousands, CHROMS};
-use crate::{hash, jobs, provenance, three};
+use crate::{hash, jobs, letters, provenance, three};
 
 const WINDOW: u64 = 100_000; // what three::run writes
 const SITE_WINDOW: u64 = 1_000_000; // what the site gets
@@ -343,10 +343,9 @@ fn genes(p: &Paths, done: &BTreeMap<String, Vec<Row>>, log: &mut impl Write) -> 
             .flatten()
             .filter_map(|c| Some((c[0].as_i64()?, c[1].as_i64()?)))
             .collect();
-        let mut f = fs::File::open(human.join("seq").join(format!("{}.seq", span.chrom)))?;
-        f.seek(SeekFrom::Start(span.start as u64))?;
-        let mut seq = Vec::new();
-        f.take((span.end - span.start) as u64).read_to_end(&mut seq)?;
+        let whole = letters::read(&human.join("seq"), &span.chrom)?;
+        let from = (span.start.max(0) as usize).min(whole.len());
+        let mut seq = whole[from..(span.end.max(0) as usize).clamp(from, whole.len())].to_vec();
         seq.make_ascii_uppercase();
         let rows = gene_sites(&span, &sites, &seq, &cds)?;
         let coding = rows.iter().filter(|r| r[8] == true).count();

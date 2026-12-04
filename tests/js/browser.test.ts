@@ -1,7 +1,7 @@
 // The site itself, in headless Chrome: every page and chapter step is opened, driven a little (clicks, drags,
 // keys, typing), and must load with no uncaught error and nothing logged as an error. It runs on the made-up
 // data of tests/contract/build_showcase.py (the contract fixtures plus what each chapter needs to show everything),
-// served with Range support like the real host.
+// served with Range support like the real host, by the local server's handler (tools/serve.ts).
 //
 // Chrome is driven through its DevTools protocol with Node's own WebSocket, so there is no browser-automation
 // dependency. Chrome's coverage of web/js/*.js is written where c8 collects coverage (NODE_V8_COVERAGE) and
@@ -18,31 +18,13 @@ import path from 'node:path';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkFiles, walk } from './data-files.ts';
+import { handler } from '../../tools/serve.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const WEB = path.join(ROOT, 'web');
 let dir = '', data = '', base = '', server: http.Server | null = null, chrome: ChildProcess | null = null;
 let page: Cdp;
 const problems: string[] = [];
-
-// ---------- a static host for web/ and the fixture data/ ----------
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.map': 'application/json' };
-function serve(req: http.IncomingMessage, res: http.ServerResponse): void {
-  const url = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/');
-  const file = url.startsWith('/data/') ? path.join(data, url.slice(6)) : path.join(WEB, url === '/' ? 'index.html' : url);
-  if (!file.startsWith(url.startsWith('/data/') ? data : WEB) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-    res.writeHead(404).end('not found');
-    return;
-  }
-  const type = TYPES[path.extname(file)] ?? 'application/octet-stream', size = fs.statSync(file).size;
-  const m = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? '');
-  if (m) {   // read only the range: chromosome 2 is a 242-million-letter sparse file
-    const start = Number(m[1]), end = Math.min(Number(m[2]), size - 1), buf = Buffer.alloc(Math.max(0, end - start + 1));
-    const fd = fs.openSync(file, 'r');
-    try { fs.readSync(fd, buf, 0, buf.length, start); } finally { fs.closeSync(fd); }
-    res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${String(start)}-${String(end)}/${String(size)}` }).end(buf);
-  } else res.writeHead(200, { 'Content-Type': type }).end(fs.readFileSync(file));
-}
 
 // ---------- the smallest DevTools-protocol client that does the job ----------
 interface Message { id?: number; method?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: { message: string } }
@@ -101,7 +83,7 @@ before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evo-browser-'));
   execFileSync('python3', ['-I', path.join(ROOT, 'tests/contract/build_showcase.py'), dir], { stdio: 'pipe' });
   data = path.join(dir, 'build', 'v0');
-  server = http.createServer(serve);
+  server = http.createServer(handler(WEB, data));   // the local server's own handler (tools/serve.ts)
   await new Promise<void>((ok) => server?.listen(0, '127.0.0.1', ok));
   const addr = server.address();
   assert.ok(addr !== null && typeof addr === 'object');

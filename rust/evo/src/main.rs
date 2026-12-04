@@ -20,12 +20,14 @@
 //!   evo build structures ID... [--onto REF]                    (3D protein structures; build_structures.rs)
 //!   evo build matches [--force] [--min-length N]               (the "Compare two" chapter; build_matches.rs)
 //!   evo build archaic [WHO] [--genes FILE]                     (an archaic genome gene by gene; build_archaic.rs)
+//!   evo build genome [SLUG...] [--search-only]                 (an NCBI assembly into the explorer's files; build_genome.rs)
 //!
 //! Build: cargo build --release --manifest-path rust/Cargo.toml   (binary: rust/target/release/evo)
 
 mod archaic;
 mod build_archaic;
 mod build_calls;
+mod build_genome;
 mod build_matches;
 mod build_relatives;
 mod build_structures;
@@ -68,6 +70,9 @@ const USAGE: &str = "usage:
   evo build relatives [COUNTS_DIR]       (the archaic counts in $EVOGENOME_DATA_DIR, or the folder named)
   evo build structures ID... [--onto REF]   (Protein Data Bank files in $EVOGENOME_DATA_DIR/raw/pdb)
   evo build matches [--force] [--min-length N]   (matched genes of every pair of organisms built)
+  evo search-index [--rows N] [--postings N]   (the gene search files of the JSON rows on standard input)
+  evo genetic-code                       (every codon of NCBI tables 1-5 and 11, as JSON)
+  evo build genome [ecoli yeast arabidopsis fly bonobo human] [--search-only]   (NCBI assemblies; all when none named)
   evo build archaic [Altai|Denisova|Vindija33.19] [--genes FILE]   (archaic differences in a few genes)";
 
 /// Where the data is: $EVOGENOME_DATA_DIR, or the NAS share as the laptop mounts it.
@@ -98,9 +103,12 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
     let onto = take_opt(&mut args, "--onto");
     let min_length = take_opt(&mut args, "--min-length");
     let genes = take_opt(&mut args, "--genes");
+    let search_only = args.iter().any(|a| a == "--search-only");
+    let rows_opt = take_opt(&mut args, "--rows");
+    let postings_opt = take_opt(&mut args, "--postings");
     let exhaustive = args.iter().any(|a| a == "--exhaustive");
     let force = args.iter().any(|a| a == "--force");
-    args.retain(|a| a != "--exhaustive" && a != "--force");
+    args.retain(|a| a != "--exhaustive" && a != "--force" && a != "--search-only");
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let mut out = BufWriter::new(out);
     let result = match args.as_slice() {
@@ -158,6 +166,26 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
         ["build", "structures", ids @ ..] if !ids.is_empty() => {
             ids.iter().try_for_each(|id| build_structures::build(id, onto.as_deref(), &data_dir(), &mut out))
         }
+        ["search-index"] => {
+            let mut text = String::new();
+            let mut input = input;
+            input.read_to_string(&mut text).map_err(|e| e.to_string())?;
+            let rows = build_genome::search_rows(&text).map_err(|e| e.to_string())?;
+            let per_file = rows_opt.as_deref().map_or(Ok(512), str::parse).map_err(|_| "--rows needs a positive whole number")?;
+            let postings = postings_opt.as_deref().map_or(Ok(4096), str::parse).map_err(|_| "--postings needs a positive whole number")?;
+            if per_file == 0 || postings == 0 {
+                return Err("--rows and --postings need positive whole numbers".into());
+            }
+            writeln!(out, "{}", serde_json::json!(build_genome::search_index(&rows, per_file, postings)))
+        }
+        ["genetic-code"] => {
+            let tables: serde_json::Map<String, serde_json::Value> = [1, 2, 3, 4, 5, 11]
+                .iter()
+                .map(|&t| (t.to_string(), genetics::table(t).into_iter().map(|(c, a)| (c, serde_json::json!(a.to_string()))).collect()))
+                .collect();
+            writeln!(out, "{}", serde_json::Value::Object(tables))
+        }
+        ["build", "genome", slugs @ ..] => build_genome::run(slugs, search_only, &data_dir(), &mut out),
         ["build", "archaic", rest @ ..] if rest.len() <= 1 => {
             let list = match &genes {
                 Some(f) => build_archaic::read_genes(Path::new(f)),

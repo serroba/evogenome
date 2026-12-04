@@ -52,13 +52,8 @@ test('alignment pads with gaps and keeps the letters', () => {
   assert.equal(align('A'.repeat(6000), 'A'.repeat(6000)), null, 'too large is refused');
 });
 
-test('the browser and the Python pipeline use the same genetic codes', () => {
-  const py = execFileSync('python3', ['-I', '-c', `
-import json, sys
-sys.path.insert(0, ${JSON.stringify(ROOT + 'pipeline')})
-import build_genome as g
-print(json.dumps({t: dict(g.STANDARD, **g.TABLE_DIFFS.get(t, {})) for t in (1, 2, 3, 4, 5)}))
-`], { encoding: 'utf8' });
-  const tables = JSON.parse(py) as Record<string, Record<string, string>>;   // checked by the deepEqual below
-  for (const tt of [1, 2, 3, 4, 5]) assert.deepEqual({ ...codonTable(tt) }, tables[String(tt)], `table ${String(tt)}`);
+test('the browser and the data tools use the same genetic codes', () => {
+  const out = execFileSync(`${ROOT}rust/target/release/evo`, ['genetic-code'], { encoding: 'utf8' });
+  const tables = JSON.parse(out) as Record<string, Record<string, string>>;   // checked by the deepEqual below
+  for (const tt of [1, 2, 3, 4, 5, 11]) assert.deepEqual({ ...codonTable(tt) }, tables[String(tt)], `table ${String(tt)}`);
 });
