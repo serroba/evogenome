@@ -198,24 +198,22 @@ def structures(d):
 
 
 def matches(d):
-    """The tiny genomes again, then their matched genes. Their proteins are far too short for `evo match` to
-    pair, so a stand-in for its output pairs the first protein of each: the rest is the real step."""
+    """The tiny genomes again, then their matched genes through `evo build matches`. Their proteins are far too
+    short for the matcher to pair, so after a first run a stand-in for its output pairs the first protein of each,
+    newer than both protein files, which the second run keeps: the rest is the real step."""
     genome(d)
-    m = fresh("build_matches", d)
-    m.MIN_LENGTH = 1
+    evo(d, "build", "matches", "--min-length", "1")
+    compare = os.path.join(d, "build", "v0", "compare")
     first = {}
     for slug in ("bonobo", "human"):
-        m.write_proteins(slug)
-        with open(m.proteins_path(slug)) as f:
+        with open(os.path.join(compare, "proteins", slug + ".fa")) as f:
             first[slug] = f.readline()[1:].strip()
-    os.makedirs(os.path.join(m.OUT, "raw"))
-    with open(os.path.join(m.OUT, "raw", "bonobo__human.tsv"), "w") as f:
+    with open(os.path.join(compare, "raw", "bonobo__human.tsv"), "w") as f:
         f.write(
             "\t".join([first["bonobo"], first["human"], "99.5", "40", "45", "50", "0", "50", "50", "0", "50", "52"])
-            + "\n"
         )
-    with mock.patch.object(sys, "argv", ["build_matches.py"]):
-        m.main()
+        f.write("\n")
+    evo(d, "build", "matches", "--min-length", "1")
 
 
 # ----- the "Three kinds of human" step (evo build three): its made-up inputs -----

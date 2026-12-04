@@ -75,7 +75,7 @@ export type Synteny = Infer<typeof syntenySchema>;
 export const storeSchema = obj({ individuals: arr(str), present: record(arr(str)), levels: arr(obj({ path: str, window: int })) });
 export type Store = Infer<typeof storeSchema>;
 
-// ----- matched genes of two organisms, under compare/ (pipeline/build_matches.py, with `evo match`) -----
+// ----- matched genes of two organisms, under compare/ (`evo build matches`) -----
 /** One matched pair: [name_a, chrom_a, start_a, end_a, name_b, chrom_b, start_b, end_b, percent identical, bits]. */
 export const matchSchema = tuple(str, str, int, int, str, str, int, int, int, int);
 export type Match = Infer<typeof matchSchema>;

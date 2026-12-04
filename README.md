@@ -55,7 +55,7 @@ scripts/fetch_reference_genomes.sh          # NCBI RefSeq genomes
 python3 -I pipeline/build_genome.py         # all organisms, or name some: build_genome.py human
 cargo build --release --manifest-path rust/Cargo.toml
 rust/target/release/evo build letters       # the letters the site reads, two bits each (a quarter of the size)
-python3 -I pipeline/build_matches.py        # matched genes of every pair of organisms (slow: uses every core)
+rust/target/release/evo build matches       # matched genes of every pair of organisms (slow: uses every core)
 npm ci && npm run build                     # compile web/src to web/js (or `npm run watch` while editing)
 python3 tools/serve.py                      # http://127.0.0.1:8737
 ```
