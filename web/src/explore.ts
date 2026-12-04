@@ -548,7 +548,7 @@ export function showExplore(view: HTMLElement, params: URLSearchParams): (() => 
     where.textContent = `This picture is ${widthText(W)} wide: about ${times((w * 0.2646 * 1e6) / W)} times life size.`;
     const T = turner(cam.pitch, cam.yaw), cut = cutAt(W, T.turn);
     const base: DrawOptions = { proj: perspective(FOV, aspect, dist * 0.05, dist * 40), dist, depth: 0.6 * W + 100, fog: [1, 1, 1], rot: T.rot, keep: true,
-      at: cam.c, fixed: true, front: cut, minR: 0.9 * npp, fogMax: 0.85 };
+      at: cam.c, fixed: true, small: true, front: cut, minR: 0.9 * npp, fogMax: 0.85 };
     const layer = (alpha: number, o: Partial<DrawOptions>): void => { if (alpha > 0.01) stage.draw({ ...base, alpha, ...o }); };
     stage.draw({ ...base, keep: false });
 

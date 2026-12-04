@@ -76,6 +76,8 @@ export interface DrawOptions {
   at?: readonly [number, number, number] | number[];
   /** The Float32Arrays given never change: upload them once and keep them on the graphics card. */
   fixed?: boolean;
+  /** Beads drawn with fewer facets: for thousands of small dots, where the fine sphere costs far more than it shows. */
+  small?: boolean;
   /** Ranges of items [from, to) to leave out, for beads and for rods. */
   skipBeads?: readonly (readonly [number, number])[]; skipRods?: readonly (readonly [number, number])[];
 }
@@ -107,7 +109,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage | null {
     }
     return { vao, count: verts.length / 3 };
   };
-  const bead = shape(sphere()), stick = shape(rod());
+  const bead = shape(sphere()), pea = shape(sphere(8, 6)), stick = shape(rod());
   const kept = new WeakMap<Float32Array, WebGLBuffer>();
   /** The parts of [0, n) left once the skipped ranges are taken out. */
   const keepRanges = (n: number, skip: readonly (readonly [number, number])[]): [number, number][] => {
@@ -125,7 +127,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage | null {
    * front cuts away what is nearer than that z; alpha fades a whole layer; keep draws over the previous call.
    */
   function draw({ beads = [], rods = [], proj, dist, depth, fog, rot = IDENTITY, minR = 0, front = 1e30, alpha = 1, fogMax = 0.5, keep = false,
-    at = [0, 0, 0], fixed = false, skipBeads = [], skipRods = [] }: DrawOptions): void {
+    at = [0, 0, 0], fixed = false, small = false, skipBeads = [], skipRods = [] }: DrawOptions): void {
     gl.viewport(0, 0, canvas.width, canvas.height);
     if (!keep) { gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
     gl.useProgram(prog);
@@ -135,7 +137,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage | null {
     gl.uniformMatrix3fv(U('uRot'), false, rot); gl.uniform1f(U('uMinR'), minR);
     gl.uniform1f(U('uFront'), front); gl.uniform1f(U('uAlpha'), alpha); gl.uniform1f(U('uFogMax'), fogMax);
     gl.uniform3fv(U('uAt'), at);
-    for (const [items, s, isRod, skip] of [[beads, bead, 0, skipBeads], [rods, stick, 1, skipRods]] as const) {
+    for (const [items, s, isRod, skip] of [[beads, small ? pea : bead, 0, skipBeads], [rods, stick, 1, skipRods]] as const) {
       if (items.length === 0) continue;
       gl.bindVertexArray(s.vao);
       if (fixed && items instanceof Float32Array) {      // a list that never changes gets a buffer of its own, filled once
