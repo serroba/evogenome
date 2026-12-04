@@ -21,10 +21,11 @@ export const JSON_FILES: [RegExp, Schema<unknown>][] = [
   [/^structures\/[^/]+\.json$/, s.structureSchema],
   [/^compare\/index\.json$/, s.compareIndexSchema],
   [/^compare\/[a-z]+__[a-z]+\.json$/, s.comparePairSchema],
+  [/^three\/genome\.json$/, s.threeSchema],
 ];
 export const SEQ = /^[a-z]+\/seq\/[^/]+\.seq$/;
-// Working files of build_matches.py, kept so a rerun only redoes what changed. The site does not read them.
-export const WORK = /^compare\/(raw\/[a-z]+__[a-z]+\.tsv|proteins\/[a-z]+\.fa)$/;
+// Working files of build_matches.py and build_three.py, kept so a rerun only redoes what changed. The site does not read them.
+export const WORK = /^(compare\/(raw\/[a-z]+__[a-z]+\.tsv|proteins\/[a-z]+\.fa)|three\/(raw\/[^/]+\.tsv|chimp\/[^/]+\.bin))$/;
 export const ZARR = /^archaic\/archaic\.zarr\/(.+\/)?(zarr\.json|c\/[\d/]+)$/;
 
 /** Every file under `d`, as paths relative to it with / between parts. */

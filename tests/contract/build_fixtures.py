@@ -32,6 +32,7 @@ import test_build_archaic as ta  # noqa: E402
 import test_build_genome as tg  # noqa: E402
 import test_build_small as tsm  # noqa: E402
 import test_build_structures as tst  # noqa: E402
+import test_build_three as tth  # noqa: E402
 
 
 def genome(d):
@@ -149,7 +150,18 @@ def matches(d):
         m.main()
 
 
-STEPS = [genome, archaic_genes, relatives, synteny, structures, matches]
+def three(d):
+    """The four genomes of one made-up stretch of chromosome 1, through `evo chimp`, `evo three` and the summary."""
+    tth.write_inputs(d)
+    m = ta.fresh("build_three", d)
+    with mock.patch.object(m, "CHROMS", ["1"]), mock.patch.object(sys, "argv", ["build_three.py"]):
+        m.main()
+    # the archaic genes and the human annotation are this step's input, not its output
+    for sub in ("archaic", "human"):
+        shutil.rmtree(os.path.join(d, "build", "v0", sub))
+
+
+STEPS = [genome, archaic_genes, relatives, synteny, structures, matches, three]
 
 
 def main(out):

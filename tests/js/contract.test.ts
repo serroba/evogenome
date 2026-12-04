@@ -121,7 +121,7 @@ test('every pair of organisms compared names genes that are there, at those plac
 });
 
 // The files that describe a build, each of which must say which inputs and which code made it.
-const METADATA = /^([a-z]+\/meta\.json|archaic\/[^/.]+\/index\.json|archaic\/genome\.json|chimp\/synteny\.json|structures\/[^/]+\.json|compare\/index\.json)$/;
+const METADATA = /^([a-z]+\/meta\.json|archaic\/[^/.]+\/index\.json|archaic\/genome\.json|chimp\/synteny\.json|structures\/[^/]+\.json|compare\/index\.json|three\/genome\.json)$/;
 
 test('every metadata file names the exact inputs and code it was built from', () => {
   const described = files.filter((f) => METADATA.test(f));

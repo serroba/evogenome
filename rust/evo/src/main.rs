@@ -5,6 +5,8 @@
 //!   evo zarr archaic COUNTS_DIR OUT.zarr --individuals Altai,Denisova --window N
 //!   evo match A.fa B.fa [--exhaustive]                        > matches.tsv   (reciprocal best hits)
 //!   evo align PROTEIN_A PROTEIN_B                             (one alignment, as JSON)
+//!   gzip -dc hg19.panTro6.net.axt.gz | evo chimp OUTDIR      (one file of chimpanzee letters per chromosome)
+//!   evo three ALTAI DENISOVA PEOPLE MASK CHIMP.bin [--window N] [--sites OUT.tsv]   > patterns.tsv
 //!
 //! Build: cargo build --release --manifest-path rust/Cargo.toml   (binary: rust/target/release/evo)
 
@@ -12,6 +14,7 @@ mod archaic;
 mod gzip;
 mod matches;
 mod protein;
+mod three;
 mod vcf;
 mod zarr;
 
@@ -24,7 +27,9 @@ const USAGE: &str = "usage:
   evo vcf pair B.vcf.gz [--window N]     (VCF text of A on standard input)
   evo zarr archaic COUNTS_DIR OUT.zarr --individuals A,B --window N
   evo match A.fa B.fa [--exhaustive]     (reciprocal best hits between two protein sets)
-  evo align PROTEIN_A PROTEIN_B          (one Smith-Waterman alignment, as JSON)";
+  evo align PROTEIN_A PROTEIN_B          (one Smith-Waterman alignment, as JSON)
+  evo chimp OUTDIR                       (UCSC .axt text on standard input)
+  evo three ALTAI.vcf.gz DENISOVA.vcf.gz PEOPLE.vcf.gz MASK.bed CHIMP.bin [--window N] [--sites OUT.tsv]";
 
 /// Removes `--name value` from args and returns the value.
 fn take_opt(args: &mut Vec<String>, name: &str) -> Option<String> {
@@ -41,6 +46,7 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
         None => vcf::DEFAULT_WINDOW,
     };
     let individuals = take_opt(&mut args, "--individuals");
+    let sites = take_opt(&mut args, "--sites");
     let exhaustive = args.iter().any(|a| a == "--exhaustive");
     args.retain(|a| a != "--exhaustive");
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -52,6 +58,11 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
             let who = individuals.ok_or("--individuals is required")?;
             let who: Vec<&str> = who.split(',').filter(|s| !s.is_empty()).collect();
             archaic::build(Path::new(counts), Path::new(dest), &who, window)
+        }
+        ["chimp", dir] => three::chimp(input, Path::new(dir)),
+        ["three", altai, denisova, people, mask, chimp] => {
+            let files = three::Files { altai, denisova, people, mask, chimp };
+            three::run(&files, window, sites.as_deref().map(Path::new), &mut out)
         }
         ["match", a, b] => matches::run(Path::new(a), Path::new(b), exhaustive, &mut out),
         ["align", a, b] => {
