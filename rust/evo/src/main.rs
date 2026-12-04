@@ -10,15 +10,23 @@
 //!   gzip -dc human_g1k_v37.fasta.gz | evo reference OUTDIR   (one file of reference letters per chromosome)
 //!   gzip -dc A.vcf.gz | evo compact REFDIR OUTDIR            (a compact copy of one archaic genome)  > report.tsv
 //!   evo calls count A.calls --reference DIR [--window N]     (the same as `vcf count`, from a compact copy)
+//!   evo build calls [--force] [--jobs N] [--who Altai,Denisova]   (compact copies of every archaic genome, in
+//!                                                               $EVOGENOME_DATA_DIR; see build_calls.rs)
+//!   evo build three [--force] [--jobs N] [--chroms 1,2,X]        (the "Three kinds of human" chapter; build_three.rs)
 //!   evo calls pair A.calls B.calls --reference DIR [--window N]
 //!
 //! Build: cargo build --release --manifest-path rust/Cargo.toml   (binary: rust/target/release/evo)
 
 mod archaic;
+mod build_calls;
+mod build_three;
 mod calls;
 mod gzip;
+mod hash;
+mod jobs;
 mod matches;
 mod protein;
+mod provenance;
 mod three;
 mod vcf;
 mod zarr;
@@ -39,7 +47,14 @@ const USAGE: &str = "usage:
   evo reference OUTDIR                   (GRCh37 FASTA text on standard input)
   evo compact REFDIR OUTDIR              (one archaic genome's VCF text on standard input)
   evo calls count A.calls --reference DIR [--window N]
-  evo calls pair A.calls B.calls --reference DIR [--window N]";
+  evo calls pair A.calls B.calls --reference DIR [--window N]
+  evo build calls [--force] [--jobs N] [--who Altai,Denisova]   (data in $EVOGENOME_DATA_DIR)
+  evo build three [--force] [--jobs N] [--chroms 1,2,X]          (the chapter Three kinds of human)";
+
+/// Where the data is: $EVOGENOME_DATA_DIR, or the NAS share as the laptop mounts it.
+fn data_dir() -> std::path::PathBuf {
+    std::env::var_os("EVOGENOME_DATA_DIR").map_or_else(|| "/Volumes/home/evogenome-data".into(), std::path::PathBuf::from)
+}
 
 /// Removes `--name value` from args and returns the value.
 fn take_opt(args: &mut Vec<String>, name: &str) -> Option<String> {
@@ -58,8 +73,12 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
     let individuals = take_opt(&mut args, "--individuals");
     let sites = take_opt(&mut args, "--sites");
     let reference = take_opt(&mut args, "--reference");
+    let jobs = take_opt(&mut args, "--jobs");
+    let who = take_opt(&mut args, "--who");
+    let chroms = take_opt(&mut args, "--chroms");
     let exhaustive = args.iter().any(|a| a == "--exhaustive");
-    args.retain(|a| a != "--exhaustive");
+    let force = args.iter().any(|a| a == "--force");
+    args.retain(|a| a != "--exhaustive" && a != "--force");
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let mut out = BufWriter::new(out);
     let result = match args.as_slice() {
@@ -77,6 +96,28 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
             calls::open(a, Some(&mut refs))
                 .and_then(|a| Ok((a, calls::open(b, Some(&mut refs))?)))
                 .and_then(|(a, b)| vcf::pair(a, b, window, &mut out))
+        }
+        ["build", "calls"] => {
+            let mut o = build_calls::Options { force, ..build_calls::Options::default() };
+            if let Some(j) = jobs {
+                o.jobs = j.parse().ok().filter(|&j| j > 0).ok_or("--jobs needs a positive whole number")?;
+            }
+            if let Some(w) = who {
+                o.who = w.split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+            }
+            let data =
+                std::env::var_os("EVOGENOME_DATA_DIR").map_or_else(|| "/Volumes/home/evogenome-data".into(), std::path::PathBuf::from);
+            build_calls::run(&o, &data, &mut out)
+        }
+        ["build", "three"] => {
+            let mut o = build_three::Options { force, ..build_three::Options::default() };
+            if let Some(j) = jobs {
+                o.jobs = j.parse().ok().filter(|&j| j > 0).ok_or("--jobs needs a positive whole number")?;
+            }
+            if let Some(c) = chroms {
+                o.chroms = c.split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+            }
+            build_three::run(&o, &data_dir(), &mut out)
         }
         ["reference", dir] => calls::reference(input, Path::new(dir)),
         ["compact", refdir, dir] => calls::compact(input, Path::new(refdir), Path::new(dir), &mut out),
@@ -150,6 +191,19 @@ mod tests {
         for args in ["", "vcf", "vcf count extra", "zarr archaic only-one"] {
             assert_eq!(go(args, "").unwrap_err(), USAGE, "{args:?}");
         }
+    }
+
+    #[test]
+    fn build_calls_reads_its_options() {
+        assert_eq!(go("build calls --jobs 0", ""), Err("--jobs needs a positive whole number".into()));
+        let d = std::env::temp_dir().join(format!("evo-main-build-{}", std::process::id()));
+        std::env::set_var("EVOGENOME_DATA_DIR", &d);
+        let e = go("build calls --force --jobs 2 --who Altai", "").unwrap_err();
+        assert!(e.contains("human_g1k_v37.fasta.gz"), "{e}");
+        assert_eq!(go("build three --jobs x", ""), Err("--jobs needs a positive whole number".into()));
+        let e = go("build three --force --jobs 1 --chroms 21", "").unwrap_err();
+        assert!(e.contains("hg19.panTro6.net.axt.gz"), "{e}");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

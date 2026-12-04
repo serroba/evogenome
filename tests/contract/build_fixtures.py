@@ -16,6 +16,7 @@ No network, no real data.
 import contextlib
 import gzip
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -32,7 +33,6 @@ import test_build_archaic as ta  # noqa: E402
 import test_build_genome as tg  # noqa: E402
 import test_build_small as tsm  # noqa: E402
 import test_build_structures as tst  # noqa: E402
-import test_build_three as tth  # noqa: E402
 
 
 def genome(d):
@@ -150,12 +150,98 @@ def matches(d):
         m.main()
 
 
+# ----- the "Three kinds of human" step (evo build three): its made-up inputs -----
+GS, GE, H0, SHIFT, CDS, SEQ, REF38 = ta.GS, ta.GE, ta.H0, ta.SHIFT, ta.CDS, ta.SEQ, ta.REF38
+FIRST, LAST = H0 - 5, H0 + 410  # the hg19 positions both archaic genomes have a row for
+OFF_MASK = range(H0 + 301, H0 + 351)  # 1-based positions the strict mask leaves out
+MISMATCH = GS + 70  # where the GRCh38 letters written below disagree with hg19
+
+
+def ref19(pos):
+    """The hg19 letter at a 1-based position: the gene's GRCh38 letters inside it, a fixed pattern outside."""
+    return REF38[pos - H0] if H0 <= pos < H0 + (GE - GS) else "ACGT"[pos % 4]
+
+
+def write_gz(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with gzip.open(path, "wt") as f:
+        f.write(text)
+
+
+def write_inputs(d):
+    """Every raw input of one chromosome, and the build files the gene step reads. Planted letters (hg19):
+    H0-3 Neandertal one copy; H0+10 the chimpanzee differs, all three carry the reference: everyone;
+    H0+20 Neandertal one copy; H0+30 both archaic, both copies; H0+40 both archaic carry the chimpanzee's
+    letter, the reference the newer one: all of us; H0+50 a quarter of living copies: some of us;
+    H0+70 Denisovan (where the two references disagree); H0+100 Denisovan, in the coding part;
+    H0+405 Neandertal one copy, past the gene."""
+    o = ta.other
+    chimp = {pos: ref19(pos) for pos in range(FIRST, LAST + 1)}
+    chimp[H0 + 10] = o(ref19(H0 + 10))
+    chimp[H0 + 40] = o(ref19(H0 + 40))
+    altai, deni = {}, {}
+    planted = [
+        (H0 - 3, altai, "0/1"), (H0 + 20, altai, "0/1"), (H0 + 30, altai, "1/1"), (H0 + 30, deni, "1/1"),
+        (H0 + 40, altai, "1/1"), (H0 + 40, deni, "1/1"), (MISMATCH + SHIFT, deni, "0/1"),
+        (H0 + 100, deni, "1/1"), (H0 + 405, altai, "0/1"),
+    ]  # fmt: skip
+    for pos, who, gt in planted:
+        who[pos] = gt
+    for name, gts in (("Altai", altai), ("Denisova", deni)):
+        lines = []
+        for pos in range(FIRST, LAST + 1):
+            gt = gts.get(pos, "0/0")
+            alt = chimp[pos] if pos == H0 + 40 else (o(ref19(pos)) if gt != "0/0" else ".")
+            lines.append(ta.row(pos, ref19(pos), alt, sample=f"{gt}:20:60"))
+        write_gz(
+            os.path.join(d, "raw", "mpi-eva", "VCF", name, "chr1_mq25_mapab100.vcf.gz"),
+            ta_header() + "\n".join(lines) + "\n",
+        )
+    people = os.path.join(d, "raw", "1000genomes", "phase3")
+    p50 = H0 + 50
+    write_gz(
+        os.path.join(people, "ALL.chr1.phase3_test.genotypes.vcf.gz"),
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        f"1\t{p50}\t.\t{ref19(p50)}\t{o(ref19(p50))}\t100\tPASS\tAC=1;AN=4\tGT\t0|1\t0|0\n"
+        f"1\t{p50 + 1}\t.\t{ref19(p50 + 1)}T\t{ref19(p50 + 1)}\t100\tPASS\tAC=2;AN=4\tGT\t0|1\t0|1\n",
+    )
+    with open(os.path.join(people, "20141020.strict_mask.whole_genome.bed"), "w") as f:
+        f.write(
+            f"chr1\t{FIRST - 1}\t{OFF_MASK[0] - 1}\tstrict\n"
+            f"chr1\t{OFF_MASK[-1]}\t{LAST + 100}\tstrict\nchr2\t0\t10\tstrict\n"
+        )
+    with open(os.path.join(people, "integrated_call_samples_v3.20130502.ALL.panel"), "w") as f:
+        f.write("sample\tpop\tsuper_pop\tgender\nP1\tYRI\tAFR\tfemale\nP2\tGBR\tEUR\tmale\n")
+    human = "".join(ref19(p) for p in range(FIRST, LAST + 1))
+    other = "".join(chimp[p] for p in range(FIRST, LAST + 1))
+    write_gz(
+        os.path.join(d, "raw", "ucsc", "hg19.panTro6", "hg19.panTro6.net.axt.gz"),
+        f"##matrix=test\n0 chr1 {FIRST} {LAST} chr1 1 {LAST - FIRST + 1} + 100\n{human}\n{other}\n\n",
+    )
+    build = os.path.join(d, "build", "v0")
+    os.makedirs(os.path.join(build, "archaic", "Altai"))
+    with open(os.path.join(build, "archaic", "Altai", "index.json"), "w") as f:
+        json.dump({"genes": ["TST"]}, f)
+    with open(os.path.join(build, "archaic", "Altai", "TST.json"), "w") as f:
+        json.dump({"chrom": "1", "start": GS, "end": GE, "hg19_shift": SHIFT}, f)
+    for sub in ("genes", "seq"):
+        os.makedirs(os.path.join(build, "human", sub))
+    with open(os.path.join(build, "human", "genes", "1.json"), "w") as f:
+        json.dump([{"n": "TST", "s": GS, "e": GE, "tx": {"cds": CDS}}], f)
+    seq = list(SEQ)
+    seq[MISMATCH] = ta.other(seq[MISMATCH])
+    with open(os.path.join(build, "human", "seq", "1.seq"), "w") as f:
+        f.write("".join(seq).lower())
+
+
+def ta_header():
+    return "##fileformat=VCFv4.1\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tsample\n"
+
+
 def three(d):
-    """The four genomes of one made-up stretch of chromosome 1, through `evo chimp`, `evo three` and the summary."""
-    tth.write_inputs(d)
-    m = ta.fresh("build_three", d)
-    with mock.patch.object(m, "CHROMS", ["1"]), mock.patch.object(sys, "argv", ["build_three.py"]):
-        m.main()
+    """The four genomes of one made-up stretch of chromosome 1, through `evo build three`."""
+    write_inputs(d)
+    subprocess.run([EVO, "build", "three", "--chroms", "1"], env=dict(os.environ, EVOGENOME_DATA_DIR=d), check=True)
     # the archaic genes and the human annotation are this step's input, not its output
     for sub in ("archaic", "human"):
         shutil.rmtree(os.path.join(d, "build", "v0", sub))
