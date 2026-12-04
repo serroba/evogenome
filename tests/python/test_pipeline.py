@@ -94,39 +94,5 @@ class Superpose(unittest.TestCase):
                 self.assertAlmostEqual(x, y, places=6)
 
 
-class Relatives(unittest.TestCase):
-    def test_genome_wide_numbers(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            counts = os.path.join(tmp, "counts")
-            for d in ("Altai", "Denisova", "Altai_vs_Denisova"):
-                os.makedirs(os.path.join(counts, d))
-            with open(os.path.join(counts, "Altai", "21.tsv"), "w") as f:
-                f.write("21\t9\t1000\t4\t1\n21\t10\t3000\t2\t2\n")  # 4000 letters, 6 one-copy, 3 both-copy
-            with open(os.path.join(counts, "Altai_vs_Denisova", "21.tsv"), "w") as f:
-                f.write("21\t9\t2000\t3.0\t4.0\t2.50\t1\t2\n")
-            os.makedirs(os.path.join(tmp, "build", "v0", "archaic"))
-            r = fresh("build_relatives", tmp)
-            with open(os.devnull, "w") as quiet:
-                stdout, sys.stdout = sys.stdout, quiet
-                try:
-                    r.main(counts)
-                finally:
-                    sys.stdout = stdout
-            with open(os.path.join(tmp, "build", "v0", "archaic", "genome.json")) as f:
-                out = json.load(f)
-        a = out["individuals"]["Altai"]
-        self.assertEqual(
-            (a["chromosomes_done"], a["confident_letters"], a["one_copy"], a["both_copies"]), (1, 4000, 6, 3)
-        )
-        self.assertEqual(a["per_1000_vs_reference"], round(1000 * (3 + 6 / 2) / 4000, 3))
-        self.assertEqual(a["own_copies_differ_per_1000"], 1.5)
-        self.assertNotIn("Denisova", out["individuals"], "an empty folder is not an individual")
-        p = out["pairs"]["Altai_vs_Denisova"]
-        self.assertEqual(
-            p["per_1000"], {"Altai_vs_reference": 1.5, "Denisova_vs_reference": 2.0, "Altai_vs_Denisova": 1.25}
-        )
-        self.assertEqual(p["own_copies_differ_per_1000"], {"Altai": 0.5, "Denisova": 1.0})
-
-
 if __name__ == "__main__":
     unittest.main()

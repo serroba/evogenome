@@ -15,6 +15,7 @@ No network, no real data.
 
 import contextlib
 import gzip
+import importlib
 import io
 import json
 import os
@@ -31,7 +32,6 @@ EVO = os.path.join(ROOT, "rust", "target", "release", "evo")
 
 import test_build_archaic as ta  # noqa: E402
 import test_build_genome as tg  # noqa: E402
-import test_build_small as tsm  # noqa: E402
 import test_build_structures as tst  # noqa: E402
 
 
@@ -82,6 +82,21 @@ def archaic_genes(d):
     shutil.rmtree(os.path.join(d, "build", "v0", "human"))
 
 
+def fresh(module, data_dir):
+    """Import a pipeline module with EVOGENOME_DATA_DIR pointing at data_dir (it is read at import)."""
+    os.environ["EVOGENOME_DATA_DIR"] = data_dir
+    sys.modules.pop(module, None)
+    return importlib.import_module(module)
+
+
+def evo(data_dir, *args):
+    """Run one `evo` command on the data under data_dir."""
+    if not os.path.exists(EVO):
+        sys.exit(f"missing {EVO}: cargo build --release --manifest-path rust/Cargo.toml")
+    env = dict(os.environ, EVOGENOME_DATA_DIR=data_dir)
+    subprocess.run([EVO, *args], env=env, check=True, stdout=subprocess.DEVNULL)
+
+
 def counts(d):
     """Window counts in the layout `evo vcf count` and `evo vcf pair` write, for two individuals."""
     c = os.path.join(d, "counts")
@@ -101,15 +116,9 @@ def counts(d):
 def relatives(d):
     c = counts(d)
     os.makedirs(os.path.join(d, "build", "v0", "archaic"))
-    tsm.run_main(os.path.join(ROOT, "pipeline", "build_relatives.py"), c)
+    evo(d, "build", "relatives", c)
     store = os.path.join(d, "build", "v0", "archaic", "archaic.zarr")
-    if not os.path.exists(EVO):
-        sys.exit(f"missing {EVO}: cargo build --release --manifest-path rust/Cargo.toml")
-    subprocess.run(
-        [EVO, "zarr", "archaic", c, store, "--individuals", "Altai,Denisova", "--window", "1000000"],
-        check=True,
-        stdout=subprocess.DEVNULL,
-    )
+    evo(d, "zarr", "archaic", c, store, "--individuals", "Altai,Denisova", "--window", "1000000")
 
 
 AXT = """##matrix=axtChain 16 90,-330
@@ -133,9 +142,7 @@ def synteny(d, text=AXT):
     os.makedirs(os.path.dirname(path))
     with gzip.open(path, "wt") as f:
         f.write(text)
-    subprocess.run(
-        [EVO, "build", "synteny"], env=dict(os.environ, EVOGENOME_DATA_DIR=d), check=True, stdout=subprocess.DEVNULL
-    )
+    evo(d, "build", "synteny")
 
 
 def structures(d):
@@ -152,7 +159,7 @@ def matches(d):
     """The tiny genomes again, then their matched genes. Their proteins are far too short for `evo match` to
     pair, so a stand-in for its output pairs the first protein of each: the rest is the real step."""
     genome(d)
-    m = tsm.fresh("build_matches", d)
+    m = fresh("build_matches", d)
     m.MIN_LENGTH = 1
     first = {}
     for slug in ("bonobo", "human"):
@@ -260,7 +267,7 @@ def ta_header():
 def three(d):
     """The four genomes of one made-up stretch of chromosome 1, through `evo build three`."""
     write_inputs(d)
-    subprocess.run([EVO, "build", "three", "--chroms", "1"], env=dict(os.environ, EVOGENOME_DATA_DIR=d), check=True)
+    evo(d, "build", "three", "--chroms", "1")
     # the archaic genes and the human annotation are this step's input, not its output
     for sub in ("archaic", "human"):
         shutil.rmtree(os.path.join(d, "build", "v0", sub))
@@ -280,8 +287,7 @@ def main(out):
 
 def letters(out):
     """The two-bit letters the site reads, packed from every .seq under out by `evo build letters`."""
-    env = dict(os.environ, EVOGENOME_DATA_DIR=out)
-    subprocess.run([EVO, "build", "letters"], env=env, check=True, stdout=subprocess.DEVNULL)
+    evo(out, "build", "letters")
 
 
 if __name__ == "__main__":

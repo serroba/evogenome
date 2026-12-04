@@ -16,11 +16,13 @@
 //!   evo calls pair A.calls B.calls --reference DIR [--window N]
 //!   evo build letters [--force] [--jobs N]                     (two-bit copies of every genome's letters; letters.rs)
 //!   evo build synteny [AXT]                                    (chimpanzee chromosome per human stretch; build_synteny.rs)
+//!   evo build relatives [COUNTS_DIR]                           (genome-wide archaic numbers; build_relatives.rs)
 //!
 //! Build: cargo build --release --manifest-path rust/Cargo.toml   (binary: rust/target/release/evo)
 
 mod archaic;
 mod build_calls;
+mod build_relatives;
 mod build_synteny;
 mod build_three;
 mod calls;
@@ -55,7 +57,8 @@ const USAGE: &str = "usage:
   evo build calls [--force] [--jobs N] [--who Altai,Denisova]   (data in $EVOGENOME_DATA_DIR)
   evo build three [--force] [--jobs N] [--chroms 1,2,X]          (the chapter Three kinds of human)
   evo build letters [--force] [--jobs N]                         (two-bit copies of every genome's letters)
-  evo build synteny [AXT]                (UCSC's hg19.panTro6 net in $EVOGENOME_DATA_DIR, or the file named)";
+  evo build synteny [AXT]                (UCSC's hg19.panTro6 net in $EVOGENOME_DATA_DIR, or the file named)
+  evo build relatives [COUNTS_DIR]       (the archaic counts in $EVOGENOME_DATA_DIR, or the folder named)";
 
 /// Where the data is: $EVOGENOME_DATA_DIR, or the NAS share as the laptop mounts it.
 fn data_dir() -> std::path::PathBuf {
@@ -132,6 +135,8 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
         }
         ["build", "synteny"] => build_synteny::run(None, &data_dir(), &mut out),
         ["build", "synteny", axt] => build_synteny::run(Some(Path::new(axt)), &data_dir(), &mut out),
+        ["build", "relatives"] => build_relatives::run(None, &data_dir(), &mut out),
+        ["build", "relatives", counts] => build_relatives::run(Some(Path::new(counts)), &data_dir(), &mut out),
         ["reference", dir] => calls::reference(input, Path::new(dir)),
         ["compact", refdir, dir] => calls::compact(input, Path::new(refdir), Path::new(dir), &mut out),
         ["zarr", "archaic", counts, dest] => {
@@ -225,6 +230,10 @@ mod tests {
         let axt = d.join("a.axt");
         std::fs::write(&axt, "0 chr21 1 10 chr21 1 10 + 1\n").unwrap();
         assert!(go(&format!("build synteny {}", axt.display()), "").unwrap().contains("1 human chromosomes"));
+        assert!(go("build relatives", "").is_err(), "no counts yet");
+        std::fs::create_dir_all(d.join("counts/Altai")).unwrap();
+        std::fs::write(d.join("counts/Altai/21.tsv"), "21\t0\t100\t1\t0\n").unwrap();
+        assert!(go(&format!("build relatives {}", d.join("counts").display()), "").unwrap().contains("Altai: 1 chromosomes"));
         let _ = std::fs::remove_dir_all(&d);
     }
 

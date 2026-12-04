@@ -35,7 +35,7 @@ sys.path.insert(0, HERE)
 import build_fixtures as bf  # noqa: E402
 import build_genome as bg  # noqa: E402  (only its pure translate())
 
-ta, tg, tsm = bf.ta, bf.tg, bf.tsm
+ta, tg = bf.ta, bf.tg
 JOIN = 113_602_928  # web/src/relatives.ts: the first letter after the chromosome 2 join, from 0
 CHR2_LENGTH = 242_193_529
 SHIFT = 10_000  # made-up hg19 position = GRCh38 position + SHIFT
