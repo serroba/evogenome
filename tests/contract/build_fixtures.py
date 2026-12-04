@@ -112,11 +112,30 @@ def relatives(d):
     )
 
 
-def synteny(d):
-    path = os.path.join(d, "a.net.axt.gz")
+AXT = """##matrix=axtChain 16 90,-330
+0 chr2 999001 1001000 chr2A 5 2004 + 1000
+ACGT
+ACGT
+
+1 chr2 1500001 1500500 chr2B 1 500 - 100
+ACGT
+ACGT
+
+2 chr1 1 3000000 chr1 1 3000000 + 5000
+ACGT
+ACGT
+"""
+
+
+def synteny(d, text=AXT):
+    """Which chimpanzee chromosome matches each stretch of the human ones, through `evo build synteny`."""
+    path = os.path.join(d, "raw", "ucsc", "hg19.panTro6", "hg19.panTro6.net.axt.gz")
+    os.makedirs(os.path.dirname(path))
     with gzip.open(path, "wt") as f:
-        f.write(tsm.AXT)
-    tsm.run_main(os.path.join(ROOT, "pipeline", "build_synteny.py"), path)
+        f.write(text)
+    subprocess.run(
+        [EVO, "build", "synteny"], env=dict(os.environ, EVOGENOME_DATA_DIR=d), check=True, stdout=subprocess.DEVNULL
+    )
 
 
 def structures(d):

@@ -15,11 +15,13 @@
 //!   evo build three [--force] [--jobs N] [--chroms 1,2,X]        (the "Three kinds of human" chapter; build_three.rs)
 //!   evo calls pair A.calls B.calls --reference DIR [--window N]
 //!   evo build letters [--force] [--jobs N]                     (two-bit copies of every genome's letters; letters.rs)
+//!   evo build synteny [AXT]                                    (chimpanzee chromosome per human stretch; build_synteny.rs)
 //!
 //! Build: cargo build --release --manifest-path rust/Cargo.toml   (binary: rust/target/release/evo)
 
 mod archaic;
 mod build_calls;
+mod build_synteny;
 mod build_three;
 mod calls;
 mod gzip;
@@ -52,7 +54,8 @@ const USAGE: &str = "usage:
   evo calls pair A.calls B.calls --reference DIR [--window N]
   evo build calls [--force] [--jobs N] [--who Altai,Denisova]   (data in $EVOGENOME_DATA_DIR)
   evo build three [--force] [--jobs N] [--chroms 1,2,X]          (the chapter Three kinds of human)
-  evo build letters [--force] [--jobs N]                         (two-bit copies of every genome's letters)";
+  evo build letters [--force] [--jobs N]                         (two-bit copies of every genome's letters)
+  evo build synteny [AXT]                (UCSC's hg19.panTro6 net in $EVOGENOME_DATA_DIR, or the file named)";
 
 /// Where the data is: $EVOGENOME_DATA_DIR, or the NAS share as the laptop mounts it.
 fn data_dir() -> std::path::PathBuf {
@@ -127,6 +130,8 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
             }
             letters::run(&o, &data_dir(), &mut out)
         }
+        ["build", "synteny"] => build_synteny::run(None, &data_dir(), &mut out),
+        ["build", "synteny", axt] => build_synteny::run(Some(Path::new(axt)), &data_dir(), &mut out),
         ["reference", dir] => calls::reference(input, Path::new(dir)),
         ["compact", refdir, dir] => calls::compact(input, Path::new(refdir), Path::new(dir), &mut out),
         ["zarr", "archaic", counts, dest] => {
@@ -216,6 +221,10 @@ mod tests {
         std::fs::create_dir_all(d.join("build/v0/human/seq")).unwrap();
         std::fs::write(d.join("build/v0/human/seq/1.seq"), "ACGTN").unwrap();
         assert!(go("build letters", "").unwrap().contains("1 files packed"));
+        assert!(go("build synteny", "").unwrap_err().contains("hg19.panTro6.net.axt.gz: no such file"));
+        let axt = d.join("a.axt");
+        std::fs::write(&axt, "0 chr21 1 10 chr21 1 10 + 1\n").unwrap();
+        assert!(go(&format!("build synteny {}", axt.display()), "").unwrap().contains("1 human chromosomes"));
         let _ = std::fs::remove_dir_all(&d);
     }
 

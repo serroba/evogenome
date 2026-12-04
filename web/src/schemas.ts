@@ -62,7 +62,7 @@ export const structureSchema = obj({
   hemes: arr(obj({ chain: str, fe: v3, normal: v3 })),
 });
 
-// ----- the files the relatives chapter reads: pipeline/build_relatives.py, build_synteny.py, and `evo zarr archaic` -----
+// ----- the files the relatives chapter reads: pipeline/build_relatives.py, `evo build synteny` and `evo zarr archaic` -----
 export const genomeSchema = obj({
   individuals: record(obj({ chromosomes_done: int, confident_letters: int, per_1000_vs_reference: num, own_copies_differ_per_1000: num })),
 });

@@ -252,7 +252,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
   // ----- data -----
   let genome: Genome | null = null; const genes = new Map<string, GeneView | null>();
   void data.optionalJson('archaic/genome.json', genomeSchema).then((g) => { genome = g; dirty = true; if (kindNow() === 'wall' || kindNow() === 'map') showStep(step); });
-  // Which chimpanzee chromosome matches each million letters of ours (pipeline/build_synteny.py), and the letters at the join.
+  // Which chimpanzee chromosome matches each million letters of ours (`evo build synteny`), and the letters at the join.
   let synteny: Synteny | null | undefined;
   void data.optionalJson('chimp/synteny.json', syntenySchema).then((d) => { synteny = d; dirty = true; if (kindNow() === 'count' || kindNow() === 'align') showStep(step); });
   let joinSeq: string | null | false | undefined;

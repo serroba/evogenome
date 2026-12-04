@@ -66,6 +66,8 @@ arguments lists them): `evo build three` makes the "Three kinds of human" chapte
 1000 Genomes and the chimpanzee alignment. Run `evo build calls` once before it: it reads each archaic genome's VCF
 (about 50 GB each) a last time and keeps a compact copy, about 50 MB, which `evo build three` then reads instead,
 with the same result. 1000 Genomes (about 15 GB) is still read in full, so a rebuild over a network share is slow.
+`evo build synteny` reads the same chimpanzee alignment for the relatives chapter: which chimpanzee chromosome
+matches each million letters of every human one.
 
 `evo build letters` packs each chromosome's one-byte letters (`<organism>/seq/<chrom>.seq`, written by
 `build_genome.py`) into `<chrom>.seq2`, two bits a letter with a short list of everything that is not A, C, G or T,

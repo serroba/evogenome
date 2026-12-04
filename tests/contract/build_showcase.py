@@ -20,7 +20,6 @@ JSON here against the site's schemas, as the contract test does for the fixtures
 """
 
 import contextlib
-import gzip
 import io
 import os
 import random
@@ -182,10 +181,7 @@ def synteny(d):
     """Human chromosome 2 against chimpanzee 2A then 2B, a million letters each, and chromosome 1 against 1."""
     blocks = [("chr2", 1, 1_000_000, "chr2A"), ("chr2", 1_000_001, 2_000_000, "chr2B"), ("chr1", 1, 3_000_000, "chr1")]
     text = "".join(f"{i} {h} {s} {e} {c} 1 {e - s + 1} + 100\nACGT\nACGT\n\n" for i, (h, s, e, c) in enumerate(blocks))
-    path = os.path.join(d, "a.net.axt.gz")
-    with gzip.open(path, "wt") as f:
-        f.write(text)
-    tsm.run_main(os.path.join(bf.ROOT, "pipeline", "build_synteny.py"), path)
+    bf.synteny(d, text)
 
 
 def join(out):

@@ -1,10 +1,9 @@
-"""Tests for the small pipeline scripts' command lines: build_synteny.py and build_relatives.py.
+"""Tests for the small pipeline scripts' command lines: build_relatives.py.
 
 Run: python3 -I -m unittest discover -s tests/python
 """
 
 import contextlib
-import gzip
 import importlib
 import io
 import json
@@ -17,29 +16,6 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PIPELINE = os.path.join(ROOT, "pipeline")
 sys.path.insert(0, PIPELINE)
-
-AXT = """##matrix=axtChain 16 90,-330
-##gapPenalties=axtChain O=400 E=30
-0 chr2 999001 1001000 chr2A 5 2004 + 1000
-ACGT
-ACGT
-
-1 chr2 1500001 1500500 chr2B 1 500 - 100
-ACGT
-ACGT
-
-2 chr1 1 3000000 chr1 1 3000000 + 5000
-ACGT
-ACGT
-
-3 chrX 10 20 chrM 1 10 + 1
-ACGT
-ACGT
-
-4 chr6_cox_hap2 1 50 chr6 1 50 + 1
-ACGT
-ACGT
-"""
 
 
 def fresh(module, data_dir):
@@ -59,49 +35,6 @@ def run_main(script, *args):
     finally:
         sys.argv = argv
     return out.getvalue()
-
-
-class Synteny(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        os.environ["EVOGENOME_DATA_DIR"] = self.tmp.name
-
-    def check(self, out):
-        self.assertEqual(out["window"], 1_000_000)
-        self.assertEqual((out["human"], out["chimp"]), ("hg19/GRCh37", "panTro6 (Clint_PTRv2)"))
-        self.assertIn("hg19.panTro6", out["source"])
-        c = out["chromosomes"]
-        self.assertEqual(sorted(c), ["1", "2"], "chrX matched only mitochondria; haplotype pieces are skipped")
-        self.assertEqual(c["2"]["bins"], [[["2A", 1000]], [["2A", 1000], ["2B", 500]]])
-        self.assertEqual(c["2"]["totals"], {"2A": 2000, "2B": 500})
-        self.assertEqual(c["1"]["windows"], 3)
-        self.assertEqual(c["1"]["bins"], [[["1", 1_000_000]]] * 3)
-
-    def test_main_reads_a_gzipped_alignment(self):
-        path = os.path.join(self.tmp.name, "a.net.axt.gz")
-        with gzip.open(path, "wt") as f:
-            f.write(AXT)
-        printed = run_main(os.path.join(PIPELINE, "build_synteny.py"), path)
-        dest = os.path.join(self.tmp.name, "build", "v0", "chimp", "synteny.json")
-        self.assertIn("2 human chromosomes", printed)
-        with open(dest) as f:
-            self.check(json.load(f))
-
-    def test_main_reads_a_plain_alignment_too(self):
-        path = os.path.join(self.tmp.name, "a.net.axt")
-        with open(path, "w") as f:
-            f.write(AXT)
-        s = fresh("build_synteny", self.tmp.name)
-        with contextlib.redirect_stdout(io.StringIO()):
-            s.main(path)
-        with open(os.path.join(self.tmp.name, "build", "v0", "chimp", "synteny.json")) as f:
-            self.check(json.load(f))
-
-    def test_without_one_argument_it_prints_its_usage(self):
-        with self.assertRaises(SystemExit) as e:
-            run_main(os.path.join(PIPELINE, "build_synteny.py"))
-        self.assertIn("Usage:", str(e.exception.code))
 
 
 class Relatives(unittest.TestCase):

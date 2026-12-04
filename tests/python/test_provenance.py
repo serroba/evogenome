@@ -92,15 +92,15 @@ class Inputs(unittest.TestCase):
 
 class Code(unittest.TestCase):
     def test_the_script_is_named_and_hashed(self):
-        script = os.path.join(ROOT, "pipeline", "build_synteny.py")
+        script = os.path.join(ROOT, "pipeline", "provenance.py")
         with open(script, "rb") as f:
             want = hashlib.sha256(f.read()).hexdigest()
         c = provenance.code_record(script)
-        self.assertEqual((c["script"], c["sha256"]), ("pipeline/build_synteny.py", want))
+        self.assertEqual((c["script"], c["sha256"]), ("pipeline/provenance.py", want))
 
     def test_without_git_the_hash_still_identifies_the_code(self):
         with mock.patch.object(subprocess, "run", side_effect=FileNotFoundError("git")):
-            c = provenance.code_record(os.path.join(ROOT, "pipeline", "build_synteny.py"))
+            c = provenance.code_record(os.path.join(ROOT, "pipeline", "provenance.py"))
         self.assertEqual((c["git"], c["git_dirty"]), (None, None))
         self.assertEqual(len(c["sha256"]), 64)
 
@@ -110,7 +110,7 @@ class Code(unittest.TestCase):
             return subprocess.CompletedProcess(args, 0, out, b"")
 
         with mock.patch.object(subprocess, "run", side_effect=fake):
-            c = provenance.code_record(os.path.join(ROOT, "pipeline", "build_synteny.py"))
+            c = provenance.code_record(os.path.join(ROOT, "pipeline", "provenance.py"))
         self.assertEqual((c["git"], c["git_dirty"]), (None, None))
 
     def test_in_this_repository_the_commit_and_any_local_changes_are_recorded(self):
@@ -119,7 +119,7 @@ class Code(unittest.TestCase):
             return subprocess.CompletedProcess(args, 0, next(v for k, v in out.items() if k in args).encode(), b"")
 
         with mock.patch.object(subprocess, "run", side_effect=fake):
-            c = provenance.code_record(os.path.join(ROOT, "pipeline", "build_synteny.py"))
+            c = provenance.code_record(os.path.join(ROOT, "pipeline", "provenance.py"))
         self.assertEqual((c["git"], c["git_dirty"]), ("0123abcd", True))
 
     def test_a_failing_git_command_counts_as_unknown(self):
