@@ -110,6 +110,21 @@ pub fn unpack(file: &[u8]) -> io::Result<Vec<u8>> {
     Ok(out)
 }
 
+/// A chromosome's letters from <seqdir>/<name>.seq2, or from the one-byte <name>.seq when the .seq2 is missing or
+/// older than it.
+pub fn read(seqdir: &Path, name: &str) -> io::Result<Vec<u8>> {
+    let (one, two) = (seqdir.join(format!("{name}.seq")), seqdir.join(format!("{name}.seq2")));
+    let made = |f: &Path| fs::metadata(f).and_then(|m| m.modified()).ok();
+    let packed_is_current = two.exists() && (!one.exists() || made(&two) >= made(&one));
+    let path = if packed_is_current { &two } else { &one };
+    let bytes = fs::read(path).map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))?;
+    if packed_is_current {
+        unpack(&bytes).map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))
+    } else {
+        Ok(bytes)
+    }
+}
+
 /// Writes `bytes` to `path`, skipping blocks of zeros so they take no disk space where the file system allows
 /// (a long stretch of N packs to zeros).
 fn write_sparse(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -272,6 +287,16 @@ mod tests {
         assert!(String::from_utf8(forced).unwrap().contains("4 files packed"));
 
         assert!(run(&Options::default(), &d.join("nowhere"), &mut Vec::new()).is_err());
+
+        let seq = build.join("human/seq");
+        assert_eq!(read(&seq, "MT").unwrap(), b"GATTACA", "from the .seq2");
+        fs::write(seq.join("MT.seq"), b"CAT").unwrap(); // newer than its .seq2
+        assert_eq!(read(&seq, "MT").unwrap(), b"CAT", "the .seq2 is out of date: the .seq");
+        fs::remove_file(seq.join("MT.seq")).unwrap();
+        assert_eq!(read(&seq, "MT").unwrap(), b"GATTACA", "only the .seq2");
+        fs::write(seq.join("bad.seq2"), b"not packed").unwrap();
+        assert!(read(&seq, "bad").unwrap_err().to_string().contains("bad.seq2"));
+        assert!(read(&seq, "none").is_err());
         fs::remove_dir_all(&d).unwrap();
     }
 }

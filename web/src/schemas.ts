@@ -41,7 +41,7 @@ export const geneSchema = obj({
 });
 export type Gene = Infer<typeof geneSchema>;
 
-// ----- the files pipeline/build_archaic.py writes, one folder per ancient individual -----
+// ----- the files `evo build archaic` writes, one folder per ancient individual -----
 export const archaicIndexSchema = obj({ id: str, label: str, note: str, citation: str, genes: arr(str), reference: str, source: str, terms: str });
 export type ArchaicIndex = Infer<typeof archaicIndexSchema>;
 export const variantSchema = obj({ p: int, ref: str, a: str, b: str, dp: int, gq: int, cds: optional(bool) });
@@ -79,7 +79,7 @@ export type Synteny = Infer<typeof syntenySchema>;
 export const storeSchema = obj({ individuals: arr(str), present: record(arr(str)), levels: arr(obj({ path: str, window: int })) });
 export type Store = Infer<typeof storeSchema>;
 
-// ----- matched genes of two organisms, under compare/ (pipeline/build_matches.py, with `evo match`) -----
+// ----- matched genes of two organisms, under compare/ (`evo build matches`) -----
 /** One matched pair: [name_a, chrom_a, start_a, end_a, name_b, chrom_b, start_b, end_b, percent identical, bits]. */
 export const matchSchema = tuple(str, str, int, int, str, str, int, int, int, int);
 export type Match = Infer<typeof matchSchema>;

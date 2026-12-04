@@ -18,16 +18,21 @@
 //!   evo build synteny [AXT]                                    (chimpanzee chromosome per human stretch; build_synteny.rs)
 //!   evo build relatives [COUNTS_DIR]                           (genome-wide archaic numbers; build_relatives.rs)
 //!   evo build structures ID... [--onto REF]                    (3D protein structures; build_structures.rs)
+//!   evo build matches [--force] [--min-length N]               (the "Compare two" chapter; build_matches.rs)
+//!   evo build archaic [WHO] [--genes FILE]                     (an archaic genome gene by gene; build_archaic.rs)
 //!
 //! Build: cargo build --release --manifest-path rust/Cargo.toml   (binary: rust/target/release/evo)
 
 mod archaic;
+mod build_archaic;
 mod build_calls;
+mod build_matches;
 mod build_relatives;
 mod build_structures;
 mod build_synteny;
 mod build_three;
 mod calls;
+mod genetics;
 mod gzip;
 mod hash;
 mod jobs;
@@ -61,7 +66,9 @@ const USAGE: &str = "usage:
   evo build letters [--force] [--jobs N]                         (two-bit copies of every genome's letters)
   evo build synteny [AXT]                (UCSC's hg19.panTro6 net in $EVOGENOME_DATA_DIR, or the file named)
   evo build relatives [COUNTS_DIR]       (the archaic counts in $EVOGENOME_DATA_DIR, or the folder named)
-  evo build structures ID... [--onto REF]   (Protein Data Bank files in $EVOGENOME_DATA_DIR/raw/pdb)";
+  evo build structures ID... [--onto REF]   (Protein Data Bank files in $EVOGENOME_DATA_DIR/raw/pdb)
+  evo build matches [--force] [--min-length N]   (matched genes of every pair of organisms built)
+  evo build archaic [Altai|Denisova|Vindija33.19] [--genes FILE]   (archaic differences in a few genes)";
 
 /// Where the data is: $EVOGENOME_DATA_DIR, or the NAS share as the laptop mounts it.
 fn data_dir() -> std::path::PathBuf {
@@ -89,6 +96,8 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
     let who = take_opt(&mut args, "--who");
     let chroms = take_opt(&mut args, "--chroms");
     let onto = take_opt(&mut args, "--onto");
+    let min_length = take_opt(&mut args, "--min-length");
+    let genes = take_opt(&mut args, "--genes");
     let exhaustive = args.iter().any(|a| a == "--exhaustive");
     let force = args.iter().any(|a| a == "--force");
     args.retain(|a| a != "--exhaustive" && a != "--force");
@@ -139,8 +148,22 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
         }
         ["build", "synteny"] => build_synteny::run(None, &data_dir(), &mut out),
         ["build", "synteny", axt] => build_synteny::run(Some(Path::new(axt)), &data_dir(), &mut out),
+        ["build", "matches"] => {
+            let mut o = build_matches::Options { force, ..build_matches::Options::default() };
+            if let Some(n) = min_length {
+                o.min_length = n.parse().map_err(|_| "--min-length needs a whole number")?;
+            }
+            build_matches::run(&o, &data_dir(), &mut out)
+        }
         ["build", "structures", ids @ ..] if !ids.is_empty() => {
             ids.iter().try_for_each(|id| build_structures::build(id, onto.as_deref(), &data_dir(), &mut out))
+        }
+        ["build", "archaic", rest @ ..] if rest.len() <= 1 => {
+            let list = match &genes {
+                Some(f) => build_archaic::read_genes(Path::new(f)),
+                None => Ok(build_archaic::default_genes()),
+            };
+            list.and_then(|g| build_archaic::run(rest.first().copied().unwrap_or("Altai"), &g, &data_dir(), &mut out))
         }
         ["build", "relatives"] => build_relatives::run(None, &data_dir(), &mut out),
         ["build", "relatives", counts] => build_relatives::run(Some(Path::new(counts)), &data_dir(), &mut out),
@@ -243,6 +266,8 @@ mod tests {
         assert!(go(&format!("build relatives {}", d.join("counts").display()), "").unwrap().contains("Altai: 1 chromosomes"));
         assert_eq!(go("build structures", "").unwrap_err(), USAGE, "no ids");
         assert!(go("build structures 2HHB --onto 1ABC", "").unwrap_err().contains("2HHB.pdb"));
+        assert_eq!(go("build matches --min-length x", ""), Err("--min-length needs a whole number".into()));
+        assert!(go("build matches --force --min-length 1", "").unwrap().contains("== proteins: {}"), "no organisms yet");
         let _ = std::fs::remove_dir_all(&d);
     }
 

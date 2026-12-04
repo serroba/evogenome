@@ -55,12 +55,12 @@ scripts/fetch_reference_genomes.sh          # NCBI RefSeq genomes
 python3 -I pipeline/build_genome.py         # all organisms, or name some: build_genome.py human
 cargo build --release --manifest-path rust/Cargo.toml
 rust/target/release/evo build letters       # the letters the site reads, two bits each (a quarter of the size)
-python3 -I pipeline/build_matches.py        # matched genes of every pair of organisms (slow: uses every core)
+rust/target/release/evo build matches       # matched genes of every pair of organisms (slow: uses every core)
 npm ci && npm run build                     # compile web/src to web/js (or `npm run watch` while editing)
 python3 tools/serve.py                      # http://127.0.0.1:8737
 ```
 
-The other `scripts/fetch_*.sh` and `pipeline/build_*.py` files build the protein and archaic-genome chapters;
+The other `scripts/fetch_*.sh` files fetch the data of the protein and archaic-genome chapters;
 each explains its own usage at the top. The steps already moved to Rust are commands of `evo` (`evo` with no
 arguments lists them): `evo build three` makes the "Three kinds of human" chapter from the archaic genomes,
 1000 Genomes and the chimpanzee alignment. Run `evo build calls` once before it: it reads each archaic genome's VCF
@@ -71,6 +71,9 @@ matches each million letters of every human one. `evo build relatives` turns the
 count` and `evo vcf pair`, in `build/v0/archaic/counts/w1m`) into the chapter's genome-wide numbers.
 `evo build structures 2HHB` and `evo build structures 2HBS --onto 2HHB` make the 3D haemoglobins of the protein
 chapter from Protein Data Bank files, the sickle-cell one laid onto the normal one.
+`evo build archaic Altai` (or `Denisova`, `Vindija33.19`) reads a few genes of an archaic genome through the VCF's
+tabix index, finds each gene's hg19 to GRCh38 shift from the letters themselves, and writes its differences from
+the human reference to `build/v0/archaic/<who>/`.
 
 `evo build letters` packs each chromosome's one-byte letters (`<organism>/seq/<chrom>.seq`, written by
 `build_genome.py`) into `<chrom>.seq2`, two bits a letter with a short list of everything that is not A, C, G or T,
