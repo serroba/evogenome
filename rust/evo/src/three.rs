@@ -26,11 +26,11 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, BufReader, Read, Write};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
 
-use crate::vcf::{self, Row, MIN_GQ};
+use crate::calls::{self, References};
+use crate::vcf::{self, Input, Row, MIN_GQ};
 
 pub const PATTERNS: usize = 27;
 pub const SUMS: usize = 9;
@@ -39,47 +39,6 @@ const MAX_POS: u64 = 260_000_000;
 
 fn invalid(msg: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, msg.into())
-}
-
-/// A file being read, through `gzip -dc` when its name ends in .gz.
-struct Input {
-    reader: Box<dyn BufRead>,
-    child: Option<Child>,
-    path: String,
-    ended: bool,
-}
-
-impl Input {
-    fn open(path: &str) -> io::Result<Input> {
-        let (reader, child): (Box<dyn BufRead>, _) = if path.ends_with(".gz") {
-            let mut child = Command::new("gzip").args(["-dc", path]).stdout(Stdio::piped()).spawn()?;
-            let out = child.stdout.take().expect("piped stdout");
-            (Box::new(BufReader::with_capacity(1 << 20, out)), Some(child))
-        } else {
-            (Box::new(BufReader::with_capacity(1 << 20, fs::File::open(path)?)), None)
-        };
-        Ok(Input { reader, child, path: path.into(), ended: false })
-    }
-
-    fn line(&mut self, buf: &mut Vec<u8>) -> io::Result<bool> {
-        let more = vcf::next_line(&mut self.reader, buf)?;
-        self.ended |= !more;
-        Ok(more)
-    }
-
-    /// Stops reading. A file read to its end must have been decompressed without error; one left early may see
-    /// gzip stop on a broken pipe, which is expected.
-    fn finish(self) -> io::Result<()> {
-        let Input { reader, child, path, ended } = self;
-        drop(reader);
-        if let Some(mut c) = child {
-            let status = c.wait()?;
-            if ended && !status.success() {
-                return Err(io::Error::other(format!("gzip -dc {path} failed ({status})")));
-            }
-        }
-        Ok(())
-    }
 }
 
 // ---------- the chimpanzee letters ----------
@@ -197,7 +156,7 @@ fn parse_people(line: &[u8]) -> Option<PeopleRow> {
 }
 
 struct People {
-    input: Input,
+    input: Input<'static>,
     line: Vec<u8>,
     next: Option<PeopleRow>,
 }
@@ -371,49 +330,47 @@ pub(crate) fn sums(site: &Site) -> [f64; SUMS] {
 // ---------- one chromosome ----------
 
 pub struct Files<'a> {
+    /// A VCF, or a compact copy (calls.rs) when `reference` names the folder of reference letters.
     pub altai: &'a str,
     pub denisova: &'a str,
     pub people: &'a str,
     pub mask: &'a str,
     pub chimp: &'a str,
+    pub reference: Option<&'a str>,
 }
 
 pub fn run(files: &Files, size: u64, sites: Option<&Path>, out: &mut impl Write) -> io::Result<()> {
     let chimp = fs::read(files.chimp)?;
-    let mut a = Input::open(files.altai)?;
-    let mut b = Input::open(files.denisova)?;
+    let mut refs = files.reference.map(|d| References::new(Path::new(d)));
+    let mut a = calls::open(files.altai, refs.as_mut())?;
+    let mut b = calls::open(files.denisova, refs.as_mut())?;
     let mut people = People::open(files.people)?;
     let mut sites = match sites {
         Some(p) => Some(io::BufWriter::new(fs::File::create(p)?)),
         None => None,
     };
-    let (mut la, mut lb) = (Vec::with_capacity(1 << 12), Vec::with_capacity(1 << 12));
     let mut counts: Vec<[u64; PATTERNS + 2]> = Vec::new();
     let mut totals: Vec<[f64; SUMS]> = Vec::new();
-    let (mut chrom, mut mask, mut next_b, mut last) = (Vec::new(), None::<Mask>, None::<Row>, 0u64);
+    let (mut chrom, mut mask, mut last) = (Vec::new(), None::<Mask>, 0u64);
 
-    while a.line(&mut la)? {
-        let Some((ra, name)) = vcf::parse(&la) else { continue };
+    // the Denisovan is kept one row ahead; None once it has ended
+    let mut next_b = b.next_row()?;
+    while let Some(ra) = a.next_row()? {
         if ra.pos <= last || ra.pos >= MAX_POS {
             continue; // a second row for one position, or past every chromosome
         }
         last = ra.pos;
         if mask.is_none() {
-            chrom = name.to_vec();
+            chrom = a.chrom().to_vec();
             mask = Some(Mask::load(files.mask, &chrom)?);
         }
-        while next_b.is_none_or(|r| r.pos < ra.pos) {
-            if !b.line(&mut lb)? {
-                break;
-            }
-            next_b = vcf::parse(&lb).map(|(r, _)| r).or(next_b);
+        while next_b.is_some_and(|r| r.pos < ra.pos) {
+            next_b = b.next_row()?;
         }
-        let Some(rb) = next_b.filter(|r| r.pos == ra.pos) else {
-            if b.ended {
-                break;
-            }
+        let Some(rb) = next_b else { break };
+        if rb.pos != ra.pos {
             continue;
-        };
+        }
         if ra.gq < MIN_GQ || rb.gq < MIN_GQ || !ra.single || !rb.single || ra.reference != rb.reference {
             continue;
         }
@@ -615,6 +572,8 @@ mod tests {
             let gz = |f: &str, body: String| fs::write(dir.join(f), crate::gzip::gzip(body.as_bytes())).unwrap();
             gz("a.vcf.gz", format!("{HEAD}{}", altai.concat()));
             gz("d.vcf.gz", format!("{HEAD}{}", deni.concat()));
+            fs::write(dir.join("a.vcf"), format!("{HEAD}{}", altai.concat())).unwrap();
+            fs::write(dir.join("d.vcf"), format!("{HEAD}{}", deni.concat())).unwrap();
             gz("p.vcf.gz", format!("{HEAD}{}", living.concat()));
             fs::write(dir.join("mask.bed"), "chr21\t0\t8\tstrict\nchr21\t9\t3000000\tstrict\nchr22\t0\t9\tstrict\n").unwrap();
             fs::write(dir.join("21.bin"), chimp).unwrap();
@@ -626,9 +585,28 @@ mod tests {
         }
 
         fn run(&self, size: u64, sites: bool) -> io::Result<(String, String)> {
-            let (a, d, p, m, c) =
-                (self.path("a.vcf.gz"), self.path("d.vcf.gz"), self.path("p.vcf.gz"), self.path("mask.bed"), self.path("21.bin"));
-            let files = Files { altai: &a, denisova: &d, people: &p, mask: &m, chimp: &c };
+            self.run_from("a.vcf.gz", "d.vcf.gz", None, size, sites)
+        }
+
+        /// The same, from compact copies of the two archaic genomes, read against `reference`.
+        fn run_compact(&self, reference: &[(u64, u8)], size: u64) -> io::Result<(String, String)> {
+            let refs = self.dir.join("ref");
+            fs::create_dir_all(&refs).unwrap();
+            let mut letters = vec![b'N'; reference.iter().map(|&(p, _)| p as usize).max().unwrap_or(0)];
+            for &(p, c) in reference {
+                letters[(p - 1) as usize] = c;
+            }
+            fs::write(refs.join("21.bin"), letters).unwrap();
+            for who in ["a", "d"] {
+                let text = fs::read(self.dir.join(format!("{who}.vcf"))).unwrap();
+                calls::compact(text.as_slice(), &refs, &self.dir.join(who), &mut Vec::new()).unwrap();
+            }
+            self.run_from("a/21.calls", "d/21.calls", Some(refs.to_str().unwrap()), size, true)
+        }
+
+        fn run_from(&self, altai: &str, deni: &str, reference: Option<&str>, size: u64, sites: bool) -> io::Result<(String, String)> {
+            let (a, d, p, m, c) = (self.path(altai), self.path(deni), self.path("p.vcf.gz"), self.path("mask.bed"), self.path("21.bin"));
+            let files = Files { altai: &a, denisova: &d, people: &p, mask: &m, chimp: &c, reference };
             let sites_path = self.dir.join("sites.tsv");
             let mut out = Vec::new();
             run(&files, size, sites.then_some(sites_path.as_path()), &mut out)?;
@@ -694,6 +672,10 @@ mod tests {
         assert_eq!(&fields(lines[1])[..4], ["21", "1", "0", "1"], "past the end of the chimpanzee letters");
         let (plain, _) = f.run(5, false).unwrap();
         assert_eq!(plain.lines().count(), 200_001, "one line per window, up to the last one used");
+        // compact copies of the two archaic genomes give the same answer
+        let reference =
+            [(1, b'A'), (2, b'T'), (3, b'G'), (4, b'T'), (5, b'A'), (6, b'C'), (7, b'G'), (9, b'A'), (10, b'C'), (1_000_001, b'A')];
+        assert_eq!(f.run_compact(&reference, 1_000_000).unwrap(), (out, sites));
     }
 
     #[test]

@@ -8,8 +8,10 @@ chimpanzee alignment share. Only the gene positions are moved to GRCh38, the ref
    genome panTro6 into one file per chromosome:
        <build>/three/chimp/<chrom>.bin
 2. Patterns: `evo three`, per chromosome, walks the Altai Neandertal, the Denisovan, the 2,504 living people of
-   1000 Genomes and the chimpanzee together. At each letter all of them can be read, it takes the chimpanzee's letter
-   as the older one and records who carries the other, the newer letter:
+   1000 Genomes and the chimpanzee together. The archaic genomes are read from their compact copies
+   (build_calls.py) when both exist, which is much faster, and from their VCFs otherwise; the answer is the same.
+   At each letter all of them can be read, it takes the chimpanzee's letter as the older one and records who
+   carries the other, the newer letter:
        <build>/three/raw/<chrom>.tsv         per 100,000 letters: the 27 patterns and nine sums (see three.rs)
        <build>/three/raw/<chrom>.sites.tsv   every letter where some, but not all, of them carry a newer letter
 3. For the site, <build>/three/genome.json:
@@ -44,6 +46,8 @@ PEOPLE = os.path.join(RAW, "1000genomes", "phase3")
 MASK = os.path.join(PEOPLE, "20141020.strict_mask.whole_genome.bed")
 PANEL = os.path.join(PEOPLE, "integrated_call_samples_v3.20130502.ALL.panel")
 AXT = os.path.join(RAW, "ucsc", "hg19.panTro6", "hg19.panTro6.net.axt.gz")
+CALLS = os.path.join(BUILD, "calls")  # build_calls.py
+REFERENCE = os.path.join(BUILD, "reference", "GRCh37")
 
 CHROMS = [str(i) for i in range(1, 23)] + ["X"]
 WINDOW = 100_000  # what evo writes
@@ -89,13 +93,23 @@ def read_json(path):
 
 
 def inputs_of(chrom):
-    """The four genomes' files for one chromosome, or None if one is missing."""
-    altai = os.path.join(ARCHAIC, "Altai", f"chr{chrom}_mq25_mapab100.vcf.gz")
-    deni = os.path.join(ARCHAIC, "Denisova", f"chr{chrom}_mq25_mapab100.vcf.gz")
+    """The four genomes' files for one chromosome, or None if one is missing. The archaic genomes are their
+    compact copies when both exist, else their VCFs."""
+    copies = [os.path.join(CALLS, who, f"{chrom}.calls") for who in ("Altai", "Denisova")]
+    if all(os.path.exists(f) for f in copies) and os.path.exists(os.path.join(REFERENCE, f"{chrom}.bin")):
+        altai, deni = copies
+    else:
+        altai, deni = (os.path.join(ARCHAIC, who, f"chr{chrom}_mq25_mapab100.vcf.gz") for who in ("Altai", "Denisova"))
     people = sorted(glob.glob(os.path.join(PEOPLE, f"ALL.chr{chrom}.phase3_*.genotypes.vcf.gz")))
     chimp = os.path.join(OUT, "chimp", f"{chrom}.bin")
     files = [altai, deni, people[-1] if people else "", MASK, chimp]
     return files if all(os.path.exists(f) for f in files) else None
+
+
+def made_from_vcf(calls):
+    """The VCF a compact copy was made from: <calls>/<who>/<chrom>.calls -> raw/mpi-eva/VCF/<who>/chr<chrom>_..."""
+    who, chrom = os.path.basename(os.path.dirname(calls)), os.path.basename(calls)[: -len(".calls")]
+    return os.path.join(ARCHAIC, who, f"chr{chrom}_mq25_mapab100.vcf.gz")
 
 
 def run_chromosome(chrom, files, force):
@@ -103,9 +117,12 @@ def run_chromosome(chrom, files, force):
     if not force and os.path.exists(raw) and os.path.getmtime(raw) >= os.path.getmtime(EVO):
         return False
     sites = os.path.join(OUT, "raw", f"{chrom}.sites.tsv")
+    reference = ["--reference", REFERENCE] if files[0].endswith(".calls") else []
     with open(raw + ".part", "w") as f:
         subprocess.run(
-            [EVO, "three", *files, "--window", str(WINDOW), "--sites", sites + ".part"], stdout=f, check=True
+            [EVO, "three", *files, "--window", str(WINDOW), "--sites", sites + ".part", *reference],
+            stdout=f,
+            check=True,
         )
     os.replace(sites + ".part", sites)
     os.replace(raw + ".part", raw)
@@ -258,6 +275,8 @@ def main():
         evo_sha256=provenance.digest(EVO, "sha256"),
     )
     inputs = [AXT, PANEL] + [f for files in ready.values() for f in files[:4]]
+    made_from = [made_from_vcf(f) for f in inputs if f.endswith(".calls")]  # the VCFs behind the compact copies
+    inputs += [f for f in made_from if f and os.path.exists(f)]
     meta["provenance"] = provenance.record(__file__, inputs, DATA_DIR)
     with open(os.path.join(OUT, "genome.json"), "w") as f:
         json.dump(meta, f, separators=(",", ":"))
