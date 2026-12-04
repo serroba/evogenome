@@ -5,7 +5,7 @@
 
 Starts from tests/contract/build_fixtures.py, then, still with the real pipeline steps where there is one:
 
-- a made-up human assembly built by build_genome.py: the tiny chromosome 1 of the fixtures, the genes the
+- a made-up human assembly built by `evo build genome`: the tiny chromosome 1 of the fixtures, the genes the
   chapters name (FOXP2, APOE, SLC24A5, MC1R, and HBB with GAG at codon 7 for the sickle-cell story), one of them
   on the minus strand, and a 4-million-letter chromosome crowded with 80 genes for the gene-density view;
 - the Altai Neandertal and the Denisovan for those genes, built by `evo build archaic` from made-up VCFs: one
@@ -32,14 +32,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import build_fixtures as bf  # noqa: E402
-import build_genome as bg  # noqa: E402  (only its pure translate())
 
-tg = bf.tg
 JOIN = 113_602_928  # web/src/relatives.ts: the first letter after the chromosome 2 join, from 0
 CHR2_LENGTH = 242_193_529
 SHIFT = 10_000  # made-up hg19 position = GRCh38 position + SHIFT
 rng = random.Random(7)
 STOPS = {"TAA", "TAG", "TGA"}
+STANDARD = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"  # codons TTT, TTC, ... (TCAG order)
 SENSE = [a + b + c for a in "ACGT" for b in "ACGT" for c in "ACGT" if a + b + c not in STOPS]
 
 
@@ -53,7 +52,8 @@ def orf(codons, fixed=None):
 
 def protein(cds):
     """NCBI's protein for a coding sequence: the translation, without the stop."""
-    return bg.translate(cds, 1).rstrip("*")
+    code = dict(zip((a + b + c for a in "TCAG" for b in "TCAG" for c in "TCAG"), STANDARD))
+    return "".join(code[cds[i : i + 3]] for i in range(0, len(cds) - 2, 3)).rstrip("*")
 
 
 def revcomp(s):
@@ -87,7 +87,7 @@ def assembly():
         gid, rid, pid = f"gene-S{i}", f"rna-S{i}", f"NP_S{i}.1"
         gff += [
             # the gene and its transcript run 40 letters past the coding part at each end
-            tg.gff_line(
+            bf.gff_line(
                 acc,
                 "gene",
                 s - 40,
@@ -95,11 +95,11 @@ def assembly():
                 strand,
                 f"ID={gid};Name={name};gene_biotype=protein_coding;description={name} protein",
             ),
-            tg.gff_line(
+            bf.gff_line(
                 acc, "mRNA", s - 40, e + 40, strand, f"ID={rid};Parent={gid};transcript_id=NM_S{i}.1;tag=MANE Select"
             ),
-            tg.gff_line(acc, "exon", s - 40, e + 40, strand, f"ID=exon-S{i};Parent={rid}"),
-            tg.gff_line(acc, "CDS", s, e, strand, f"ID=cds-S{i};Parent={rid};protein_id={pid}"),
+            bf.gff_line(acc, "exon", s - 40, e + 40, strand, f"ID=exon-S{i};Parent={rid}"),
+            bf.gff_line(acc, "CDS", s, e, strand, f"ID=cds-S{i};Parent={rid};protein_id={pid}"),
         ]
         proteins[pid] = protein(cds)
         where[name] = (chrom, s, e, seq)
@@ -112,8 +112,8 @@ def assembly():
         letters[s : s + len(cds)] = cds
         gid, pid = f"gene-C{k}", f"NP_C{k}.1"
         gff += [
-            tg.gff_line("NC_S3C", "gene", s, s + len(cds), "+", f"ID={gid};Name=CROWD{k};gene_biotype=protein_coding"),
-            tg.gff_line("NC_S3C", "CDS", s, s + len(cds), "+", f"ID=cds-C{k};Parent={gid};protein_id={pid}"),
+            bf.gff_line("NC_S3C", "gene", s, s + len(cds), "+", f"ID={gid};Name=CROWD{k};gene_biotype=protein_coding"),
+            bf.gff_line("NC_S3C", "CDS", s, s + len(cds), "+", f"ID=cds-C{k};Parent={gid};protein_id={pid}"),
         ]
         proteins[pid] = protein(cds)
     report.append(f"3\tassembled-molecule\t3\tChromosome\tCMS3C\t=\tNC_S3C\tPrimary\t{n}\tchr3")
@@ -123,17 +123,16 @@ def assembly():
 
 def human(d):
     """The human genome of the fixtures with the chapters' genes added, and archaic calls for those genes."""
-    g = tg.fresh("build_genome", d)
     report, records, gff, proteins, where = assembly()
-    tg.write_assembly(
+    bf.write_assembly(
         os.path.join(d, "raw"),
-        g.ORGANISMS["human"]["dir"],
-        tg.REPORT + "\n".join(report) + "\n",
-        [("NC_1", tg.CHR1), ("NT_1", "AAAAA"), ("NC_M", tg.MT), ("NC_E", tg.ECOLI), ("NC_P", tg.PLASMID)] + records,
-        tg.HUMAN_GFF + "\n" + "\n".join(gff),
-        dict(tg.HUMAN_PROTEINS, **proteins),
+        bf.HUMAN_DIR,
+        bf.REPORT + "\n".join(report) + "\n",
+        [("NC_1", bf.CHR1), ("NT_1", "AAAAA"), ("NC_M", bf.MT), ("NC_E", bf.ECOLI), ("NC_P", bf.PLASMID)] + records,
+        bf.HUMAN_GFF + "\n" + "\n".join(gff),
+        dict(bf.HUMAN_PROTEINS, **proteins),
     )
-    g.build("human")
+    bf.evo(d, "build", "genome", "human")
 
     genes = {name: (chrom, s - 1 + SHIFT - 20, e + SHIFT + 20) for name, (chrom, s, e, _) in where.items()}
     for who in ("Altai", "Denisova"):

@@ -92,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(next((a for a in sys.argv[1:] if a.isdigit()), 8737))
     if not os.path.isdir(DATA):
-        sys.exit(f"Data folder {DATA} not found - is the NAS mounted, and has pipeline/build_genome.py run?")
+        sys.exit(f"Data folder {DATA} not found - is the NAS mounted, and has `evo build genome` run?")
     # --lan: also answer other devices on the local network (a phone, say).
     # Read-only, no login: only use on a network you trust.
     host = "0.0.0.0" if "--lan" in sys.argv else "127.0.0.1"

@@ -75,7 +75,8 @@ fn manifest_row(path: &Path, data: &Path) -> Option<Vec<(String, String)>> {
             let rel = path.strip_prefix(dir).ok()?.to_string_lossy().replace('\\', "/");
             let mut lines = text.lines();
             let head: Vec<&str> = lines.next().unwrap_or_default().split('\t').collect();
-            let row = lines.map(|l| l.split('\t').collect::<Vec<_>>()).rfind(|f| f.first() == Some(&rel.as_str()));
+            let col = head.iter().position(|&h| h == "file");
+            let row = lines.map(|l| l.split('\t').collect::<Vec<_>>()).rfind(|f| col.and_then(|c| f.get(c)) == Some(&rel.as_str()));
             if let Some(f) = row {
                 return Some(
                     head.iter().zip(f.iter().chain(std::iter::repeat(&""))).map(|(h, v)| (h.to_string(), v.to_string())).collect(),
@@ -129,6 +130,24 @@ mod tests {
             "file\tsource_url\tbytes\tmd5\tretrieved_utc\nsub/a.gz\thttps://old\t3\told\t2020\nsub/a.gz\thttps://x/a.gz\t3\tfeed\t2026-01-01T00:00:00Z\nb.gz\t\t3\tbeef\t\n",
         )
         .unwrap();
+        // NCBI's manifests have the file in the second column
+        fs::create_dir_all(d.join("raw/ncbi/asm")).unwrap();
+        let ncbi = d.join("raw/ncbi/asm/asm_report.txt");
+        fs::write(&ncbi, b"ab").unwrap();
+        fs::write(
+            d.join("raw/ncbi/asm/manifest.tsv"),
+            "assembly\tfile\tsource_url\tbytes\tmd5\tretrieved_utc\nGCF_1\tasm_report.txt\thttps://n/r\t2\tcafe\t2026-12-02T10:35:50Z\n",
+        )
+        .unwrap();
+        let r = record("evo test", &[ncbi], &d).unwrap();
+        assert_eq!(r["inputs"][0]["source_url"], "https://n/r");
+        assert_eq!(r["inputs"][0]["md5"], "cafe");
+        fs::write(d.join("raw/ncbi/asm/manifest.tsv"), "assembly\tsource_url\nGCF_1\thttps://n/r\n").unwrap();
+        assert_eq!(
+            record("evo test", &[d.join("raw/ncbi/asm/asm_report.txt")], &d).unwrap()["inputs"][0]["source_url"],
+            Value::Null,
+            "no file column"
+        );
         let r = record("evo test", &[listed.clone(), stale.clone(), unlisted.clone(), listed], &d).unwrap();
         let inputs = r["inputs"].as_array().unwrap();
         assert_eq!(inputs.len(), 3, "each file once");

@@ -52,8 +52,8 @@ are kept outside the repository. Point `EVOGENOME_DATA_DIR` at a folder with ple
 ```sh
 export EVOGENOME_DATA_DIR=/path/to/evogenome-data
 scripts/fetch_reference_genomes.sh          # NCBI RefSeq genomes
-python3 -I pipeline/build_genome.py         # all organisms, or name some: build_genome.py human
 cargo build --release --manifest-path rust/Cargo.toml
+rust/target/release/evo build genome        # all organisms, or name some: evo build genome human
 rust/target/release/evo build letters       # the letters the site reads, two bits each (a quarter of the size)
 rust/target/release/evo build matches       # matched genes of every pair of organisms (slow: uses every core)
 npm ci && npm run build                     # compile web/src to web/js (or `npm run watch` while editing)
@@ -75,11 +75,14 @@ chapter from Protein Data Bank files, the sickle-cell one laid onto the normal o
 tabix index, finds each gene's hg19 to GRCh38 shift from the letters themselves, and writes its differences from
 the human reference to `build/v0/archaic/<who>/`.
 
-`evo build letters` packs each chromosome's one-byte letters (`<organism>/seq/<chrom>.seq`, written by
-`build_genome.py`) into `<chrom>.seq2`, two bits a letter with a short list of everything that is not A, C, G or T,
+`evo build genome` turns each NCBI RefSeq assembly into the files the site reads: the organism's `meta.json`, its
+genes with one representative transcript each (MANE Select where NCBI tags one), the gene search index, and the
+catalog. It translates every representative coding sequence and compares it with NCBI's own protein, and records
+the match rate. `evo build letters` packs each chromosome's one-byte letters (`<organism>/seq/<chrom>.seq`, written by
+`evo build genome`) into `<chrom>.seq2`, two bits a letter with a short list of everything that is not A, C, G or T,
 and checks it unpacks to the same letters (format: `rust/evo/src/letters.rs`). The site reads only the `.seq2`
-files: 1.65 GB for every genome instead of 6.6 GB. The `.seq` files stay until the build steps that read them move
-to Rust; they then read the `.seq2` too.
+files: 1.65 GB for every genome instead of 6.6 GB. Every build step reads the `.seq2` too when it is current, so the
+`.seq` files are needed only until `evo build letters` has packed them.
 
 ## Checks
 

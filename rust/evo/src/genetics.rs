@@ -1,5 +1,5 @@
 //! Reading DNA the way a cell does: the other strand, and the genetic code (NCBI's translation tables).
-//! The same as pipeline/build_genome.py's translate and COMP, and web/src/genetics.ts.
+//! The same as web/src/genetics.ts (tests/js/genetics.test.ts compares them through `evo genetic-code`).
 
 const BASES: &[u8; 4] = b"TCAG";
 /// The standard code: codons in the order TTT, TTC, TTA, TTG, TCT, ... (BASES, first letter slowest).
@@ -38,6 +38,20 @@ pub fn translate(cds: &[u8], table: u32) -> String {
         .collect()
 }
 
+/// Every codon's amino acid in a translation table, codons in TCAG order: what the browser's tables must equal.
+pub fn table(number: u32) -> Vec<(String, char)> {
+    let mut out = Vec::with_capacity(64);
+    for &a in BASES {
+        for &b in BASES {
+            for &c in BASES {
+                let codon = [a, b, c];
+                out.push((String::from_utf8_lossy(&codon).into_owned(), translate(&codon, number).chars().next().unwrap_or('X')));
+            }
+        }
+    }
+    out
+}
+
 /// The other strand, read in its own direction: A<->T, C<->G, N stays; any other letter stays as it is.
 pub fn revcomp(dna: &[u8]) -> Vec<u8> {
     dna.iter()
@@ -68,6 +82,15 @@ mod tests {
         assert_eq!(translate(b"TGA", 11), "*", "bacteria read like the standard code");
         assert_eq!(translate(b"ANGRTT", 1), "XX");
         assert_eq!(translate(b"", 1), "");
+    }
+
+    #[test]
+    fn whole_tables() {
+        let t2 = table(2);
+        assert_eq!(t2.len(), 64);
+        assert_eq!(t2[0], ("TTT".to_string(), 'F'));
+        assert_eq!(t2.iter().find(|(c, _)| c == "TGA").unwrap().1, 'W');
+        assert_eq!(table(1).iter().filter(|(_, a)| *a == '*').count(), 3);
     }
 
     #[test]

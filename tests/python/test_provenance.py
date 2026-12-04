@@ -85,7 +85,7 @@ class Inputs(unittest.TestCase):
 
     def test_record_lists_each_input_once_in_order(self):
         a, b = self.write("raw/b.txt", "b"), self.write("raw/a.txt", "a")
-        r = provenance.record(os.path.join(ROOT, "pipeline", "build_genome.py"), [a, b, a], self.data)
+        r = provenance.record(os.path.join(ROOT, "pipeline", "provenance.py"), [a, b, a], self.data)
         self.assertEqual([i["file"] for i in r["inputs"]], ["raw/a.txt", "raw/b.txt"])
         self.assertRegex(r["built_utc"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 

@@ -12,7 +12,7 @@ export const provenanceSchema = obj({
 });
 export type Provenance = Infer<typeof provenanceSchema>;
 
-// ----- the shapes of the files pipeline/build_genome.py writes -----
+// ----- the shapes of the files `evo build genome` writes -----
 const geneCounts = record(int);
 export const organismSchema = obj({
   slug: str, common: str, kind: str, blurb: str, order: int, scientific: str, assembly: str, accession: str,
@@ -51,7 +51,7 @@ export const archaicGeneSchema = obj({
 });
 export type ArchaicGene = Infer<typeof archaicGeneSchema>;
 
-// ----- gene search, under <slug>/search/ (pipeline/build_genome.py, search_index) -----
+// ----- gene search, under <slug>/search/ (`evo build genome`, search_index) -----
 export const searchIndexSchema = obj({ rows: int, names: arr(str), words: arr(str) });
 export const searchRowSchema = tuple(str, str, int, int, str, str);
 /** One gene in the search index: [name, chromosome, start, end, description, biotype]. */

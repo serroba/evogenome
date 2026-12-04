@@ -1,4 +1,4 @@
-// Gene search: web/src/search.ts (browser code) reading an index written by pipeline/build_genome.py.
+// Gene search: web/src/search.ts (browser code) reading an index written by `evo build genome` (`evo search-index`).
 // Every search over the chunked index must give what a plain scan of the whole gene list gives.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,9 +17,8 @@ interface Index { genes: number; names: string[]; words: string[] }
 let files: Record<string, unknown> = {}, loads: string[] = [], search: Search;
 
 before(() => {
-  const py = 'import json, sys; sys.path.insert(0, sys.argv[1]); import build_genome as g; '
-    + 'g.SEARCH_ROWS, g.SEARCH_POSTINGS = 100, 700; print(json.dumps(g.search_index(json.load(sys.stdin))))';
-  files = JSON.parse(execFileSync('python3', ['-I', '-c', py, `${ROOT}pipeline`], { input: JSON.stringify(GENES), maxBuffer: 1 << 28, encoding: 'utf8' })) as Record<string, unknown>;
+  const evo = `${ROOT}rust/target/release/evo`;
+  files = JSON.parse(execFileSync(evo, ['search-index', '--rows', '100', '--postings', '700'], { input: JSON.stringify(GENES), maxBuffer: 1 << 28, encoding: 'utf8' })) as Record<string, unknown>;
   search = makeSearch((path) => { loads.push(path); assert.ok(path in files, `no file ${path}`); return Promise.resolve(files[path]); });
 });
 
