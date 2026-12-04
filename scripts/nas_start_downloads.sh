@@ -32,3 +32,5 @@ start fetch_neandertal.sh fetch_archaic.nas.log ./scripts/fetch_neandertal.sh Al
 start fetch_ena_study.sh fetch_ena_PRJEB78725.nas.log ./scripts/fetch_ena_study.sh PRJEB78725
 # Chimpanzee alignment and present-day genomes (1000 Genomes), for the relatives chapter.
 start fetch_relatives.sh fetch_relatives.nas.log ./scripts/fetch_relatives.sh
+# CellGemma, Google DeepMind's open cell-response model (15.6 GB), to explore for the cell chapter.
+start fetch_cellgemma.sh fetch_cellgemma.nas.log ./scripts/fetch_cellgemma.sh
