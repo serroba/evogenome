@@ -6,5 +6,7 @@ description = "Evogenome's native data tools"
 license = "MIT OR Apache-2.0"
 publish = false
 
-# No dependencies on purpose: compressed input is decompressed by piping through `gzip -dc`.
+# Few dependencies, each pinned and each earning its place (see the README's Languages section). Compressed input
+# is decompressed by piping through `gzip -dc`; gzip, Zarr, MD5 and SHA-256 are written here from their specs.
 [dependencies]
+serde_json = "=1.0.154" # reading the JSON other steps write

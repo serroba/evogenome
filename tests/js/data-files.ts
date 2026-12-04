@@ -24,7 +24,7 @@ export const JSON_FILES: [RegExp, Schema<unknown>][] = [
   [/^three\/genome\.json$/, s.threeSchema],
 ];
 export const SEQ = /^[a-z]+\/seq\/[^/]+\.seq$/;
-// Working files of build_matches.py and build_three.py, kept so a rerun only redoes what changed. The site does not read them.
+// Working files of build_matches.py and `evo build three`, kept so a rerun only redoes what changed. The site does not read them.
 export const WORK = /^(compare\/(raw\/[a-z]+__[a-z]+\.tsv|proteins\/[a-z]+\.fa)|three\/(raw\/[^/]+\.tsv|chimp\/[^/]+\.bin))$/;
 export const ZARR = /^archaic\/archaic\.zarr\/(.+\/)?(zarr\.json|c\/[\d/]+)$/;
 

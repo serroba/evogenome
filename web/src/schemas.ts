@@ -88,7 +88,7 @@ export const compareIndexSchema = obj({
 });
 export type CompareIndex = Infer<typeof compareIndexSchema>;
 
-// ----- three kinds of human, under three/ (pipeline/build_three.py, with `evo three`) -----
+// ----- three kinds of human, under three/ (`evo build three`, rust/evo/src/build_three.rs) -----
 /** One letter of a gene where they differ: [GRCh38 position (0-based), reference, chimpanzee, newer letter,
  *  Neandertal copies (0-2), Denisovan copies (0-2), living people (0 none, 1 some, 2 all), share of living copies, coding]. */
 export const threeSiteSchema = tuple(int, str, str, str, int, int, int, num, bool);

@@ -133,7 +133,8 @@ test('every metadata file names the exact inputs and code it was built from', ()
       assert.match(i.md5, /^[0-9a-f]{32}$/, `${f}: ${i.file}`);
       assert.ok(!path.isAbsolute(i.file) && !i.file.startsWith('..'), `${f}: ${i.file} is not inside the data folder`);
     }
-    const script = path.join(ROOT, p.code.script);
+    // a Rust step names its command ("evo build three"), and the code is the evo binary that ran it
+    const script = p.code.script.startsWith('evo ') ? path.join(ROOT, 'rust', 'target', 'release', 'evo') : path.join(ROOT, p.code.script);
     assert.ok(fs.existsSync(script), `${f}: no script ${p.code.script}`);
     assert.equal(p.code.sha256, createHash('sha256').update(fs.readFileSync(script)).digest('hex'), `${f}: script hash`);
   }

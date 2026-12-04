@@ -5,7 +5,7 @@ import type { Three, ThreeGene, ThreeSite } from './schemas.ts';
 
 export type V3 = [number, number, number];
 
-// ----- who carries the newer letter (the groups of pipeline/build_three.py) -----
+// ----- who carries the newer letter (the groups of `evo build three`, rust/evo/src/build_three.rs) -----
 export type GroupId = 'everyone' | 'us_all' | 'us_some' | 'nean' | 'deni' | 'archaic' | 'nean_us' | 'deni_us' | 'all_partly';
 export interface Group { name: string; colour: string; what: string }
 export const GROUPS: Readonly<Record<GroupId, Group>> = {
@@ -32,7 +32,7 @@ export const GROUP_ORDER = Object.keys(GROUPS) as GroupId[];
 const isGroup = (s: string): s is GroupId => s in GROUPS;
 
 const MIXED: Readonly<Record<string, GroupId>> = { n: 'nean', d: 'deni', nd: 'archaic', ns: 'nean_us', ds: 'deni_us', nds: 'all_partly' };
-/** The same rule as group_of in pipeline/build_three.py. Null when nobody carries a newer letter. */
+/** The same rule as group_of in rust/evo/src/build_three.rs. Null when nobody carries a newer letter. */
 export function groupOf(n: number, d: number, s: number): GroupId | null {
   if (n === 0 && d === 0 && s === 0) return null;
   if (n === 2 && d === 2 && s === 2) return 'everyone';

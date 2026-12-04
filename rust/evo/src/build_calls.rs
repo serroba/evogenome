@@ -19,11 +19,9 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{ChildStdout, Command, Stdio};
-use std::sync::{mpsc, Mutex};
-use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::{calls, hash};
+use crate::{calls, hash, jobs};
 
 pub const CHROMS: [&str; 23] =
     ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "X"];
@@ -75,12 +73,12 @@ impl Paths {
 }
 
 /// The time of day (UTC), for the log.
-fn clock() -> String {
+pub(crate) fn clock() -> String {
     let s = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) % 86_400;
     format!("{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
 
-fn thousands(n: u64) -> String {
+pub(crate) fn thousands(n: u64) -> String {
     let s = n.to_string();
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
@@ -94,7 +92,7 @@ fn thousands(n: u64) -> String {
 
 /// Runs `f` on the decompressed text of `source` (through `gzip -dc`). With `warning_ok`, gzip's status 2 (a
 /// warning, such as "trailing garbage ignored") is not a failure.
-fn gunzip<T>(source: &Path, warning_ok: bool, f: impl FnOnce(ChildStdout) -> io::Result<T>) -> io::Result<T> {
+pub(crate) fn gunzip<T>(source: &Path, warning_ok: bool, f: impl FnOnce(ChildStdout) -> io::Result<T>) -> io::Result<T> {
     let mut child = Command::new("gzip").arg("-dc").arg(source).stdout(Stdio::piped()).spawn()?;
     let result = f(child.stdout.take().expect("piped stdout"));
     let status = child.wait()?;
@@ -198,54 +196,27 @@ pub fn run(opts: &Options, data: &Path, log: &mut impl Write) -> io::Result<()> 
             }
         }
     }
-    todo.reverse(); // workers take from the end: first chromosomes first
-    let queue = Mutex::new(todo);
-    let (tx, rx) = mpsc::channel::<(String, String, io::Result<String>)>();
     let mut made: HashMap<String, Vec<String>> = HashMap::new();
-    let mut first_error = None;
-    thread::scope(|s| -> io::Result<()> {
-        for _ in 0..opts.jobs.max(1) {
-            let (tx, queue, p) = (tx.clone(), &queue, &p);
-            s.spawn(move || {
-                while let Some((w, c)) = queue.lock().expect("queue").pop() {
-                    let r = compact_one(p, &w, &c);
-                    if tx.send((w, c, r)).is_err() {
-                        break;
-                    }
-                }
-            });
-        }
-        drop(tx);
-        for (w, c, r) in rx {
-            match r {
-                Ok(report) => {
-                    let last: Vec<u64> = report.lines().last().unwrap_or_default().split('\t').map(|x| x.parse().unwrap_or(0)).collect();
-                    let (rows, mismatches) = (last.get(1).copied().unwrap_or(0), last.get(7).copied().unwrap_or(0));
-                    writeln!(
-                        log,
-                        "{}    {w} chromosome {c}: {} rows, {} reference mismatches",
-                        clock(),
-                        thousands(rows),
-                        thousands(mismatches)
-                    )?;
-                    made.entry(w).or_default().push(c);
-                }
-                Err(e) => {
-                    // the others go on: every copy that can be made is made, and the first failure is reported
-                    first_error.get_or_insert(e);
-                }
-            }
-        }
-        Ok(())
-    })?;
+    let result = jobs::parallel(
+        todo,
+        opts.jobs,
+        |(w, c)| compact_one(&p, w, c),
+        |(w, c), r| {
+            // a failure is reported; the other copies are still made
+            let report = r?;
+            let last: Vec<u64> = report.lines().last().unwrap_or_default().split('\t').map(|x| x.parse().unwrap_or(0)).collect();
+            let (rows, mismatches) = (last.get(1).copied().unwrap_or(0), last.get(7).copied().unwrap_or(0));
+            writeln!(log, "{}    {w} chromosome {c}: {} rows, {} reference mismatches", clock(), thousands(rows), thousands(mismatches))?;
+            made.entry(w).or_default().push(c);
+            Ok(())
+        },
+    );
     for w in &opts.who {
         if let Some(cs) = made.get(w) {
             write_manifest(&p, w, cs, &evo_sha)?;
         }
     }
-    if let Some(e) = first_error {
-        return Err(e);
-    }
+    result?;
     writeln!(log, "{} == {} compact copies made", clock(), made.values().map(Vec::len).sum::<usize>())
 }
 

@@ -60,10 +60,11 @@ python3 tools/serve.py                      # http://127.0.0.1:8737
 ```
 
 The other `scripts/fetch_*.sh` and `pipeline/build_*.py` files build the protein and archaic-genome chapters;
-each explains its own usage at the top. `pipeline/build_three.py` (the "Three kinds of human" chapter) reads the
-archaic genomes, 1000 Genomes and the chimpanzee alignment, well over 100 GB, so it is slow over a network share.
-Run `evo build calls` once first: it reads each archaic genome's VCF (about 50 GB each) a last time and keeps
-a compact copy, about 50 MB, which `build_three.py` then reads instead, with the same result.
+each explains its own usage at the top. The steps already moved to Rust are commands of `evo` (`evo` with no
+arguments lists them): `evo build three` makes the "Three kinds of human" chapter from the archaic genomes,
+1000 Genomes and the chimpanzee alignment. Run `evo build calls` once before it: it reads each archaic genome's VCF
+(about 50 GB each) a last time and keeps a compact copy, about 50 MB, which `evo build three` then reads instead,
+with the same result. 1000 Genomes (about 15 GB) is still read in full, so a rebuild over a network share is slow.
 
 ## Checks
 
