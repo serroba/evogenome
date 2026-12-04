@@ -1,6 +1,6 @@
 name: check
 
-# Runs scripts/check: Rust format, clippy and tests; eslint and JS tests; Python tests; shellcheck;
+# Runs scripts/check: Rust format, clippy and tests; eslint and TypeScript tests (the browser test in Chrome); shellcheck;
 # and the guard that no data or private address is tracked.
 on:
   push:
@@ -32,9 +32,7 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt,clippy,llvm-tools-preview
           npm ci --ignore-scripts
-          pipx install uv==0.10.2   # runs the pinned ruff and zarr-python from scripts/check
           shellcheck --version | head -2
-          python3 --version
       - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21
         with:
           tool: cargo-llvm-cov@0.9.1

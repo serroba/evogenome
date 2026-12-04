@@ -1,13 +1,13 @@
 // The site itself, in headless Chrome: every page and chapter step is opened, driven a little (clicks, drags,
 // keys, typing), and must load with no uncaught error and nothing logged as an error. It runs on the made-up
-// data of tests/contract/build_showcase.py (the contract fixtures plus what each chapter needs to show everything),
+// data of tests/contract/showcase.ts (the contract fixtures plus what each chapter needs to show everything),
 // served with Range support like the real host, by the local server's handler (tools/serve.ts).
 //
 // Chrome is driven through its DevTools protocol with Node's own WebSocket, so there is no browser-automation
 // dependency. Chrome's coverage of web/js/*.js is written where c8 collects coverage (NODE_V8_COVERAGE) and
 // mapped back to web/src/*.ts through the compiler's source maps, so these runs count toward the floor.
 //
-// Needs: Google Chrome or Chromium (set CHROME to its path if it is not found), python3, the release binary of
+// Needs: Google Chrome or Chromium (set CHROME to its path if it is not found), the release binary of
 // rust/ and the built web/js (scripts/check does both first).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,10 +15,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkFiles, walk } from './data-files.ts';
 import { handler } from '../../tools/serve.ts';
+import { buildShowcase } from '../contract/showcase.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const WEB = path.join(ROOT, 'web');
@@ -81,7 +82,7 @@ function describe(m: Message): string | null {
 before(async () => {
   assert.ok(fs.existsSync(path.join(WEB, 'js', 'app.js')), 'web/js is not built: npx tsc -p tsconfig.json');
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evo-browser-'));
-  execFileSync('python3', ['-I', path.join(ROOT, 'tests/contract/build_showcase.py'), dir], { stdio: 'pipe' });
+  buildShowcase(dir);
   data = path.join(dir, 'build', 'v0');
   server = http.createServer(handler(WEB, data));   // the local server's own handler (tools/serve.ts)
   await new Promise<void>((ok) => server?.listen(0, '127.0.0.1', ok));

@@ -1,5 +1,5 @@
 //! Where a built file came from: the exact input files and the exact code, recorded next to what was built
-//! (the Rust side of pipeline/provenance.py, with the same shape, which web/src/schemas.ts checks):
+//! (every build step writes it into its metadata; web/src/schemas.ts checks its shape):
 //!
 //!   {"built_utc": "...",
 //!    "code": {"script": "evo build three", "sha256": "<of the evo binary>", "git": "<commit>" | null, "git_dirty": bool | null},

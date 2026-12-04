@@ -17,10 +17,9 @@ range requests.
 | Path | What it is |
 |---|---|
 | `web/` | The site: strict TypeScript in `web/src` (compiled to `web/js`) and our own WebGL2 renderer, no frameworks or runtime dependencies |
-| `rust/` | `evo`, the native data tool: VCF counting, a gzip writer, and a Zarr v3 writer |
-| `pipeline/` | Python build steps, moving to `evo` one at a time (see Languages) |
+| `rust/` | `evo`, the native data tool: every build step that turns downloads into the files the site reads |
 | `scripts/` | Download scripts (resumable, checksum-verified) and `scripts/check` |
-| `tests/` | TypeScript (`node --test`) and Python (`unittest`) tests, including a zarr-python interoperability test |
+| `tests/` | TypeScript tests (`node --test`): the site in headless Chrome, the build output against the site, and Zarr interoperability |
 | `tools/serve.ts` | A small local server with range-request support (`npm run serve`) |
 | `reports/`, `research_notes/` | The background research behind the design |
 
@@ -35,10 +34,6 @@ Every language here has to earn its place. Two do:
 Anything else needs a reason that Rust or TypeScript cannot meet. Today that leaves:
 
 - **Shell**, for the download scripts on the NAS: thin wrappers around `curl` and checksum tools.
-- **Python**, being retired. The build steps in `pipeline/` and their tests were written in Python first; they
-  move to Rust one at a time, starting with the newest, and each step's tests move with it. No new Python is
-  written. One Python test stays on purpose: it checks with zarr-python, the reference implementation, that the
-  Zarr stores our own Rust writer makes are standard Zarr, a check we cannot write ourselves.
 
 Rust may use a small number of well-known crates (for now `serde_json`, to read JSON), each pinned to a version;
 everything else, gzip and Zarr included, is written here from the specifications.
@@ -87,38 +82,38 @@ files: 1.65 GB for every genome instead of 6.6 GB. Every build step reads the `.
 ## Checks
 
 ```sh
-./scripts/check        # formats, linters, types, tests and coverage floors for Rust, TypeScript and Python; shellcheck
-./scripts/check --fix  # let rustfmt, eslint and ruff fix what they can first
+./scripts/check        # formats, linters, types, tests and coverage floors for Rust and TypeScript; shellcheck
+./scripts/check --fix  # let rustfmt and eslint fix what they can first
 ```
 
 The same script runs on every push and pull request (`.github/workflows/check.yml`). It needs cargo with rustfmt,
 clippy and [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov), Node 22.15 or later with `npm ci` run,
-shellcheck, Python 3, and [uv](https://docs.astral.sh/uv/), which runs the pinned versions of ruff (Python lint and
-format), coverage.py and zarr-python.
+shellcheck, and Google Chrome or Chromium for the browser test.
 
 **Types.** The browser code is TypeScript with every strictness option on (`strict`, `noUncheckedIndexedAccess`,
 `exactOptionalPropertyTypes` and the rest; see `tsconfig.json`), linted with typescript-eslint's strict type-checked
 rules, which also forbid `any`, non-null assertions and `@ts-` comments. Data fetched as JSON is checked against a
 schema when it arrives (`web/src/check.ts`), so its types are earned, not assumed.
 
-**Coverage.** `scripts/check` fails if line coverage falls below a floor for each language (`MIN_TS`, `MIN_RUST`,
-`MIN_PY` at its top). The floors only go up; the goal is 90% everywhere. The zarr-python test checks that the Zarr stores
-our Rust tool writes can be read by the reference implementation, not only by our own reader.
+**Coverage.** `scripts/check` fails if line coverage falls below a floor for each language (`MIN_TS` and `MIN_RUST` at
+its top). The floors only go up; the goal is 90% everywhere. `tests/js/zarr-interop.test.ts` checks that the Zarr
+stores our Rust tool writes can be read by an independent implementation, [zarrita](https://github.com/manzt/zarrita.js)
+(a test-only dependency, pinned), not only by our own reader.
 
 **The site, in a browser.** `tests/js/browser.test.ts` opens every page and every chapter step in headless Chrome
 (set `CHROME` if it is not found), turns, zooms, clicks and types, and fails on any uncaught error or anything the site
 logs as an error or warning. It drives Chrome over the DevTools protocol with no extra dependency, and its coverage of
 the compiled `web/js` is mapped back to `web/src` through the source maps, so it counts toward `MIN_TS`.
 
-**Pipeline and site agree.** `tests/contract/build_fixtures.py` runs every pipeline step on tiny made-up inputs into
+**Pipeline and site agree.** `tests/contract/fixtures.ts` runs every pipeline step on tiny made-up inputs into
 one data folder, and `tests/js/contract.test.ts` checks every file in it against the schemas the browser code uses
 (`web/src/schemas.ts`), the links between files, and reads it back through the site's own loaders. A field renamed on
 one side only, or a new kind of output without a schema, fails the check.
 
 **Provenance.** Every metadata file the pipeline writes (`meta.json`, the archaic `index.json` and `genome.json`,
 `synteny.json`, each structure) carries a `provenance` object listing the exact input files (size, MD5, source URL
-and retrieval time, from the `manifest.tsv` the download scripts write) and the code that built it (the script's
-SHA-256, and the git commit when built from a checkout). See `pipeline/provenance.py`.
+and retrieval time, from the `manifest.tsv` the download scripts write) and the code that built it (the `evo`
+binary's SHA-256, and the git commit when built from a checkout). See `rust/evo/src/provenance.rs`.
 
 ## Data sources
 

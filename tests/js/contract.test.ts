@@ -1,19 +1,19 @@
 // The contract between the pipeline and the site: every file the pipeline writes must be one the browser code
-// can read. tests/contract/build_fixtures.py runs every pipeline step on tiny made-up inputs into one data
+// can read. tests/contract/fixtures.ts runs every pipeline step on tiny made-up inputs into one data
 // folder; this test then checks each file against its schema in web/src/schemas.ts, the links between files
 // (every chromosome named has its genes and letters, every gene listed has its file), and reads them back
 // through the app's own loaders. A file of a kind with no schema here fails, so new outputs get one.
-// Needs python3 and the release binary of rust/ (scripts/check builds it first).
+// Needs the release binary of rust/ (scripts/check builds it first).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { obj, parse } from '../../web/src/check.ts';
 import { JSON_FILES, SEQ, ZARR, checkFiles, walk } from './data-files.ts';
+import { buildFixtures } from '../contract/fixtures.ts';
 import * as s from '../../web/src/schemas.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -26,7 +26,7 @@ const readJson = (rel: string): unknown => JSON.parse(fs.readFileSync(path.join(
 
 before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evo-contract-'));
-  execFileSync('python3', ['-I', path.join(ROOT, 'tests/contract/build_fixtures.py'), dir], { stdio: 'pipe' });
+  buildFixtures(dir);
   built = path.join(dir, 'build', 'v0');
   files = walk(built).sort();
   // serve data/ from the built folder, honouring Range like a static file host
