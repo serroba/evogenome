@@ -11,7 +11,8 @@
     "watch": "tsc -p tsconfig.json --watch --preserveWatchOutput",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tests/tsconfig.json --noEmit",
     "lint": "eslint --max-warnings 0 .",
-    "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test 'tests/js/*.test.ts'"
+    "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test 'tests/js/*.test.ts'",
+    "serve": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/serve.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -1,0 +1,5 @@
+{
+  // The local tools (the dev server): type-checked like the tests, run directly by Node (no build).
+  "extends": "../tests/tsconfig.json",
+  "include": ["**/*.ts"]
+}

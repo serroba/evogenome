@@ -21,7 +21,7 @@ range requests.
 | `pipeline/` | Python build steps, moving to `evo` one at a time (see Languages) |
 | `scripts/` | Download scripts (resumable, checksum-verified) and `scripts/check` |
 | `tests/` | TypeScript (`node --test`) and Python (`unittest`) tests, including a zarr-python interoperability test |
-| `tools/serve.py` | A small local server with range-request support |
+| `tools/serve.ts` | A small local server with range-request support (`npm run serve`) |
 | `reports/`, `research_notes/` | The background research behind the design |
 
 ## Languages
@@ -57,7 +57,7 @@ rust/target/release/evo build genome        # all organisms, or name some: evo b
 rust/target/release/evo build letters       # the letters the site reads, two bits each (a quarter of the size)
 rust/target/release/evo build matches       # matched genes of every pair of organisms (slow: uses every core)
 npm ci && npm run build                     # compile web/src to web/js (or `npm run watch` while editing)
-python3 tools/serve.py                      # http://127.0.0.1:8737
+npm run serve                               # http://127.0.0.1:8737 (npm run serve -- 9001 --lan: another port, other devices)
 ```
 
 The other `scripts/fetch_*.sh` files fetch the data of the protein and archaic-genome chapters;
