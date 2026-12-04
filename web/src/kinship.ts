@@ -143,6 +143,11 @@ export function pickGene(genes: readonly ThreeGene[], name: string | null): Thre
   const want = (name ?? '').toUpperCase();
   return genes.find((g) => g.gene === want) ?? genes.find((g) => g.gene === 'FOXP2') ?? genes[0] ?? null;
 }
+/** The columns step 5 shows: every letter where the four differ, or (`rare` false) all but those that only some
+ *  living people carry, which are most of them and hide the rest. */
+export function geneColumns(g: ThreeGene, rare: boolean): ThreeSite[] {
+  return rare ? g.sites : g.sites.filter((s) => siteGroup(s) !== 'us_some');
+}
 /** How many letters of each group fall inside the gene, and how many of those inside its coding pieces. */
 export function geneCounts(g: ThreeGene): Record<GroupId, { all: number; coding: number }> {
   const out = Object.fromEntries(GROUP_ORDER.map((k) => [k, { all: 0, coding: 0 }])) as Record<GroupId, { all: number; coding: number }>;

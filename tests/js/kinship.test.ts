@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   GROUPS, GROUP_ORDER, TIPS, TIP_X, PAIRS, LANES, groupOf, perMillion, treeLayout, timeLengths, countLengths, perTenThousand,
-  chromosomesOf, rates, lettersAt, siteGroup, pickGene, geneCounts, type BranchId,
+  chromosomesOf, rates, lettersAt, siteGroup, pickGene, geneCounts, geneColumns, type BranchId,
 } from '../../web/src/kinship.ts';
 import type { ThreeGene, ThreeSite } from '../../web/src/schemas.ts';
 
@@ -84,4 +84,7 @@ test('inside one gene: the letters each lane shows, and the counts', () => {
   const c = geneCounts(foxp2);
   assert.deepEqual(c.nean, { all: 2, coding: 1 });
   assert.deepEqual(c.us_some, { all: 1, coding: 0 });
+  // the columns shown: without the letters only some living people carry, unless asked
+  assert.equal(geneColumns(foxp2, true).length, 4);
+  assert.deepEqual(geneColumns(foxp2, false), [foxp2.sites[0], foxp2.sites[1], foxp2.sites[3]]);
 });

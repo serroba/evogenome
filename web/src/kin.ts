@@ -3,14 +3,14 @@
 // each two are; where along the chromosomes each kind of letter falls; and the letters of one gene.
 // Logic and teaching text for the groups are in kinship.ts. Hand-written teaching text: NOT yet reviewed by a biologist.
 import * as data from './data.ts';
-import { threeSchema, type Three, type ThreeGene } from './schemas.ts';
+import { threeSchema, type Three, type ThreeGene, type ThreeSite } from './schemas.ts';
 import { el, put, fmt, bp, link, remember, hex } from './ui.ts';
 import { createStage, perspective, type DrawOptions } from './gl.ts';
 
 type RGB = [number, number, number];
 import {
   GROUPS, GROUP_ORDER, TIPS, TIP_X, PARTED, PAIRS, LANES, treeLayout, timeLengths, countLengths, perMillion, perTenThousand, chromosomesOf, rates,
-  lettersAt, siteGroup, pickGene, geneCounts, type BranchId, type Lane, type GroupId, type Tree, type V3,
+  lettersAt, siteGroup, pickGene, geneCounts, geneColumns, type BranchId, type Lane, type GroupId, type Tree, type V3,
 } from './kinship.ts';
 
 const FOV = (30 * Math.PI) / 180;
@@ -70,8 +70,9 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
   const wantGroup = params.get('group');
   let focus: GroupId | null = wantGroup !== null && wantGroup in GROUPS ? wantGroup as GroupId : null;
   let chrom: string | null = params.get('chr');
-  let gene: ThreeGene | null = null;
+  let gene: ThreeGene | null = null, cols: ThreeSite[] = [];
   const wantGene = params.get('gene');
+  let rare = params.get('rare') === '1';           // step 5: also the letters only some living people carry
   let three: Three | null = null, failed = false;
   let pitch = 0.15, yaw = 0, clock = 0, last = 0, raf = 0, dirty = true, alive = true;
   const gone = (): boolean => !alive;
@@ -83,6 +84,7 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
     if (focus) q.set('group', focus);
     if (chrom !== null) q.set('chr', chrom);
     if (gene) q.set('gene', gene.gene);
+    if (rare) q.set('rare', '1');
     return `#/kin?${q.toString()}`;
   };
   const save = (): void => { history.replaceState(null, '', address()); remember('kin', step, STEPS.length, STEPS[step] ?? ''); };
@@ -90,12 +92,13 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
   void (async () => {
     try { three = await data.json('three/genome.json', threeSchema); } catch (e) { console.warn(e); failed = true; }
     if (gone()) return;
-    if (three) { gene = pickGene(three.genes, wantGene); fitGene(); }
+    if (three) setGene(pickGene(three.genes, wantGene));
     if (three && chrom !== null && !chromosomesOf(three).includes(chrom)) chrom = null;
     showStep(); dirty = true;
   })();
 
-  function fitGene(): void { const n = gene?.sites.length ?? 0; geneW = Math.max(24, Math.min(n + 4, 60)); geneX = n + 4 <= geneW ? (n - 1) / 2 : geneW / 2 - 2; }
+  function setGene(g: ThreeGene | null): void { gene = g; cols = g ? geneColumns(g, rare) : []; fitGene(); }
+  function fitGene(): void { const n = cols.length; geneW = Math.max(24, Math.min(n + 4, 60)); geneX = n + 4 <= geneW ? (n - 1) / 2 : geneW / 2 - 2; }
   function goTo(i: number): void { step = Math.min(STEPS.length - 1, Math.max(0, i)); showStep(); dirty = true; }
 
   // ----- the page around the picture -----
@@ -154,7 +157,7 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
       }
       default: return {
         see: gene
-          ? `The gene ${gene.gene}, letter by letter: only the ${fmt(gene.sites.length)} letters where the four differ, side by side. Every letter in between is the same in all of them. Each column is one letter: the chimpanzee's at the top, then the two copies of the Neandertal and of the Denisovan, and living people at the bottom, where the bead is as big as the share of people carrying the newer letter.`
+          ? `The gene ${gene.gene}, letter by letter: only the ${fmt(cols.length)} letters where the four differ${rare ? '' : ', leaving out those only some living people carry'}, side by side. Every letter in between is the same in all of them. Each column is one letter: the chimpanzee's at the top, then the two copies of the Neandertal and of the Denisovan, and living people at the bottom, where the bead is as big as the share of people carrying the newer letter.`
           : 'Choose a gene below.',
         why: 'A coloured bead carries the newer letter, coloured by who has it, as in the earlier steps; a pale bead carries the chimpanzee\'s older letter. Columns marked with a dark bar underneath fall inside the part of the gene that spells its protein. '
           + 'Most of these letters are outside that part, where a change usually does nothing to the protein. The positions are on the current human reference (GRCh38).',
@@ -199,17 +202,20 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
           onclick: () => { chrom = chrom === c ? null : c; showStep(); dirty = true; } }, c))));
     }
     const chips = el('p', { class: 'starters' }, 'Genes: ', t.genes.map((g) => el('button', { type: 'button', class: gene === g ? 'chip on' : 'chip',
-      onclick: () => { gene = g; fitGene(); showStep(); dirty = true; } }, g.gene)));
+      onclick: () => { setGene(g); showStep(); dirty = true; } }, g.gene)));
     if (!gene) return el('div', {}, el('p', {}, 'No genes have been compared yet.'), chips);
     const gc = geneCounts(gene), g = gene;
-    const coding = g.sites.filter((s) => s[8]);
+    const coding = g.sites.filter((s) => s[8]), few = gc.us_some.all;
+    const toggle = few > 0 ? el('p', {}, el('button', { type: 'button', class: rare ? 'chip on' : 'chip', 'aria-pressed': rare ? 'true' : 'false',
+      onclick: () => { rare = !rare; setGene(g); showStep(); dirty = true; } }, `Also show the ${fmt(few)} letters only some living people carry`),
+    rare ? '' : ' They are most of the letters where people differ today, and almost all of them are rare; hidden, the letters that tell the story of the three groups stand out.') : null;
     return el('div', {},
       el('p', {}, el('strong', {}, `${g.gene}: ${fmt(g.sites.length)} letters where they differ`), `, over ${bp(g.end - g.start)} of the gene, ${fmt(coding.length)} of them in the part that spells the protein. `,
         el('a', { href: link('human', g.chrom, g.gene) }, `Read ${g.gene} in the human genome`)),
       el('ul', { class: 'parts' }, GROUP_ORDER.filter((k) => gc[k].all > 0).map((k) => el('li', {},
         el('span', { class: 'swatch', style: `background:${GROUPS[k].colour}` }), el('b', {}, GROUPS[k].name),
         el('span', { class: 'who' }, ` ${fmt(gc[k].all)}${gc[k].coding > 0 ? `, ${fmt(gc[k].coding)} in the protein-coding part` : ''}`)))),
-      chips);
+      toggle, chips);
   }
 
   // ----- drawing -----
@@ -387,10 +393,12 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
     const gn = gene;
     stage.draw({ ...camera(10, w, h).base, keep: false });
     if (!gn) { where.textContent = 'Choose a gene below.'; return; }
-    const sites = gn.sites, n = sites.length, W = geneW * SPACING, { base, px, npp } = camera(W, w, h), { rot, turn } = turner(pitch, 0);
+    // the lane names keep a strip on the left to themselves
+    const padF = Math.min(0.4, 118 / Math.max(1, w)), sites = cols, n = sites.length, W = (geneW * SPACING) / (1 - padF), pad = W * padF;
+    const { base, px, npp } = camera(W, w, h), { rot, turn } = turner(pitch, 0);
     const lane = Math.max(0.5, ((W * h) / w) * 0.17), R = 0.15;
     const y: Record<Lane, number> = { chimp: 1.5 * lane, nean: 0.5 * lane, deni: -0.5 * lane, us: -1.5 * lane };
-    const x = (i: number): number => (i - geneX) * SPACING;
+    const x = (i: number): number => pad / 2 + (i - geneX) * SPACING;
     const lo = Math.max(0, Math.floor(geneX - geneW / 2) - 2), hi = Math.min(n, Math.ceil(geneX + geneW / 2) + 2);
     const beads: number[] = [], rods: number[] = [];
     for (let i = lo; i < hi; i++) {
@@ -425,11 +433,11 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
     }
     for (const l of LANES) { const [, sy] = px(turn([0, y[l.id], 0])); label(8, sy, l.name, 'left'); }
     const first = Math.max(0, Math.round(geneX - geneW / 2)), lastCol = Math.min(n, Math.round(geneX + geneW / 2));
-    where.textContent = n > 0 ? `${gn.gene}: letters ${fmt(first + 1)} to ${fmt(lastCol)} of the ${fmt(n)} where they differ.` : `${gn.gene}: no letters where they differ.`;
+    where.textContent = n > 0 ? `${gn.gene}: letters ${fmt(first + 1)} to ${fmt(lastCol)} of the ${fmt(n)} shown.` : `${gn.gene}: no letters to show.`;
   }
 
   function zoom(k: number, at?: number): void {
-    const n = gene?.sites.length ?? 0, before = geneW;
+    const n = cols.length, before = geneW;
     geneW = Math.min(Math.max(24, n + 4), Math.max(12, geneW * k));
     if (at !== undefined) geneX = at + (geneX - at) * (geneW / before);
     geneX = Math.min(n, Math.max(0, geneX)); dirty = true;
@@ -441,7 +449,7 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
   canvas.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; moved += Math.abs(dx) + Math.abs(dy);
-    if (step === 4) geneX = Math.min(gene?.sites.length ?? 0, Math.max(0, geneX - (dx * geneW) / Math.max(1, canvas.clientWidth)));
+    if (step === 4) geneX = Math.min(cols.length, Math.max(0, geneX - (dx * geneW) / Math.max(1, canvas.clientWidth)));
     else yaw = Math.max(-1.4, Math.min(1.4, yaw + dx * 0.008));
     pitch = Math.max(-1.2, Math.min(1.2, pitch + dy * 0.01));
     drag = [e.clientX, e.clientY]; dirty = true;
@@ -465,7 +473,7 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
     const k = e.key;
     if (step === 4 && (k === '+' || k === '=')) zoom(0.7); else if (step === 4 && k === '-') zoom(1 / 0.7);
     else if (step === 4 && k === 'ArrowLeft') geneX = Math.max(0, geneX - geneW * 0.1);
-    else if (step === 4 && k === 'ArrowRight') geneX = Math.min(gene?.sites.length ?? 0, geneX + geneW * 0.1);
+    else if (step === 4 && k === 'ArrowRight') geneX = Math.min(cols.length, geneX + geneW * 0.1);
     else if (k === 'ArrowUp') pitch -= 0.15; else if (k === 'ArrowDown') pitch += 0.15;
     else if (k === 'ArrowLeft') yaw = Math.max(-1.4, yaw - 0.1); else if (k === 'ArrowRight') yaw = Math.min(1.4, yaw + 0.1);
     else return;
