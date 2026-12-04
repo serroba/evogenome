@@ -37,7 +37,7 @@ export const geneSchema = obj({
 });
 export type Gene = Infer<typeof geneSchema>;
 
-// ----- the files pipeline/build_archaic.py writes, one folder per ancient individual -----
+// ----- the files `evo build archaic` writes, one folder per ancient individual -----
 export const archaicIndexSchema = obj({ id: str, label: str, note: str, citation: str, genes: arr(str), reference: str, source: str, terms: str });
 export type ArchaicIndex = Infer<typeof archaicIndexSchema>;
 export const variantSchema = obj({ p: int, ref: str, a: str, b: str, dp: int, gq: int, cds: optional(bool) });

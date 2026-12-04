@@ -8,7 +8,7 @@ Starts from tests/contract/build_fixtures.py, then, still with the real pipeline
 - a made-up human assembly built by build_genome.py: the tiny chromosome 1 of the fixtures, the genes the
   chapters name (FOXP2, APOE, SLC24A5, MC1R, and HBB with GAG at codon 7 for the sickle-cell story), one of them
   on the minus strand, and a 4-million-letter chromosome crowded with 80 genes for the gene-density view;
-- the Altai Neandertal and the Denisovan for those genes, built by build_archaic.py from made-up VCFs: one
+- the Altai Neandertal and the Denisovan for those genes, built by `evo build archaic` from made-up VCFs: one
   shared change, one change in one copy only, and a Denisovan FOXP2 too patchy to read;
 - the archaic Zarr store again, by `evo zarr archaic`, at 100,000-letter windows, so one chromosome can be
   shown close up;
@@ -27,7 +27,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -35,7 +34,7 @@ sys.path.insert(0, HERE)
 import build_fixtures as bf  # noqa: E402
 import build_genome as bg  # noqa: E402  (only its pure translate())
 
-ta, tg = bf.ta, bf.tg
+tg = bf.tg
 JOIN = 113_602_928  # web/src/relatives.ts: the first letter after the chromosome 2 join, from 0
 CHR2_LENGTH = 242_193_529
 SHIFT = 10_000  # made-up hg19 position = GRCh38 position + SHIFT
@@ -136,11 +135,9 @@ def human(d):
     )
     g.build("human")
 
-    m = ta.fresh("build_archaic", d)
-    patch = {name: (chrom, s - 1 + SHIFT - 20, e + SHIFT + 20) for name, (chrom, s, e, _) in where.items()}
+    genes = {name: (chrom, s - 1 + SHIFT - 20, e + SHIFT + 20) for name, (chrom, s, e, _) in where.items()}
     for who in ("Altai", "Denisova"):
         vcf_dir = os.path.join(d, "raw", "mpi-eva", "VCF", who)
-        os.makedirs(vcf_dir)
         for name, (chrom, s, _e, seq) in where.items():
             rows = []
             for p in range(len(seq)):
@@ -148,15 +145,14 @@ def human(d):
                 if name == "FOXP2" and who == "Denisova" and s + 300 <= p < s + 600:
                     continue  # a third of the coding part unreadable in this individual
                 if p == s + 12:  # codon 5: both copies changed, in both individuals
-                    row = ta.row(p + SHIFT + 1, ref, ta.other(ref), sample="1/1:30:99")
+                    row = bf.row(p + SHIFT + 1, ref, bf.other(ref), sample="1/1:30:99")
                 elif p == s + 22 and who == "Altai":  # codon 8: one copy changed
-                    row = ta.row(p + SHIFT + 1, ref, ta.other(ref), sample="0/1:20:60")
+                    row = bf.row(p + SHIFT + 1, ref, bf.other(ref), sample="0/1:20:60")
                 elif p == s - 20:  # in the gene, outside the coding part
-                    row = ta.row(p + SHIFT + 1, ref, ta.other(ref), sample="1/1:30:99")
-                rows.append(row or ta.row(p + SHIFT + 1, ref))
-            ta.write_vcf(os.path.join(vcf_dir, f"chr{chrom}_mq25_mapab100.vcf.gz"), rows)
-        with mock.patch.dict(m.GENES, patch, clear=True), mock.patch.object(sys, "argv", ["build_archaic.py", who]):
-            m.main()
+                    row = bf.row(p + SHIFT + 1, ref, bf.other(ref), sample="1/1:30:99")
+                rows.append(row or bf.row(p + SHIFT + 1, ref))
+            bf.write_vcf(os.path.join(vcf_dir, f"chr{chrom}_mq25_mapab100.vcf.gz"), rows)
+        bf.build_archaic(d, who, genes)
 
 
 def store(d):

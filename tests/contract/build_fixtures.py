@@ -19,19 +19,84 @@ import importlib
 import io
 import json
 import os
+import random
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
-from unittest import mock
+import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tests", "python"))
 sys.path.insert(0, os.path.join(ROOT, "pipeline"))
 EVO = os.path.join(ROOT, "rust", "target", "release", "evo")
 
-import test_build_archaic as ta  # noqa: E402
 import test_build_genome as tg  # noqa: E402
+
+# ----- writing BGZF and tabix, the formats `evo build archaic` reads with its own small reader -----
+
+
+def bgzf_block(data):
+    """One BGZF block: a gzip member with the BC extra field that holds the block size."""
+    c = zlib.compressobj(6, zlib.DEFLATED, -15)
+    body = c.compress(data) + c.flush()
+    size = 18 + len(body) + 8
+    head = (
+        b"\x1f\x8b\x08\x04" + b"\x00" * 4 + b"\x00\xff" + struct.pack("<H", 6) + b"BC" + struct.pack("<HH", 2, size - 1)
+    )
+    return head + body + struct.pack("<II", zlib.crc32(data) & 0xFFFFFFFF, len(data))
+
+
+def write_vcf(path, rows, block=3000):
+    """Write a bgzipped VCF (header + rows) in blocks of `block` bytes, and a tabix index next to it whose linear
+    part points every 16 kb interval at the first record."""
+    header = b"##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tsample\n"
+    text = header + b"".join(r.encode() + b"\n" for r in rows)
+    out, first = b"", None
+    for k in range(0, len(text), block):
+        piece = text[k : k + block]
+        if first is None and k + len(piece) > len(header):
+            first = (len(out) << 16) | (len(header) - k)
+        out += bgzf_block(piece)
+    out += bgzf_block(b"")  # the empty block that ends a BGZF file
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(out)
+    name = b"1\x00"
+    tbi = b"TBI\x01" + struct.pack("<i", 1) + struct.pack("<6i", 2, 1, 2, 0, ord("#"), 0)
+    tbi += struct.pack("<i", len(name)) + name
+    tbi += struct.pack("<i", 1) + struct.pack("<Ii", 4681, 1) + struct.pack("<QQ", first, len(out) << 16)  # one bin
+    tbi += struct.pack("<i", 20) + struct.pack("<20Q", *[first] * 20)
+    with gzip.open(path + ".tbi", "wb") as f:
+        f.write(tbi)
+
+
+def row(pos, ref, alt=".", fmt="GT:DP:GQ", sample="0/0:20:60"):
+    return f"1\t{pos}\t.\t{ref}\t{alt}\t.\tPASS\t.\t{fmt}\t{sample}"
+
+
+def other(base):
+    return {"A": "G", "C": "T", "G": "A", "T": "C"}[base]
+
+
+def build_archaic(d, who, genes):
+    """`evo build archaic WHO` for the genes given as {symbol: (chromosome, hg19 start, end)}."""
+    listed = os.path.join(d, "genes.json")
+    with open(listed, "w") as f:
+        json.dump([[sym, *place] for sym, place in genes.items()], f)
+    evo(d, "build", "archaic", who, "--genes", listed)
+    os.remove(listed)
+
+
+# ----- a made-up gene: GRCh38 letters [GS, GE) on chromosome 1, hg19 1-based position = GRCh38 position + SHIFT -----
+GS, GE = 1000, 1400
+H0 = 150_001  # hg19 1-based position of the gene's first letter
+SHIFT = H0 - GS
+CDS = [[1100, 1150], [1200, 1260]]
+_rng = random.Random(11)
+SEQ = "".join(_rng.choice("ACGT") for _ in range(2000))
+REF38 = SEQ[GS:GE]
 
 
 def genome(d):
@@ -58,25 +123,20 @@ def genome(d):
 
 
 def archaic_genes(d):
-    m = ta.fresh("build_archaic", d)
     os.makedirs(os.path.join(d, "build", "v0", "human", "genes"))
     os.makedirs(os.path.join(d, "build", "v0", "human", "seq"))
     with open(os.path.join(d, "build", "v0", "human", "genes", "1.json"), "w") as f:
-        f.write('[{"n": "TST", "s": %d, "e": %d, "st": -1, "tx": {"cds": %s}}]' % (ta.GS, ta.GE, ta.CDS))
+        f.write('[{"n": "TST", "s": %d, "e": %d, "st": -1, "tx": {"cds": %s}}]' % (GS, GE, CDS))
     with open(os.path.join(d, "build", "v0", "human", "seq", "1.seq"), "w") as f:
-        f.write(ta.SEQ)
+        f.write(SEQ)
     with open(os.path.join(d, "build", "v0", "human", "meta.json"), "w") as f:
         f.write("{}")
-    b = ta.REF38[1105 - ta.GS]
-    rows = [ta.row(p + ta.SHIFT, ta.REF38[p - ta.GS]) for p in range(ta.GS, ta.GE)]
-    rows[1105 - ta.GS] = ta.row(1105 + ta.SHIFT, b, ta.other(b), sample="0/1:9:50")
+    b = REF38[1105 - GS]
+    rows = [row(p + SHIFT, REF38[p - GS]) for p in range(GS, GE)]
+    rows[1105 - GS] = row(1105 + SHIFT, b, other(b), sample="0/1:9:50")
     for who in ("Altai", "Denisova"):
-        vcf = os.path.join(d, "raw", "mpi-eva", "VCF", who)
-        os.makedirs(vcf)
-        ta.write_vcf(os.path.join(vcf, "chr1_mq25_mapab100.vcf.gz"), rows)
-        with mock.patch.dict(m.GENES, {"TST": ("1", ta.H0 - 1, ta.H0 + 400)}, clear=True):
-            with mock.patch.object(sys, "argv", ["build_archaic.py", who]):
-                m.main()
+        write_vcf(os.path.join(d, "raw", "mpi-eva", "VCF", who, "chr1_mq25_mapab100.vcf.gz"), rows)
+        build_archaic(d, who, {"TST": ("1", H0 - 1, H0 + 400)})
     # the human annotation and sequence above are this step's input, not its output
     shutil.rmtree(os.path.join(d, "build", "v0", "human"))
 
@@ -217,7 +277,6 @@ def matches(d):
 
 
 # ----- the "Three kinds of human" step (evo build three): its made-up inputs -----
-GS, GE, H0, SHIFT, CDS, SEQ, REF38 = ta.GS, ta.GE, ta.H0, ta.SHIFT, ta.CDS, ta.SEQ, ta.REF38
 FIRST, LAST = H0 - 5, H0 + 410  # the hg19 positions both archaic genomes have a row for
 OFF_MASK = range(H0 + 301, H0 + 351)  # 1-based positions the strict mask leaves out
 MISMATCH = GS + 70  # where the GRCh38 letters written below disagree with hg19
@@ -241,7 +300,7 @@ def write_inputs(d):
     letter, the reference the newer one: all of us; H0+50 a quarter of living copies: some of us;
     H0+70 Denisovan (where the two references disagree); H0+100 Denisovan, in the coding part;
     H0+405 Neandertal one copy, past the gene."""
-    o = ta.other
+    o = other
     chimp = {pos: ref19(pos) for pos in range(FIRST, LAST + 1)}
     chimp[H0 + 10] = o(ref19(H0 + 10))
     chimp[H0 + 40] = o(ref19(H0 + 40))
@@ -258,7 +317,7 @@ def write_inputs(d):
         for pos in range(FIRST, LAST + 1):
             gt = gts.get(pos, "0/0")
             alt = chimp[pos] if pos == H0 + 40 else (o(ref19(pos)) if gt != "0/0" else ".")
-            lines.append(ta.row(pos, ref19(pos), alt, sample=f"{gt}:20:60"))
+            lines.append(row(pos, ref19(pos), alt, sample=f"{gt}:20:60"))
         write_gz(
             os.path.join(d, "raw", "mpi-eva", "VCF", name, "chr1_mq25_mapab100.vcf.gz"),
             ta_header() + "\n".join(lines) + "\n",
@@ -279,10 +338,10 @@ def write_inputs(d):
     with open(os.path.join(people, "integrated_call_samples_v3.20130502.ALL.panel"), "w") as f:
         f.write("sample\tpop\tsuper_pop\tgender\nP1\tYRI\tAFR\tfemale\nP2\tGBR\tEUR\tmale\n")
     human = "".join(ref19(p) for p in range(FIRST, LAST + 1))
-    other = "".join(chimp[p] for p in range(FIRST, LAST + 1))
+    chimp_letters = "".join(chimp[p] for p in range(FIRST, LAST + 1))
     write_gz(
         os.path.join(d, "raw", "ucsc", "hg19.panTro6", "hg19.panTro6.net.axt.gz"),
-        f"##matrix=test\n0 chr1 {FIRST} {LAST} chr1 1 {LAST - FIRST + 1} + 100\n{human}\n{other}\n\n",
+        f"##matrix=test\n0 chr1 {FIRST} {LAST} chr1 1 {LAST - FIRST + 1} + 100\n{human}\n{chimp_letters}\n\n",
     )
     build = os.path.join(d, "build", "v0")
     os.makedirs(os.path.join(build, "archaic", "Altai"))
@@ -295,7 +354,7 @@ def write_inputs(d):
     with open(os.path.join(build, "human", "genes", "1.json"), "w") as f:
         json.dump([{"n": "TST", "s": GS, "e": GE, "tx": {"cds": CDS}}], f)
     seq = list(SEQ)
-    seq[MISMATCH] = ta.other(seq[MISMATCH])
+    seq[MISMATCH] = other(seq[MISMATCH])
     with open(os.path.join(build, "human", "seq", "1.seq"), "w") as f:
         f.write("".join(seq).lower())
 
