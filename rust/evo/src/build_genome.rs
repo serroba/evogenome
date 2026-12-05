@@ -42,7 +42,7 @@ pub struct Organism {
     guide: Option<&'static str>,
 }
 
-pub const ORGANISMS: [Organism; 6] = [
+pub const ORGANISMS: [Organism; 10] = [
     Organism {
         slug: "ecoli",
         order: 1,
@@ -80,8 +80,44 @@ pub const ORGANISMS: [Organism; 6] = [
         guide: None,
     },
     Organism {
-        slug: "bonobo",
+        slug: "fireant",
         order: 5,
+        dir: "GCF_016802725.1_UNIL_Sinv_3.0",
+        common: "Fire ant",
+        kind: "Insect",
+        blurb: "A stinging ant that lives in colonies of hundreds of thousands. Males grow from unfertilised eggs, so they carry one set of chromosomes instead of two.",
+        guide: None,
+    },
+    Organism {
+        slug: "honeybee",
+        order: 6,
+        dir: "GCF_003254395.2_Amel_HAv3.1",
+        common: "Honey bee",
+        kind: "Insect",
+        blurb: "The bee that makes honey. A worker and a queen can have the same genes: what they are fed as larvae decides which one they become.",
+        guide: None,
+    },
+    Organism {
+        slug: "monarch",
+        order: 7,
+        dir: "GCF_018135715.1_MEX_DaPlex",
+        common: "Monarch butterfly",
+        kind: "Insect",
+        blurb: "The orange butterfly that migrates thousands of kilometres between Canada and Mexico. This assembly places 23 of its chromosomes, about three quarters of its DNA; the rest is in smaller pieces not yet placed, which are not shown.",
+        guide: None,
+    },
+    Organism {
+        slug: "housespider",
+        order: 8,
+        dir: "GCF_982258835.1_Ptep-v5.0",
+        common: "House spider",
+        kind: "Spider",
+        blurb: "The common house spider. Not an insect: spiders split from insects more than 500 million years ago, and its genome is about six times the size of the fruit fly's.",
+        guide: None,
+    },
+    Organism {
+        slug: "bonobo",
+        order: 9,
         dir: "GCF_029289425.2_NHGRI_mPanPan1-v2.1_pri",
         common: "Bonobo",
         kind: "Great ape",
@@ -90,7 +126,7 @@ pub const ORGANISMS: [Organism; 6] = [
     },
     Organism {
         slug: "human",
-        order: 6,
+        order: 10,
         dir: "GCF_000001405.40_GRCh38.p14",
         common: "Human",
         kind: "Great ape",
@@ -305,13 +341,15 @@ fn read_report(path: &Path) -> io::Result<(HashMap<String, String>, Vec<Chrom>)>
         if c.len() < 9 {
             return Err(bad(format!("{}: a row with {} columns", path.display(), c.len())));
         }
+        // a linkage group in a chromosome-level assembly is a chromosome (the honey bee's are named LG1 to LG16)
+        let kind = if c[3] == "Linkage Group" { "Chromosome" } else { c[3] };
         let name = match c[2] {
             "na" | "" if c[3] == "Chromosome" => "chromosome", // E. coli: the one chromosome has no assigned name
             "na" | "" => c[0],
             n => n,
         };
         let length = c[8].trim().parse().map_err(|_| bad(format!("{}: length {:?}", path.display(), c[8])))?;
-        chroms.push(Chrom { name: name.into(), acc: c[6].into(), kind: c[3].into(), length, circular: false, cen: None });
+        chroms.push(Chrom { name: name.into(), acc: c[6].into(), kind: kind.into(), length, circular: false, cen: None });
     }
     Ok((header, chroms))
 }
@@ -1334,6 +1372,27 @@ pX\tassembled-molecule\tna\tPlasmid\tCMP\t=\tNC_P\tPrimary\t8\tna
         fs::write(&fna, damaged).unwrap();
         assert!(write_sequences(&fna, &[chrom("a", "NC_A", 4)], &seqs, &mut Vec::new()).is_err());
         assert!(!seqs.join("a.seq").exists() && !seqs.join("a.seq.tmp").exists());
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_linkage_group_is_a_chromosome() {
+        // the honey bee's report: its chromosomes are linkage groups, and its mitochondrion is listed twice, once with
+        // no RefSeq accession (that row is left out)
+        let d = scratch("lg");
+        let report = d.join("report.txt");
+        fs::write(
+            &report,
+            "# Organism name:  Apis mellifera (honey bee)\n\
+Group1\tassembled-molecule\tLG1\tLinkage Group\tCM1\t=\tNC_L1\tPrimary\t27\tna\n\
+MT\tassembled-molecule\tMT\tMitochondrion\tCMM\t<>\tna\tnon-nuclear\t16\tna\n\
+MT\tassembled-molecule\tMT\tMitochondrion\tna\t<>\tNC_M\tnon-nuclear\t16\tna\n",
+        )
+        .unwrap();
+        let (header, chroms) = read_report(&report).unwrap();
+        assert_eq!(header["Organism name"], "Apis mellifera (honey bee)");
+        let got: Vec<(&str, &str, &str)> = chroms.iter().map(|c| (c.name.as_str(), c.acc.as_str(), c.kind.as_str())).collect();
+        assert_eq!(got, [("LG1", "NC_L1", "Chromosome"), ("MT", "NC_M", "Mitochondrion")]);
         fs::remove_dir_all(&d).unwrap();
     }
 

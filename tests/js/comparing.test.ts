@@ -11,6 +11,8 @@ const KIND_IDS = Object.keys(KINDS) as KindId[];
 
 test('every organism gets a cell model, by slug or by the kind in the catalog', () => {
   assert.deepEqual(['ecoli', 'yeast', 'arabidopsis', 'fly', 'bonobo', 'human'].map((s) => kindOf(s, '')), ['bacterium', 'yeast', 'plant', 'insect', 'ape', 'ape']);
+  assert.deepEqual(['fireant', 'honeybee', 'monarch', 'housespider'].map((s) => kindOf(s, '')), ['insect', 'insect', 'insect', 'spider']);
+  assert.equal(kindOf('tarantula', 'Spider'), 'spider');   // by the kind in the catalog
   assert.equal(kindOf('newt', 'Plant'), 'plant');
   assert.equal(kindOf('newt', 'Amphibian'), 'ape', 'anything else is drawn as an animal cell');
   for (const s of ['ecoli', 'yeast', 'arabidopsis', 'fly', 'bonobo', 'human']) assert.ok((THREADS[s] ?? 0) > 0, s);

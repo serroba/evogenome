@@ -31,7 +31,7 @@ export const PARTS: Readonly<Record<PartId, Part>> = {
 export const PART_ORDER: readonly PartId[] = ['membrane', 'ribosomes', 'dna', 'wall', 'nucleus', 'mito', 'chloro', 'vacuole'];
 
 // ---------- five kinds of cell ----------
-export type KindId = 'bacterium' | 'yeast' | 'plant' | 'insect' | 'ape';
+export type KindId = 'bacterium' | 'yeast' | 'plant' | 'insect' | 'spider' | 'ape';
 interface Organelles {
   nucleus?: { c: V3; r: number };
   vacuole?: { c: V3; r: V3 };
@@ -61,16 +61,25 @@ export const KINDS: Readonly<Record<KindId, Kind>> = {
   insect: { cell: 'an insect cell', size: 10, radii: [5, 4.4, 4.2], round: 2,
     parts: ['membrane', 'ribosomes', 'dna', 'nucleus', 'mito'],
     inside: { nucleus: { c: [0, 0, 0], r: 2.4 }, mito: { n: 25, len: 1.2, r: 0.22 }, ribosomes: 800 } },
+  spider: { cell: 'a spider cell', size: 10, radii: [5, 4.4, 4.2], round: 2,
+    parts: ['membrane', 'ribosomes', 'dna', 'nucleus', 'mito'],
+    inside: { nucleus: { c: [0, 0, 0], r: 2.4 }, mito: { n: 25, len: 1.2, r: 0.22 }, ribosomes: 800 } },
   ape: { cell: 'a body cell', size: 20, radii: [10, 8, 6], round: 2,
     parts: ['membrane', 'ribosomes', 'dna', 'nucleus', 'mito'],
     inside: { nucleus: { c: [1, 0, 0], r: 3.2 }, mito: { n: 60, len: 1.6, r: 0.25 }, ribosomes: 900 } },
 };
-const KIND_OF_SLUG: Readonly<Record<string, KindId>> = { ecoli: 'bacterium', yeast: 'yeast', arabidopsis: 'plant', fly: 'insect', bonobo: 'ape', human: 'ape' };
-const KIND_OF_KIND: Readonly<Record<string, KindId>> = { Bacterium: 'bacterium', Fungus: 'yeast', Plant: 'plant', Insect: 'insect' };
+const KIND_OF_SLUG: Readonly<Record<string, KindId>> = { ecoli: 'bacterium', yeast: 'yeast', arabidopsis: 'plant', fly: 'insect', fireant: 'insect', honeybee: 'insect',
+  monarch: 'insect', housespider: 'spider', bonobo: 'ape', human: 'ape' };
+const KIND_OF_KIND: Readonly<Record<string, KindId>> = { Bacterium: 'bacterium', Fungus: 'yeast', Plant: 'plant', Insect: 'insect', Spider: 'spider' };
 /** Which model to draw for an organism: by its slug, else by the `kind` in the catalog, else an animal cell. */
 export const kindOf = (slug: string, kind: string): KindId => KIND_OF_SLUG[slug] ?? KIND_OF_KIND[kind] ?? 'ape';
-/** How many DNA threads one cell holds (its chromosomes, counting both copies where there are two). */
-export const THREADS: Readonly<Record<string, number>> = { ecoli: 1, yeast: 16, arabidopsis: 10, fly: 8, bonobo: 48, human: 46 };
+/**
+ * How many DNA threads one cell holds (its chromosomes, counting both copies where there are two). For the ant and the
+ * bee, a female's (males have one set); for the spider, a female's 10 pairs and two pairs of X (inferred from the male
+ * count, 2n = 20 + X1 X2); for the monarch, the published 2n = 60 (one count from North American males found n = 28).
+ */
+export const THREADS: Readonly<Record<string, number>> = { ecoli: 1, yeast: 16, arabidopsis: 10, fly: 8, fireant: 32, honeybee: 32, monarch: 60,
+  housespider: 24, bonobo: 48, human: 46 };
 
 /** Parts the two kinds share, and parts only one of them has, in PART_ORDER. */
 export function partsCompared(a: KindId, b: KindId): { both: PartId[]; onlyA: PartId[]; onlyB: PartId[] } {

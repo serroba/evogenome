@@ -47,7 +47,7 @@ const CHAPTERS: Chapter[] = [
     text: 'You, a Neandertal and a Denisovan, letter by letter. Which changes all three share, which only one of them has, how alike they are, and where the Neandertal DNA in living people sits.',
     note: 'Best after "Meet the relatives".' },
   { route: 'compare', title: 'Compare two', steps: 4,
-    text: 'Any two living things side by side: a bacterium, yeast, a plant, a fly, a bonobo and you. Compare their cells, their chromosomes, the genes they share, and one protein building block by building block.',
+    text: 'Any two living things side by side: a bacterium, yeast, a plant, four insects, a spider, a bonobo and you. Compare their cells, their chromosomes, the genes they share, and one protein building block by building block.',
     note: 'Uses the words from the first chapter.' },
   { route: 'genomes', title: 'Real genomes', steps: null,
     text: null,
