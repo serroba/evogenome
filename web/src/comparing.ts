@@ -199,7 +199,7 @@ export function standing(lengthsA: readonly number[], lengthsB: readonly number[
 /** Each organism's chromosomes end to end along one line, A above and B below. Each genome fills the width: not to the same scale. */
 export function lying(lengthsA: readonly number[], lengthsB: readonly number[], width = 3.6, y = 0.75): { a: Pose[]; b: Pose[] } {
   const row = (ls: readonly number[], at: number): Pose[] => {
-    const total = ls.reduce((s, l) => s + l, 0), gap = ls.length > 1 ? total * 0.025 : 0, k = width / Math.max(1, total + gap * (ls.length - 1));
+    const total = ls.reduce((s, l) => s + l, 0), gap = ls.length > 1 ? total * 0.006 : 0, k = width / Math.max(1, total + gap * (ls.length - 1));
     let x = -width / 2;
     return ls.map((l) => { const p: Pose = { a: [x, at, 0], b: [x + l * k, at, 0] }; x += (l + gap) * k; return p; });
   };
