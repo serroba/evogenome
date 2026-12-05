@@ -51,6 +51,17 @@ export const archaicGeneSchema = obj({
 });
 export type ArchaicGene = Infer<typeof archaicGeneSchema>;
 
+// ----- the archaic genomes letter by letter on GRCh38, under archaic/letters/ (`evo build archaic-letters`, rust/evo/src/archaic_letters.rs) -----
+export const archaicLettersSchema = obj({
+  reference: str, lifted_from: str, block: int, window: int, chromosomes: arr(str),
+  individuals: arr(obj({ id: str, slug: str, chromosomes: record(obj({ read: int, kept: int, copies_differ: int })) })),
+  provenance: provenanceSchema,
+});
+export type ArchaicLetters = Infer<typeof archaicLettersSchema>;
+/** Per pair ("human__neandertal", ...) and chromosome, per window: [letters both read, letters that differ]. */
+export const archaicWindowsSchema = obj({ window: int, pairs: record(record(arr(tuple(int, int)))) });
+export type ArchaicWindows = Infer<typeof archaicWindowsSchema>;
+
 // ----- gene search, under <slug>/search/ (`evo build genome`, search_index) -----
 export const searchIndexSchema = obj({ rows: int, names: arr(str), words: arr(str) });
 export const searchRowSchema = tuple(str, str, int, int, str, str);

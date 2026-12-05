@@ -76,7 +76,7 @@ test('every organism in the catalog has its chromosomes, genes, letters and sear
 });
 
 test('every archaic individual lists genes that each have a file', () => {
-  const people = files.filter((f) => /^archaic\/[^/.]+\/index\.json$/.test(f));
+  const people = files.filter((f) => /^archaic\/[^/.]+\/index\.json$/.test(f) && f !== 'archaic/letters/index.json');   // letters: its own test
   assert.ok(people.length > 0);
   for (const f of people) {
     const idx = parse(s.archaicIndexSchema, readJson(f), f);
@@ -85,6 +85,18 @@ test('every archaic individual lists genes that each have a file', () => {
   }
   const genome = parse(s.genomeSchema, readJson('archaic/genome.json'), 'genome.json');
   assert.ok(Object.keys(genome.individuals).length > 0);
+});
+
+test('the archaic genomes letter by letter on GRCh38, read back as the site reads them', async () => {
+  const idx = parse(s.archaicLettersSchema, readJson('archaic/letters/index.json'), 'letters index');
+  assert.deepEqual(idx.chromosomes, ['1']);
+  parse(s.archaicWindowsSchema, readJson('archaic/letters/windows.json'), 'windows');
+  const orgs = await data.compareCatalog();
+  assert.deepEqual(orgs.filter((o) => data.isArchaic(o.slug)).map((o) => o.slug), ['neandertal', 'denisovan']);
+  assert.equal(await data.seq('neandertal', '1', 0, 8), '--GGTTGG', 'two letters not read, then both copies T');
+  assert.equal(await data.seq('denisovan', '1', 0, 12), 'ATGGCTGGGGTa', 'one copy A');
+  assert.equal(await data.seq('neandertal', 'MT', 0, 3), '---', 'a chromosome not built: not read, and not asked for');
+  assert.equal(data.arcBlockNow('neandertal', 'MT', 0, () => undefined)?.sites.size, 0);
 });
 
 test('the archaic store opens and reads with the site\'s own Zarr reader', async () => {

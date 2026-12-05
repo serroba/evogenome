@@ -423,6 +423,31 @@ function three(d: string): void {
   for (const sub of ['archaic', 'human']) fs.rmSync(path.join(d, 'build', 'v0', sub), { recursive: true });   // inputs
 }
 
+// ----- the archaic genomes letter by letter on GRCh38 (evo build archaic-letters) -----
+
+/** A .calls file (rust/evo/src/calls.rs) of chromosome 1: runs of [kind, count] for kinds 0, 1 and 4, and
+ * [kind, letter] for one position of kind 2 or 3. Counts here are all under 128, so one LEB128 byte each. */
+function callsFile(runs: readonly (readonly [number, number])[]): Uint8Array {
+  const bytes = [...Array.from('EVOCALL1', (c) => c.charCodeAt(0)), 1, '1'.charCodeAt(0)];
+  for (const [kind, x] of runs) bytes.push(...(kind === 2 || kind === 3 ? [kind | (x << 3)] : [kind, x]));
+  return new Uint8Array(bytes);
+}
+
+/** The tiny human chromosome 1 as both hg19 and GRCh38, the same letters (an identity chain). The Neandertal: letters
+ * 1-2 not read, letter 5 (GENEA's GCT, so MAW becomes MVW) both copies T. The Denisovan: letter 12 (GENEA's TGG) one
+ * copy A. */
+function archaicLetters(d: string): void {
+  genome(d);
+  put(path.join(d, 'build', 'v0', 'reference', 'GRCh37', '1.bin'), CHR1);
+  put(path.join(d, 'raw', 'ucsc', 'liftOver', 'hg19ToHg38.over.chain.gz'),
+    zlib.gzipSync(`chain 100 chr1 ${String(CHR1.length)} + 0 ${String(CHR1.length)} chr1 ${String(CHR1.length)} + 0 ${String(CHR1.length)} 1\n${String(CHR1.length)}\n`));
+  put(path.join(d, 'build', 'v0', 'calls', 'Altai', '1.calls'), callsFile([[0, 2], [1, 2], [3, 3], [1, CHR1.length - 5]]));
+  put(path.join(d, 'build', 'v0', 'calls', 'Denisova', '1.calls'), callsFile([[1, 11], [2, 0], [1, CHR1.length - 12]]));
+  evo(d, 'build', 'archaic-letters', '--chroms', '1');
+}
+const ARCHAIC_LETTERS = (rel: string): boolean => ['', 'v0', 'v0/archaic', 'v0/compare'].includes(rel) || rel.startsWith('v0/archaic/letters')
+  || /^v0\/compare\/(human__(neandertal|denisovan)|neandertal__denisovan)\.json$/.test(rel);
+
 /** Runs `step` in a folder of its own and copies what it built into `out`. */
 export function inFolder(out: string, step: (d: string) => void, keep: (rel: string) => boolean = () => true): void {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'evo-fixture-'));
@@ -437,6 +462,7 @@ export function inFolder(out: string, step: (d: string) => void, keep: (rel: str
 /** Every step's output under `out`/build/v0, then the two-bit letters the site reads (`evo build letters`). */
 export function buildFixtures(out: string): void {
   for (const step of [genome, archaicGenes, relatives, synteny, structures, matches, three]) inFolder(out, step);
+  inFolder(out, archaicLetters, ARCHAIC_LETTERS);
   evo(out, 'build', 'letters');
 }
 

@@ -152,9 +152,11 @@ export const around = (s: number, e: number): View => ({ c: (s + e) / 2, w: Math
 // ---------- two matched genes, letter by letter ----------
 /** One coding letter of each gene that stand for each other: chromosome positions, and whether the letters agree. */
 export interface LetterPair { a: number; b: number; same: boolean }
+const READ = /^[ACGT]$/;
 /**
  * Lines up the coding letters of two genes by their protein alignment: each pair of aligned building blocks pairs
  * the three letters of their codons. `posA[i]` is the chromosome position of coding letter i (as data.readCoding).
+ * A letter that is not A, C, G or T (not read, or only one copy different: see arc.ts) is left out.
  */
 export function letterPairs(aln: Alignment, cdsA: string, posA: readonly number[], cdsB: string, posB: readonly number[]): LetterPair[] {
   const [ra, rb] = aln.rows, out: LetterPair[] = [];
@@ -163,8 +165,8 @@ export function letterPairs(aln: Alignment, cdsA: string, posA: readonly number[
     const x = ra.charAt(k), y = rb.charAt(k);
     if (x !== '-' && y !== '-') {
       for (let d = 0; d < 3; d++) {
-        const pa = posA[3 * ia + d], pb = posB[3 * ib + d];
-        if (pa !== undefined && pb !== undefined) out.push({ a: pa, b: pb, same: cdsA.charAt(3 * ia + d) === cdsB.charAt(3 * ib + d) });
+        const pa = posA[3 * ia + d], pb = posB[3 * ib + d], la = cdsA.charAt(3 * ia + d), lb = cdsB.charAt(3 * ib + d);
+        if (pa !== undefined && pb !== undefined && READ.test(la) && READ.test(lb)) out.push({ a: pa, b: pb, same: la === lb });
       }
     }
     if (x !== '-') ia++;

@@ -112,6 +112,8 @@ test('coding letters paired codon by codon through the protein alignment', () =>
   assert.deepEqual(p.slice(0, 3).map((x) => x.same), [true, true, true]);
   assert.deepEqual(p[3], { a: 13, b: 103, same: false }, 'AAA against CGA');
   assert.deepEqual(p[6], { a: 16, b: 109, same: true }, 'V after the gap pairs with the fourth codon of B');
+  const unread = letterPairs(aln, 'AT-AAaGTT', posA, cdsB, posB);
+  assert.equal(unread.length, 7, 'a letter not read, and one with only one copy different, are left out');
   assert.equal(tooLong(1000, 1000), false);
   assert.equal(tooLong(3000, 3000), true);
   assert.equal(tooLong(3000, 3000, 1e7), false);
