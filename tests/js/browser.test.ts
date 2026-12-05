@@ -404,6 +404,30 @@ test('every step of Compare two, turned and clicked, and the pair the other way 
   assert.deepEqual(take(), []);
 });
 
+test('Compare two with the archaic genomes: the same positions, their differences, and through the human reference', async () => {
+  for (const pair of ['a=neandertal&b=denisovan', 'a=human&b=neandertal', 'a=neandertal&b=bonobo']) {
+    for (let i = 1; i <= 4 && pair === 'a=neandertal&b=denisovan'; i++) {   // every step once; the other pairs' genes below
+      await go(`#/compare?step=${String(i)}&${pair}`);
+      await poke();
+      await pressButtons();
+    }
+    for (const q of ['step=3&gene=GENEA', 'step=3&gene=GENEA&at=1:0-40', 'step=4&gene=GENEA']) {
+      await go(`#/compare?${pair}&${q}`);
+      await poke();
+      await pressButtons();
+    }
+  }
+  await go('#/compare?a=neandertal&b=denisovan&step=3');
+  assert.ok(await shows(/protein-coding genes compared/), 'the same-positions summary is missing');
+  await go('#/compare?a=neandertal&b=denisovan&step=3&gene=GENEA&at=1:0-40');
+  assert.ok(await shows(/the same gene, at the same place/), 'the same-positions card is missing');
+  await page.run(`document.querySelector('#view canvas')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }))`);
+  await ready();
+  await go('#/compare?a=neandertal&b=bonobo&step=3&gene=GENEA');
+  assert.ok(await shows(/matched through the human reference/), 'an archaic genome with another: no word that genes went through the human reference');
+  assert.deepEqual(take(), []);
+});
+
 test('every step of Three kinds of human, turned and clicked', async () => {
   for (let i = 1; i <= 5; i++) {   // steps count from 1
     await go(`#/kin?step=${String(i)}`);

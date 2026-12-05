@@ -17,6 +17,7 @@ import {
   layout, toG, fromG, clampView, zoomAt, level, links, within, nearest, follow, fly, around, letterPairs, tooLong, likeness, other, lerp,
   type Layout, type Level, type Link, type Links, type LetterPair, type Side, type View,
 } from './zooming.ts';
+import { copiesShown, differences, firstDifference, rung, type ArcBlock } from './arc.ts';
 
 type RGB = [number, number, number];
 const FOV = (30 * Math.PI) / 180;
@@ -73,6 +74,29 @@ const DEPTH: Readonly<Record<Level, readonly [string, string, string]>> = {
     'Drag sideways to move along; the other genome moves with you, letter for letter. Zoom out to see where you are.'],
 };
 
+// The same, for two of the reference human, the Neandertal and the Denisovan: all three were read against the human
+// reference, so both rows show the same positions and move together. Hand-written: NOT yet reviewed by a biologist.
+const SAME_DEPTH: Readonly<Record<Level, readonly [string, string, string]>> = {
+  genomes: ['Both genomes, end to end, on the same human chromosomes. The stripe between them is darker red where the two differ more often, letter by letter. Pale stretches could not be read in one of them.',
+    'Neandertal and Denisovan DNA was read in short broken pieces from bones tens of thousands of years old, then lined up against the human reference genome. So all three share its positions: the rows line up exactly, all the way along. '
+      + 'Only letters that both genomes could read with confidence are compared; repeats and other stretches that short pieces cannot place are left out.',
+    'Scroll or pinch to zoom in: both rows move together. Or choose a gene below and fly to it, or press "Next difference".'],
+  genes: ['Single genes, each a block on its chromosome, the same genes in both. Green genes make the same protein in both; yellow ones differ in at least one building block. The stripe between the rows shows how often the letters differ.',
+    'These are close relatives: their genes are the same genes, in the same order. Most of their differences are single letters, and most of those lie between genes or in the parts of genes that are cut out.',
+    'Click a gene to read about it. Keep zooming into one to see its parts.'],
+  parts: ['Each gene in its pieces: the thick blocks code for protein; the thin line between them is copied and then cut out. Red marks are letters where the two differ.',
+    'Each genome has two copies of every chromosome, one from each parent. A letter counts as different when the two genomes do not carry the same pair of letters there.',
+    'Zoom into a red mark to see the letters.'],
+  stripes: ['Each coloured stripe is one DNA letter of each genome. Rungs join each letter to the same letter in the other: green where they are the same, red where they differ, yellow where they share one of their two copies.',
+    'Letters with no rung could not be read in one of the two genomes.',
+    'Zoom in a little more to read the letters.'],
+  letters: ['The DNA letters of both genomes, letter for letter. Green rungs: the same. Red: different. Yellow: they share one of their two copies. A small letter means only one of that genome\'s two copies has it; the other copy has the human reference letter. A dash could not be read.',
+    'Most differences between two close relatives are single letters. Many change nothing: they lie outside genes, or several three-letter codons spell the same building block.',
+    'Drag sideways to move along, or press "Next difference" to jump to the next letter where they differ.'],
+};
+/** The reference human and the two archaic genomes share one set of positions. */
+const sharePositions = (slug: string): boolean => slug === 'human' || data.isArchaic(slug);
+
 export function showCompare(view: HTMLElement, params: URLSearchParams): () => void {
   const canvas = el('canvas', { class: 'helix', tabindex: '0', role: 'img' });
   const over = el('canvas', { class: 'helixover', 'aria-hidden': 'true' });
@@ -81,7 +105,12 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
   const panel = el('section', { class: 'step', 'aria-live': 'polite' }), nav = el('span', { class: 'stepnav' }), tools = el('span', { class: 'stepnav' });
   const guide = el('div', { class: 'guide' }), card = el('div', { class: 'genecard', hidden: true });
   const diffSay = el('p', { class: 'fine', 'aria-live': 'polite' });   // which difference is on screen
+  const anySay = el('span', { class: 'fine', 'aria-live': 'polite' });  // where "Next difference" went, along the whole genome
   const btn = (name: string, title: string, fn: () => void, cls = ''): HTMLButtonElement => el('button', { type: 'button', title, class: cls, onclick: fn }, name);
+  // a gene page: the archaic genomes have none of their own, so theirs is the reference's
+  const reading = (o: Organism, chrom: string, gene: string): HTMLElement => (data.isArchaic(o.slug)
+    ? el('a', { href: link('human', chrom, gene) }, `Read ${gene} in the human reference`)
+    : el('a', { href: link(o.slug, chrom, gene) }, `Read ${gene} in ${o.common}`));
   put(view,
     el('section', { class: 'intro tight' },
       el('h1', {}, 'Compare two living things'),
@@ -102,7 +131,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
   const stage = made, g2 = flatCtx;
   const css = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const inkCss = css('--ink'), ink = hex(inkCss), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const GREY = hex('#c9d3cc'), LIGHT = hex('#e4dcea'), STAIN = hex(css('--stain')), RED = hex('#d63a3a'), GREEN = hex('#1f9d55');
+  const GREY = hex('#c9d3cc'), LIGHT = hex('#e4dcea'), STAIN = hex(css('--stain')), RED = hex('#d63a3a'), GREEN = hex('#1f9d55'), AMBER = hex('#c98a00');
 
   // ----- state; everything a link needs is in the address -----
   const asked = Math.round(Number(params.get('step') ?? '1'));
@@ -133,6 +162,12 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
   let diffAt = -1;                                                 // which difference of the chosen pair was flown to last
   let cardGene: Gene | null = null;                                // the gene the card is about
   const px = (): number => Math.max(1, canvas.clientWidth * 0.86);   // how many pixels a row is wide
+  // the reference human, the Neandertal and the Denisovan: one set of positions, so the rows move as one
+  let same = false;
+  // an archaic genome with any other organism: its genes are matched through the human reference's (see stand below)
+  let via = false, archaicName = '';
+  let stripe: Record<string, [number, number][]> | null = null, stripeTop = 1;   // per chromosome, per window: [both read, differ]
+  let refText: { chrom: string; at: number; text: string } | null = null, refWanted = '';   // the reference letters around the view
 
   const address = (): string => {
     const q = new URLSearchParams({ a: A?.slug ?? '', b: B?.slug ?? '', step: String(step + 1) });
@@ -151,7 +186,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
 
   // ----- loading -----
   void (async () => {
-    orgs = await data.catalog();
+    orgs = await data.compareCatalog();
     const by = (s: string | null): Organism | undefined => orgs.find((o) => o.slug === s);
     A = by(params.get('a')) ?? by('yeast') ?? orgs[0] ?? null;
     B = by(params.get('b')) ?? by('human') ?? orgs[1] ?? null;
@@ -170,10 +205,25 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
       const s = toG(lay2.a, wantAt[1] ?? '', Number(wantAt[2])) ?? 0, e = toG(lay2.a, wantAt[1] ?? '', Number(wantAt[3])) ?? 0;
       views.a = clampView({ c: (s + e) / 2, w: Math.max(1, e - s) }, lay2.a.total, px());
     }
+    same = sharePositions(a.slug) && sharePositions(b.slug);
+    const old = [a, b].find((o) => data.isArchaic(o.slug));
+    via = !same && old !== undefined; archaicName = old?.common ?? '';
+    if (same) {
+      const [first, second] = a.order <= b.order ? [a, b] : [b, a];
+      data.archaicWindows().then((w) => {
+        stripe = w.pairs[`${first.slug}__${second.slug}`] ?? null;
+        const rates = Object.values(stripe ?? {}).flat().filter(([n]) => n > w.window / 4).map(([n, d]) => d / n).sort((x, y) => x - y);
+        stripeTop = Math.max(1e-6, rates[Math.floor(rates.length * 0.98)] ?? 1e-3);   // nearly the most often they differ
+        dirty = true;
+      }, (e: unknown) => { console.warn(e); });
+    }
     showStep(); dirty = true;
     try {
-      const pair = await data.json(pairFile(a, b), comparePairSchema);
-      rows = orient(pair, a.slug);
+      // an archaic genome next to anything but the reference or the other: matched through the reference's genes
+      const human = orgs.find((o) => o.slug === 'human'), stand = (o: Organism): Organism => (!same && human && data.isArchaic(o.slug) ? human : o);
+      const pa = stand(a), pb = stand(b);
+      const pair = await data.json(pairFile(pa, pb), comparePairSchema);
+      rows = orient(pair, pa.slug);
       linked = links(rows, lay2.a, lay2.b);
       for (const l of linked.all) {
         matchOf.a.set(`${l.m[1]}|${String(l.m[2])}|${l.m[0]}`, l);
@@ -242,7 +292,8 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
     put(tools,
       step === 0 ? btn(toScale ? 'Same size' : 'True sizes', toScale ? 'Draw both cells the same size' : 'Draw both cells to one scale', () => { toScale = !toScale; showStep(); dirty = true; }) : null,
       step === 2 ? [btn('Zoom in', 'Zoom in (+)', () => { zoomLead(0.4); }), btn('Zoom out', 'Zoom out (-)', () => { zoomLead(2.5); }),
-        btn('Whole genomes', 'Show both genomes whole (0)', () => { flyTo(null); })] : null,
+        btn('Whole genomes', 'Show both genomes whole (0)', () => { flyTo(null); }),
+        same ? btn('Next difference', 'Fly to the next letter, after the middle of the view, where the two differ (n)', () => { void nextAnywhere(); }, 'go') : null] : null,
       step === 3 ? [btn('+', 'Zoom in (+)', () => { zoom(0.6); }), btn('−', 'Zoom out (-)', () => { zoom(1 / 0.6); })] : null);
     if (!A || !B) { put(panel, el('p', {}, 'Loading…')); return; }
     shownLevel = null;
@@ -263,7 +314,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
       el('dt', {}, 'Try this'), el('dd', {}, t.try)));
   }
   function depthText(): { see: string; why: string; try: string } {
-    const [see, why, tr] = DEPTH[shownLevel ?? 'genomes'];
+    const [see, why, tr] = (same ? SAME_DEPTH : DEPTH)[shownLevel ?? 'genomes'];
     return { see, why, try: tr };
   }
 
@@ -318,7 +369,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
       const chip = (m: Match): HTMLElement => el('button', { type: 'button', class: (step === 2 ? chosen?.link?.m : picked?.match) === m ? 'chip on' : 'chip', title: `${String(m[8])}% the same`,
         onclick: () => { choose(m); } }, m[0] === m[4] ? m[0] : `${m[0]} / ${m[4]}`);
       const famous = FAMOUS.flatMap((f) => all.filter((m) => m[0] === f || m[4] === f).slice(0, 1)).filter((m, i, xs) => xs.indexOf(m) === i).slice(0, 6);
-      const byId = [...all].sort((x, y) => (y[8] !== x[8] ? y[8] - x[8] : y[9] - x[9]));
+      const byId = all.filter((m) => !same || m[9] >= 50).sort((x, y) => (y[8] !== x[8] ? y[8] - x[8] : y[9] - x[9]));
       const q = el('input', { type: 'search', placeholder: `A gene of either, e.g. ${famous[0]?.[0] ?? all[0]?.[0] ?? ''}`, 'aria-label': 'Find a matched gene' });
       const say = el('span', { class: 'hint' });
       q.onkeydown = (e) => {
@@ -337,17 +388,23 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
     if (step === 2) {
       const chromButtons = (side: Side, m: Meta | null): HTMLElement => el('p', { class: 'starters' }, `${side === 'a' ? a.common : b.common}: `,
         (m ? nuclear(m) : []).map((c) => el('button', { type: 'button', class: 'chip', title: `Fly to ${c.name}`, onclick: () => { flyToChromosome(side, c.name); } }, c.name)));
+      const differ = all.filter((m) => m[8] < 100).length;
       return el('div', {},
-        el('p', {}, el('strong', {}, `${fmt(all.length)} genes matched. `),
-          `That is ${pct(all.length, proteinsA)} of ${a.common}'s ${fmt(proteinsA)} protein-coding genes and ${pct(all.length, metaB?.genes['protein_coding'] ?? 0)} of ${b.common}'s. `
-          + `Half of the matched pairs are at least ${String(Math.round(median(all.map((m) => m[8]))))}% the same, building block by building block.`),
+        same
+          ? el('p', {}, el('strong', {}, `${fmt(all.length)} protein-coding genes compared. `),
+            `Each is the same gene at the same place in both. ${fmt(differ)} of them (${pct(differ, all.length)}) make proteins that differ in at least one building block, counting only the letters both genomes could read. `,
+            anySay)
+          : el('p', {}, el('strong', {}, `${fmt(all.length)} genes matched. `),
+            `That is ${pct(all.length, proteinsA)} of ${a.common}'s ${fmt(proteinsA)} protein-coding genes and ${pct(all.length, metaB?.genes['protein_coding'] ?? 0)} of ${b.common}'s. `
+            + `Half of the matched pairs are at least ${String(Math.round(median(all.map((m) => m[8]))))}% the same, building block by building block.`
+            + (via ? ` The genes were matched through the human reference genome, so these figures are the human reference's, not ${archaicName}'s own.` : '')),
         el('h3', {}, 'Fly to a gene'), chooser(),
         el('h3', {}, 'Fly to a chromosome'), chromButtons('a', metaA), chromButtons('b', metaB));
     }
     const p = picked;
     const reader = p ? el('p', {},
-      el('a', { href: link(a.slug, p.match[1], p.match[0]) }, `Read ${p.match[0]} in ${a.common}`), ' · ',
-      el('a', { href: link(b.slug, p.match[5], p.match[4]) }, `Read ${p.match[4]} in ${b.common}`)) : null;
+      reading(a, p.match[1], p.match[0]), ' · ',
+      reading(b, p.match[5], p.match[4])) : null;
     if (!p?.aln) return el('div', {}, p?.note != null ? el('p', {}, p.note) : el('p', {}, 'Reading the two proteins…'), reader, chooser());
     const aln = p.aln, n = p.cols.length, count = (k: Column): number => p.cols.filter((c) => c === k).length;
     return el('div', {},
@@ -392,6 +449,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
   /** Where the follower should be, for the leader's view now. */
   function target(): View | null {
     if (!lay2) return null;
+    if (same) return clampView({ ...views[lead] }, lay2[other(lead)].total, px());
     const f = other(lead), near = linked ? nearest(linked, lead, views[lead].c) : null;
     const done = chosen?.link ? lettered.get(chosen.link.i) : near ? lettered.get(near.i) : undefined;
     const pairs = done !== undefined && done !== 'working' ? (lead === 'a' ? done.ab : done.ba) : null;
@@ -474,6 +532,21 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
     lettered.set(l.i, 'working');
     const m = l.m, L = lay2;
     const done = (x: Letters): void => { lettered.set(l.i, x); dirty = true; if (chosen?.link === l) showCard(); };
+    if (same) {
+      // one gene at one place in both: each coding letter pairs with itself
+      try {
+        const gene = await geneAt('a', m[1], m[2], m[0]), cds = gene?.tx?.cds ?? [];
+        const s = cds[0]?.[0] ?? 0, e = cds.at(-1)?.[1] ?? 0;
+        const [ta, tb, ref] = await Promise.all([data.seq(A.slug, m[1], s, e), data.seq(B.slug, m[1], s, e), data.seq('human', m[1], s, e)]);
+        const pairs: LetterPair[] = [];
+        for (const [cs, ce] of cds) for (let p = cs; p < ce; p++) {
+          const r = rung(copiesShown(ta.charAt(p - s), ref.charAt(p - s)), copiesShown(tb.charAt(p - s), ref.charAt(p - s)));
+          if (r !== null) pairs.push({ a: p, b: p, same: r === 'same' });
+        }
+        done({ pairs, ab: new Map(), ba: new Map(), differ: pairs.filter((p) => !p.same).length, note: cds.length === 0 ? 'This gene has no coding part to compare.' : null });
+      } catch (e) { console.warn(e); done({ pairs: [], ab: new Map(), ba: new Map(), differ: 0, note: 'The letters of this gene could not be read.' }); }
+      return;
+    }
     try {
       const [ga, gb] = await Promise.all([geneAt('a', m[1], m[2], m[0]), geneAt('b', m[5], m[6], m[4])]);
       const [ca, cb] = await Promise.all([ga ? data.readCoding(A.slug, m[1], ga) : null, gb ? data.readCoding(B.slug, m[5], gb) : null]);
@@ -503,6 +576,64 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
     return have?.chrom === chrom ? have : null;
   }
 
+  /** The reference letters under the view, for reading a small letter (one copy differs) of a row: the reference
+   * row's own when one row is the reference, else loaded like a row's. */
+  function refOf(): { chrom: string; at: number; text: string } | null {
+    for (const side of ['a', 'b'] as const) if ((side === 'a' ? A : B)?.slug === 'human') return seqs[side];
+    const s = seqs.a;
+    if (!s) return null;
+    if (refText?.chrom === s.chrom && refText.at === s.at && refText.text.length === s.text.length) return refText;
+    const key = `${s.chrom}:${String(s.at)}:${String(s.text.length)}`;
+    if (refWanted !== key) {
+      refWanted = key;
+      data.seq('human', s.chrom, s.at, s.at + s.text.length).then((t) => { if (refWanted === key) { refText = { chrom: s.chrom, at: s.at, text: t }; dirty = true; } }, (e: unknown) => { console.warn(e); });
+    }
+    return null;
+  }
+  /** A row's letters kept around position `p` (null for the reference: none kept, every letter read), if here. */
+  function blockNow(side: Side, chrom: string, p: number): ArcBlock | null | undefined {
+    const slug = (side === 'a' ? A : B)?.slug ?? '';
+    return data.isArchaic(slug) ? data.arcBlockNow(slug, chrom, p, () => { dirty = true; }) : null;
+  }
+  /** The letters of [lo, hi) of a chromosome where the two rows differ, as far as their letters are here; at most `most`. */
+  function diffsIn(chrom: string, lo: number, hi: number, most: number): number[] {
+    const out: number[] = [];
+    let p = Math.max(0, Math.floor(lo));
+    while (p < hi && out.length < most) {
+      const ba = blockNow('a', chrom, p), bb = blockNow('b', chrom, p);
+      if (ba === undefined || bb === undefined) break;
+      const to = Math.min(hi, ba?.to ?? Infinity, bb?.to ?? Infinity);
+      out.push(...differences(ba, bb, p, to, most - out.length));
+      p = to;
+    }
+    return out;
+  }
+  /** Flies to the next letter, after the middle of the view, where the two rows differ: along the chromosome, then
+   * the next ones. */
+  async function nextAnywhere(): Promise<void> {
+    if (!lay2 || !A || !B) return;
+    const L = lay2.a, slugs = [A.slug, B.slug];
+    let { i, pos } = fromG(L, views[lead].c), p = Math.floor(pos) + 1;
+    anySay.textContent = ' Looking…';
+    for (let tries = 0; tries < 400 && i < L.names.length; tries++) {
+      const chrom = L.names[i] ?? '', len = L.lengths[i] ?? 0;
+      if (p >= len) { i++; p = 0; continue; }
+      const [ba, bb] = await Promise.all(slugs.map(async (s) => (data.isArchaic(s) ? (await data.arcBlocks(s, chrom, p, p + 1))[0] ?? null : null)));
+      const to = Math.min(len, ba?.to ?? Infinity, bb?.to ?? Infinity);
+      const d = firstDifference(ba ?? null, bb ?? null, p);
+      if (d !== null && d < to) {
+        const g = toG(L, chrom, d) ?? 0;
+        lead = 'a'; chosen = null; showCard();
+        flyTo({ a: { c: g + 0.5, w: 41 }, b: { c: g + 0.5, w: 41 } });
+        const [ta, tb] = await Promise.all(slugs.map((s) => data.seq(s, chrom, d, d + 1)));
+        anySay.textContent = ` Chromosome ${chrom}, letter ${fmt(d + 1)}: ${A.common} ${ta ?? ''}, ${B.common} ${tb ?? ''}.`;
+        return;
+      }
+      p = Number.isFinite(to) ? to : len;
+    }
+    anySay.textContent = ' No more differences found after this point.';
+  }
+
   /** Flies, letter by letter, to the next place where a matched pair's coding letters differ. */
   function nextDifference(l: Link, done: Letters): void {
     if (!lay2) return;
@@ -527,8 +658,13 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
       el('h2', {}, `${gene.n} in ${org.common}`),
       el('p', {}, gene.d !== '' ? gene.d : 'No description in the annotation.'),
       el('p', { class: 'fine' }, `Chromosome ${chrom}, ${letters(gene.e - gene.s)} long.`),
-      l && counterpart !== null
-        ? el('p', {}, el('strong', {}, `Its counterpart in ${them.common}: ${counterpart}`), `, on chromosome ${theirChrom}. Their proteins are ${String(l.m[8])}% the same, building block by building block. `,
+      same && l
+        ? el('p', {}, el('strong', {}, `In ${them.common}: the same gene, at the same place. `),
+          `Their proteins are ${String(l.m[8])}% the same, counting the ${fmt(l.m[9])} building blocks both could be read for. `,
+          done === undefined || done === 'working' ? 'Reading their letters…'
+            : done.note ?? `${fmt(done.differ)} of the ${fmt(done.pairs.length)} coding letters read in both differ (${pct(done.differ, done.pairs.length)}).${done.differ > 0 ? ' Zoom in to find them: they are marked in red.' : ''}`)
+        : l && counterpart !== null
+        ? el('p', {}, el('strong', {}, `Its counterpart in ${them.common}: ${counterpart}`), `, on chromosome ${theirChrom}. Their proteins are ${String(l.m[8])}% the same, building block by building block${via ? ` (counted with the human reference's protein: the genes were matched through it)` : ''}. `,
           done === undefined || done === 'working' ? 'Lining up their coding letters…'
             : done.note ?? `${fmt(done.differ)} of their ${fmt(done.pairs.length)} lined-up coding letters differ (${pct(done.differ, done.pairs.length)}). Zoom in to find them: they are marked in red.`)
         : el('p', {}, `No counterpart was found in ${them.common}. It may have been lost there, be new in ${org.common}, or have changed beyond recognition.`),
@@ -537,7 +673,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
         l && done !== undefined && done !== 'working' && done.differ > 0
           ? btn('Next difference', 'Fly to the next coding letter where the two differ', () => { nextDifference(l, done); }, 'go') : null,
         l ? btn('Compare their proteins', 'Line up the two proteins, building block by building block', () => { void pickExact(l.m).then(() => { goTo(3); }); }, 'go') : null,
-        el('a', { href: link(org.slug, chrom, gene.n) }, `Read ${gene.n} in ${org.common}`)));
+        reading(org, chrom, gene.n)));
     card.append(diffSay);
   }
 
@@ -762,7 +898,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
           const a = g0 + gn.s, b = g0 + gn.e;
           if (b < lo || a > hi) continue;
           const l = matchOf[side].get(`${c.name}|${String(gn.s)}|${gn.n}`) ?? null, mine = chosen?.gene === gn;
-          const col: RGB = mine ? STAIN : l ? likeness(l.m[8]) : GREY;
+          const col: RGB = mine ? STAIN : !l ? GREY : same ? (l.m[8] >= 100 ? GREEN : AMBER) : likeness(l.m[8]);
           const x0 = XC(side, a), x1 = XC(side, b);
           const lift = y + sign[side] * 0.07;
           if (lv[side] === 'genes' || !gn.tx) rods.push(x0, lift, 0, Math.max(x1, x0 + npp), lift, 0, mine ? 0.05 : 0.04, ...col);
@@ -786,8 +922,10 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
       if (lv[side] === 'stripes' || lv[side] === 'letters') {
         const s = lettersOf(side), { i } = fromG(Lx, v.c), g0 = Lx.starts[i] ?? 0, gap = (2 * half) / v.w;
         if (s) for (let p = Math.max(s.at, Math.floor(lo - g0)); p < Math.min(s.at + s.text.length, Math.ceil(hi - g0)); p++) {
-          const ch = s.text.charAt(p - s.at), x = X(side, g0 + p + 0.5);
-          beads.push(x, y, 0, 0, 0, 0, Math.min(0.07, gap * 0.42), ...hex(BASE[ch] ?? '#9aa7a0'));
+          const ch = s.text.charAt(p - s.at), x = X(side, g0 + p + 0.5), r = Math.min(0.07, gap * 0.42);
+          if (ch === '-') continue;   // not read
+          // a small letter: one of the two copies only, drawn smaller
+          beads.push(x, y, 0, 0, 0, 0, ch === ch.toUpperCase() ? r : r * 0.75, ...hex(BASE[ch.toUpperCase()] ?? '#9aa7a0'));
         }
       }
     }
@@ -795,7 +933,26 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
     // differences, and at letter depth the rungs joining each coding letter to its counterpart
     const deepest = lv.a !== 'genomes' && lv.a !== 'genes' && lv.b !== 'genomes' && lv.b !== 'genes';
     const rungs: number[] = [];
-    if (linked) {
+    if (same) {
+      // one set of positions: a rung for every letter both read, and marks where they differ
+      const { i } = fromG(L.a, views.a.c), chrom = L.a.names[i] ?? '', g0 = L.a.starts[i] ?? 0;
+      const lo = views.a.c - views.a.w / 2 - g0, hi = views.a.c + views.a.w / 2 - g0;
+      const sa = seqs.a, sb = seqs.b, ref = refOf();
+      if (deepest && views.a.w < 3000 && sa && sb && ref && sa.chrom === chrom && sb.chrom === chrom && ref.chrom === chrom) {
+        for (let p = Math.max(sa.at, sb.at, ref.at, Math.floor(lo)); p < Math.min(sa.at + sa.text.length, sb.at + sb.text.length, ref.at + ref.text.length, Math.ceil(hi)); p++) {
+          const r = ref.text.charAt(p - ref.at);
+          const kind = rung(copiesShown(sa.text.charAt(p - sa.at), r), copiesShown(sb.text.charAt(p - sb.at), r));
+          if (kind === null) continue;
+          const x = X('a', g0 + p + 0.5);
+          rungs.push(x, Y - 0.03, 0, x, -Y + 0.03, 0, kind === 'same' ? 0.006 : 0.012, ...(kind === 'same' ? GREEN : kind === 'one' ? AMBER : RED));
+        }
+      } else if (lv.a !== 'genomes' && lv.a !== 'genes' && views.a.w < 4e6) {
+        for (const p of diffsIn(chrom, lo, hi, 3000)) {
+          const x = X('a', g0 + p + 0.5);
+          marks.push(x, Y + 0.16, 0, 0, 0, 0, 0.018, ...RED, x, -Y - 0.16, 0, 0, 0, 0, 0.018, ...RED);
+        }
+      }
+    } else if (linked) {
       const shown = new Set([...within(linked, 'a', views.a.c - views.a.w / 2, views.a.c + views.a.w / 2), ...within(linked, 'b', views.b.c - views.b.w / 2, views.b.c + views.b.w / 2)]);
       if (shown.size <= 40) for (const l of shown) {
         const done = lettered.get(l.i);
@@ -818,7 +975,8 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
 
     // bands (zoomed in) or threads (zoomed out) between matched genes
     const letterDeep = (x: Level): boolean => x === 'stripes' || x === 'letters';
-    if (linked && !(letterDeep(lv.a) && letterDeep(lv.b))) {
+    if (same) { if (stripe && (lv.a === 'genomes' || lv.a === 'genes')) drawStripe(stripe, L.a, X, P, Y, half); }
+    else if (linked && !(letterDeep(lv.a) && letterDeep(lv.b))) {
       const loA = views.a.c - views.a.w / 2, hiA = views.a.c + views.a.w / 2, loB = views.b.c - views.b.w / 2, hiB = views.b.c + views.b.w / 2;
       const shown = [...new Set([...within(linked, 'a', loA, hiA), ...within(linked, 'b', loB, hiB)])];
       if (shown.length > 300) {
@@ -874,7 +1032,8 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
           const [xa] = P([X(side, 0), y, 0]), [xb] = P([X(side, 1), y, 0]), size = Math.abs(xb - xa);
           g2.font = `700 ${String(Math.min(15, size * 0.5))}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`; g2.fillStyle = '#fff'; g2.textAlign = 'center';
           for (let p = Math.max(s.at, Math.floor(v.c - v.w / 2 - g0)); p < Math.min(s.at + s.text.length, Math.ceil(v.c + v.w / 2 - g0)); p++) {
-            const [sx, sy] = P([X(side, g0 + p + 0.5), y, 0]); g2.fillText(s.text.charAt(p - s.at), sx, sy + 0.5);
+            const [sx, sy] = P([X(side, g0 + p + 0.5), y, 0]), ch = s.text.charAt(p - s.at);
+            g2.fillStyle = ch === '-' ? '#9aa7a0' : '#fff'; g2.fillText(ch, sx, sy + 0.5);
           }
         }
       }
@@ -892,6 +1051,25 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
     const deeper = (['genomes', 'genes', 'parts', 'stripes', 'letters'] as const).find((x) => x === lv.a || x === lv.b) ?? 'genomes';
     const now = lv[lead] === 'genomes' ? lv[other(lead)] === 'genomes' ? 'genomes' : deeper : lv[lead];
     if (now !== shownLevel) { shownLevel = now; showGuide(); }
+  }
+  /** Between two rows that share positions: a stripe, darker red where the two differ more often. Windows too narrow
+   * to see are drawn together, a few pixels each. */
+  function drawStripe(win: Record<string, [number, number][]>, L: Layout, X: (side: Side, g: number) => number, P: (q: V3) => [number, number], Y: number, half: number): void {
+    const v = views.a, lo = v.c - v.w / 2, hi = v.c + v.w / 2, [x0] = P([-half, 0, 0]), [x1] = P([half, 0, 0]);
+    const perPixel = v.w / Math.max(1, x1 - x0), [, top] = P([0, Y * 0.35, 0]), [, bottom] = P([0, -Y * 0.35, 0]);
+    L.names.forEach((name, i) => {
+      const ws = win[name], g0 = L.starts[i] ?? 0, len = L.lengths[i] ?? 0;
+      if (!ws || g0 + len < lo || g0 > hi) return;
+      const size = len / Math.max(1, ws.length), step2 = Math.max(1, Math.floor((perPixel * 3) / Math.max(1, size)));
+      for (let k = Math.max(0, Math.floor((lo - g0) / size)); k < Math.min(ws.length, Math.ceil((hi - g0) / size)); k += step2) {
+        let n = 0, d = 0;
+        for (const [r, x] of ws.slice(k, k + step2)) { n += r; d += x; }
+        if (n === 0) continue;
+        const t = Math.min(1, d / n / stripeTop), [sx] = P([X('a', Math.max(lo, g0 + k * size)), 0, 0]), [ex] = P([X('a', Math.min(hi, g0 + (k + step2) * size)), 0, 0]);
+        g2.fillStyle = rgba(mixRGB([0.93, 0.95, 0.94], RED, t), 0.35 + 0.6 * t);
+        g2.fillRect(sx, top, Math.max(1, ex - sx), bottom - top);
+      }
+    });
   }
   /** Whether a band's far edge is worth drawing (some of it on screen). */
   const back = (a1: V3, b1: V3): boolean => Number.isFinite(a1[0]) && Number.isFinite(b1[0]);
@@ -997,6 +1175,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
       else if (k === 'ArrowLeft') steer(lead, { c: v.c - v.w * 0.15, w: v.w }); else if (k === 'ArrowRight') steer(lead, { c: v.c + v.w * 0.15, w: v.w });
       else if (k === 'ArrowUp') lead = 'a'; else if (k === 'ArrowDown') lead = 'b';
       else if (k === '0') flyTo(null);
+      else if (k === 'n' && same) void nextAnywhere();
       else return;
     }
     else if (step === 3 && (k === '+' || k === '=')) zoom(0.7); else if (step === 3 && k === '-') zoom(1 / 0.7);

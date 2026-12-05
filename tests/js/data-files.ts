@@ -15,6 +15,8 @@ export const JSON_FILES: [RegExp, Schema<unknown>][] = [
   [/^[a-z]+\/search\/n\/\d+\.json$/, s.searchNameFileSchema],
   [/^[a-z]+\/search\/w\/\d+\.json$/, s.searchWordFileSchema],
   [/^archaic\/genome\.json$/, s.genomeSchema],
+  [/^archaic\/letters\/index\.json$/, s.archaicLettersSchema],
+  [/^archaic\/letters\/windows\.json$/, s.archaicWindowsSchema],
   [/^archaic\/[^/.]+\/index\.json$/, s.archaicIndexSchema],
   [/^archaic\/[^/.]+\/[^/]+\.json$/, s.archaicGeneSchema],
   [/^chimp\/synteny\.json$/, s.syntenySchema],
@@ -24,6 +26,8 @@ export const JSON_FILES: [RegExp, Schema<unknown>][] = [
   [/^three\/genome\.json$/, s.threeSchema],
 ];
 export const SEQ = /^[a-z]+\/seq\/[^/]+\.seq2$/;
+/** The archaic genomes letter by letter (archaic_letters.rs): binary, read in parts. */
+export const ARC = /^archaic\/letters\/[A-Za-z]+\/[^/]+\.arc$/;
 // Working files, kept so a rerun only redoes what changed; the site does not read them: those of `evo build matches`
 // and `evo build three`, and the one-byte letters (.seq) that `evo build letters` packs and the build steps still read.
 export const WORK = /^(compare\/(raw\/[a-z]+__[a-z]+\.tsv|proteins\/[a-z]+\.fa)|three\/(raw\/[^/]+\.tsv|chimp\/[^/]+\.bin)|[a-z]+\/seq\/[^/]+\.seq)$/;
@@ -40,7 +44,7 @@ export function walk(d: string, rel = ''): string[] {
 /** Checks every file under `built`: each is of a kind the site reads, and each JSON file has its shape. */
 export function checkFiles(built: string, files: readonly string[]): void {
   for (const f of files) {
-    if (SEQ.test(f) || ZARR.test(f) || WORK.test(f)) continue;
+    if (SEQ.test(f) || ARC.test(f) || ZARR.test(f) || WORK.test(f)) continue;
     const rule = JSON_FILES.find(([re]) => re.test(f));
     assert.ok(rule, `${f}: no schema for this file; add one to web/src/schemas.ts and to tests/js/data-files.ts`);
     parse(rule[1], JSON.parse(fs.readFileSync(path.join(built, f), 'utf8')), f);

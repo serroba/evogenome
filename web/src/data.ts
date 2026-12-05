@@ -2,7 +2,10 @@
 import { revcomp, translate } from './genetics.ts';
 import { makeSearch, type Search } from './search.ts';
 import { arr, parse, type Schema } from './check.ts';
-import { geneSchema, metaSchema, organismSchema, type Gene, type Meta, type Organism } from './schemas.ts';
+import { apply, headBytes, parseBlock, parseHead, type ArcBlock, type ArcHead } from './arc.ts';
+import {
+  archaicLettersSchema, archaicWindowsSchema, geneSchema, metaSchema, organismSchema, type ArchaicLetters, type ArchaicWindows, type Gene, type Meta, type Organism,
+} from './schemas.ts';
 export * from './schemas.ts';
 
 const DATA = 'data';
@@ -27,14 +30,50 @@ export const optionalJson = <T>(path: string, schema: Schema<T>): Promise<T | nu
   json(path, schema).catch((e: unknown) => { if (e instanceof Error && e.name === 'DataError') console.warn(e); return null; });
 
 export const catalog = (): Promise<Organism[]> => json('catalog.json', arr(organismSchema));
-export const meta = (slug: string): Promise<Meta> => json(`${slug}/meta.json`, metaSchema);
-export const genesOn = (slug: string, chrom: string): Promise<Gene[]> => json(`${slug}/genes/${encodeURIComponent(chrom)}.json`, arr(geneSchema));
+
+// The Altai Neandertal and the Denisovan are shown as organisms of their own: the human reference's chromosomes and
+// genes, with their own letters (archaic/letters/, `evo build archaic-letters`). Their DNA was read against the human
+// reference, so they share its positions. Hand-written teaching text: NOT yet reviewed by a biologist.
+export const ARCHAIC: Readonly<Record<string, { who: string; common: string; scientific: string; blurb: string }>> = {
+  neandertal: {
+    who: 'Altai', common: 'Neandertal', scientific: 'Homo neanderthalensis (the Altai Neandertal, Denisova 5)',
+    blurb: 'A Neandertal woman who lived in the Altai Mountains of Siberia more than 50,000 years ago. Her genome was read from a toe bone.',
+  },
+  denisovan: {
+    who: 'Denisova', common: 'Denisovan', scientific: 'Denisova hominin (Denisova 3)',
+    blurb: 'A girl of a group of humans first known from her DNA, found in Denisova Cave in Siberia, more than 50,000 years old. Her genome was read from a finger bone.',
+  },
+};
+export const isArchaic = (slug: string): boolean => Object.hasOwn(ARCHAIC, slug);
+/** Whose files hold an organism's chromosomes and genes: the human reference's, for the archaic genomes. */
+const own = (slug: string): string => (isArchaic(slug) ? 'human' : slug);
+const ARCHAIC_KIND = 'Archaic human';
+let lettersIndexP: Promise<ArchaicLetters | null> | undefined;
+/** archaic/letters/index.json, or null when the archaic letters have not been built. */
+const lettersIndex = (): Promise<ArchaicLetters | null> => (lettersIndexP ??= optionalJson('archaic/letters/index.json', archaicLettersSchema));
+/** The catalog, and the archaic genomes after it when their letters have been built. */
+export async function compareCatalog(): Promise<Organism[]> {
+  const [orgs, built] = await Promise.all([catalog(), lettersIndex()]);
+  const human = orgs.find((o) => o.slug === 'human');
+  if (!built || !human) return orgs;
+  let order = Math.max(...orgs.map((o) => o.order));
+  const extra = built.individuals.flatMap((i) => {
+    const a = ARCHAIC[i.slug];
+    return a ? [{ ...human, slug: i.slug, common: a.common, scientific: a.scientific, blurb: a.blurb, kind: ARCHAIC_KIND, order: ++order, assembly: `${human.assembly}, letters moved from hg19` }] : [];
+  });
+  return [...orgs, ...extra];
+}
+export async function meta(slug: string): Promise<Meta> {
+  const m = await json(`${own(slug)}/meta.json`, metaSchema), a = ARCHAIC[slug];
+  return a ? { ...m, slug, common: a.common, scientific: a.scientific, blurb: a.blurb, kind: ARCHAIC_KIND } : m;
+}
+export const genesOn = (slug: string, chrom: string): Promise<Gene[]> => json(`${own(slug)}/genes/${encodeURIComponent(chrom)}.json`, arr(geneSchema));
 
 const searches = new Map<string, Search>();
 /** Gene search for one organism. Reads small files of <slug>/search/ as needed. */
 export function search(slug: string): Search {
   let s = searches.get(slug);
-  if (!s) { s = makeSearch((path) => rawJson(`${slug}/search/${path}`)); searches.set(slug, s); }
+  if (!s) { s = makeSearch((path) => rawJson(`${own(slug)}/search/${path}`)); searches.set(slug, s); }
   return s;
 }
 
@@ -106,6 +145,7 @@ function chunk(slug: string, chrom: string, i: number): Promise<string> {
 export async function seq(slug: string, chrom: string, start: number, end: number): Promise<string> {
   start = Math.max(0, Math.floor(start)); end = Math.ceil(end);
   if (end <= start) return '';
+  if (isArchaic(slug)) return apply(await seq('human', chrom, start, end), start, await arcBlocks(slug, chrom, start, end));
   const first = Math.floor(start / CHUNK), last = Math.floor((end - 1) / CHUNK);
   const parts = await Promise.all(Array.from({ length: last - first + 1 }, (_, k) => chunk(slug, chrom, first + k)));
   return parts.join('').slice(start - first * CHUNK, end - first * CHUNK);
@@ -135,3 +175,57 @@ export async function readCoding(slug: string, chrom: string, gene: Gene): Promi
   if (gene.st < 0) { cds = revcomp(cds); pos.reverse(); }
   return { cds, pos, tt: tx.tt ?? 1, protein: translate(cds, tx.tt ?? 1) };
 }
+
+// ----- the archaic genomes' own letters (format: rust/evo/src/archaic_letters.rs; reading: arc.ts) -----
+/** Stands for a chromosome with no letters built: nothing read. */
+const NOTHING: ArcBlock = { from: 0, to: Infinity, gaps: [[0, Infinity]], sites: new Map() };
+const arcHeads = new Map<string, Promise<ArcHead | null>>(), arcHeadsDone = new Map<string, ArcHead | null>();
+const arcPath = (slug: string, chrom: string): string => `archaic/letters/${ARCHAIC[slug]?.who ?? ''}/${encodeURIComponent(chrom)}.arc`;
+/** The head of an archaic genome's chromosome, or null if it has no letters built (not asked for at all when
+ * index.json does not list the chromosome: Y and the mitochondrion, for example). */
+function arcHead(slug: string, chrom: string): Promise<ArcHead | null> {
+  const path = arcPath(slug, chrom);
+  let p = arcHeads.get(path);
+  if (!p) {
+    p = (async (): Promise<ArcHead | null> => ((await lettersIndex())?.chromosomes.includes(chrom) === true
+      ? parseHead(await bytes(path, 0, headBytes(await bytes(path, 0, 20)))) : null))()
+      .catch((e: unknown) => { console.warn(e); return null; })
+      .then((h) => { arcHeadsDone.set(path, h); return h; });
+    arcHeads.set(path, p);
+  }
+  return p;
+}
+const arcs = new Map<string, Promise<ArcBlock>>(), arcsDone = new Map<string, ArcBlock>();   // most recently used last
+function arcBlock(slug: string, chrom: string, h: ArcHead, k: number): Promise<ArcBlock> {
+  const key = `${slug}/${chrom}/${String(k)}`;
+  let p = arcs.get(key);
+  if (p) arcs.delete(key);
+  else {
+    p = bytes(arcPath(slug, chrom), h.offsets[k] ?? 0, h.offsets[k + 1] ?? 0).then((b) => parseBlock(h, k, b));
+    p.then((b) => { arcsDone.set(key, b); }, (e: unknown) => { console.warn(e); arcs.delete(key); });
+  }
+  arcs.set(key, p);
+  const oldest = arcs.keys().next();
+  if (arcs.size > 300 && oldest.done !== true) { arcs.delete(oldest.value); arcsDone.delete(oldest.value); }
+  return p;
+}
+/** The blocks of an archaic genome covering [start, end) of a chromosome. */
+export async function arcBlocks(slug: string, chrom: string, start: number, end: number): Promise<ArcBlock[]> {
+  const h = await arcHead(slug, chrom);
+  if (!h) return [NOTHING];
+  const first = Math.floor(Math.max(0, start) / h.block), last = Math.min(h.offsets.length - 2, Math.floor((Math.max(start, end) - 1) / h.block));
+  return Promise.all(Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => arcBlock(slug, chrom, h, first + i)));
+}
+/** The block holding position `p`, if it is here already: undefined while it loads (then `ready` is called once). */
+export function arcBlockNow(slug: string, chrom: string, p: number, ready: () => void): ArcBlock | undefined {
+  const known = arcHeadsDone.get(arcPath(slug, chrom));
+  if (known === null) return NOTHING;
+  if (known === undefined) { void arcHead(slug, chrom).then(ready); return undefined; }
+  const k = Math.floor(p / known.block), b = arcsDone.get(`${slug}/${chrom}/${String(k)}`);
+  if (b) return b;
+  if (k < 0 || k >= known.offsets.length - 1) return NOTHING;
+  void arcBlock(slug, chrom, known, k).then(ready, () => undefined);
+  return undefined;
+}
+/** Per pair of the reference and the two archaic genomes, along each chromosome: letters both read, and letters that differ. */
+export const archaicWindows = (): Promise<ArchaicWindows> => json('archaic/letters/windows.json', archaicWindowsSchema);

@@ -20,11 +20,13 @@
 //!   evo build structures ID... [--onto REF]                    (3D protein structures; build_structures.rs)
 //!   evo build matches [--force] [--min-length N]               (the "Compare two" chapter; build_matches.rs)
 //!   evo build archaic [WHO] [--genes FILE]                     (an archaic genome gene by gene; build_archaic.rs)
+//!   evo build archaic-letters [--chroms 1,2,X]                  (the archaic genomes letter by letter on GRCh38; archaic_letters.rs)
 //!   evo build genome [SLUG...] [--search-only]                 (an NCBI assembly into the explorer's files; build_genome.rs)
 //!
 //! Build: cargo build --release --manifest-path rust/Cargo.toml   (binary: rust/target/release/evo)
 
 mod archaic;
+mod archaic_letters;
 mod build_archaic;
 mod build_calls;
 mod build_genome;
@@ -39,6 +41,7 @@ mod gzip;
 mod hash;
 mod jobs;
 mod letters;
+mod liftover;
 mod matches;
 mod protein;
 mod provenance;
@@ -73,7 +76,8 @@ const USAGE: &str = "usage:
   evo search-index [--rows N] [--postings N]   (the gene search files of the JSON rows on standard input)
   evo genetic-code                       (every codon of NCBI tables 1-5 and 11, as JSON)
   evo build genome [ecoli yeast arabidopsis fly fireant honeybee monarch housespider bonobo human] [--search-only]   (NCBI assemblies; all when none named)
-  evo build archaic [Altai|Denisova|Vindija33.19] [--genes FILE]   (archaic differences in a few genes)";
+  evo build archaic [Altai|Denisova|Vindija33.19] [--genes FILE]   (archaic differences in a few genes)
+  evo build archaic-letters [--chroms 1,2,X]   (the archaic genomes letter by letter on GRCh38, with UCSC's hg19 to hg38 chain)";
 
 /// Where the data is: $EVOGENOME_DATA_DIR, or the NAS share as the laptop mounts it.
 fn data_dir() -> std::path::PathBuf {
@@ -192,6 +196,13 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
                 None => Ok(build_archaic::default_genes()),
             };
             list.and_then(|g| build_archaic::run(rest.first().copied().unwrap_or("Altai"), &g, &data_dir(), &mut out))
+        }
+        ["build", "archaic-letters"] => {
+            let mut o = archaic_letters::Options::default();
+            if let Some(c) = chroms {
+                o.chroms = c.split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+            }
+            archaic_letters::run(&o, &data_dir(), &mut out)
         }
         ["build", "relatives"] => build_relatives::run(None, &data_dir(), &mut out),
         ["build", "relatives", counts] => build_relatives::run(Some(Path::new(counts)), &data_dir(), &mut out),

@@ -69,6 +69,10 @@ chapter from Protein Data Bank files, the sickle-cell one laid onto the normal o
 `evo build archaic Altai` (or `Denisova`, `Vindija33.19`) reads a few genes of an archaic genome through the VCF's
 tabix index, finds each gene's hg19 to GRCh38 shift from the letters themselves, and writes its differences from
 the human reference to `build/v0/archaic/<who>/`.
+`evo build archaic-letters` puts the Altai Neandertal and the Denisovan on GRCh38, letter by letter, so the
+"Compare two" chapter can show them beside the human reference at the same positions. It reads the compact copies
+from `evo build calls`, moves them from hg19 with UCSC's chain file (`scripts/fetch_liftover.sh`), and writes
+`build/v0/archaic/letters/` and their matched genes in `build/v0/compare/` (about 160 MB, 8 minutes over a network share).
 
 `evo build genome` turns each NCBI RefSeq assembly into the files the site reads: the organism's `meta.json`, its
 genes with one representative transcript each (MANE Select where NCBI tags one), the gene search index, and the

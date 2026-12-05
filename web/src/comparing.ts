@@ -79,7 +79,7 @@ export const kindOf = (slug: string, kind: string): KindId => KIND_OF_SLUG[slug]
  * count, 2n = 20 + X1 X2); for the monarch, the published 2n = 60 (one count from North American males found n = 28).
  */
 export const THREADS: Readonly<Record<string, number>> = { ecoli: 1, yeast: 16, arabidopsis: 10, fly: 8, fireant: 32, honeybee: 32, monarch: 60,
-  housespider: 24, bonobo: 48, human: 46 };
+  housespider: 24, bonobo: 48, human: 46, neandertal: 46, denisovan: 46 };
 
 /** Parts the two kinds share, and parts only one of them has, in PART_ORDER. */
 export function partsCompared(a: KindId, b: KindId): { both: PartId[]; onlyA: PartId[]; onlyB: PartId[] } {

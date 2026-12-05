@@ -266,6 +266,27 @@ impl References {
     }
 }
 
+/// What a run of confident positions holds (see `Calls::next_run`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Held {
+    /// both copies carry the reference letter
+    Same,
+    /// one copy carries this other letter (a single position)
+    One(u8),
+    /// both copies carry this other letter (a single position)
+    Both(u8),
+    /// a confident call that is not one single-letter change
+    Other,
+}
+
+/// A run of positions [start, start + len), 1-based, all holding the same kind of call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Run {
+    pub start: u64,
+    pub len: u64,
+    pub held: Held,
+}
+
 /// The confident rows of one compact copy, as the VCF would give them.
 pub struct Calls {
     data: Vec<u8>,
@@ -295,6 +316,32 @@ impl Calls {
 
     fn bad(&self, what: &str, at: usize) -> io::Error {
         invalid(format!("{}: {what} at byte {at}", self.path))
+    }
+
+    /// The reference letters this copy was made against (byte i is position i + 1).
+    pub fn reference_letters(&self) -> Rc<Vec<u8>> {
+        self.reference.clone()
+    }
+
+    /// The next record as a whole run, skipping stretches with no confident call: positions [start, start + len)
+    /// (1-based), and what they hold. Use either this or the rows of `Source`, not both.
+    pub fn next_run(&mut self) -> io::Result<Option<Run>> {
+        loop {
+            if !self.record()? {
+                return Ok(None);
+            }
+            let start = self.pos;
+            self.pos += self.left;
+            let len = std::mem::take(&mut self.left);
+            let held = match self.kind {
+                SAME => Held::Same,
+                ONE => Held::One(self.letter),
+                BOTH => Held::Both(self.letter),
+                OTHER => Held::Other,
+                _ => continue,
+            };
+            return Ok(Some(Run { start, len, held }));
+        }
     }
 
     fn record(&mut self) -> io::Result<bool> {
