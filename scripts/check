@@ -39,6 +39,9 @@ step "rust: clippy"  cargo clippy --quiet --manifest-path rust/Cargo.toml --rele
 step "rust: tests"   cargo test --quiet --manifest-path rust/Cargo.toml --release
 step "rust: build"   cargo build --quiet --manifest-path rust/Cargo.toml --release
 step "rust: coverage" bash -o pipefail -c "cargo llvm-cov --version > /dev/null 2>&1 || { echo 'cargo-llvm-cov is not installed'; exit 1; }
+  # coverage data left in rust/target by an earlier build (CI restores that folder from other branches) would be
+  # counted too, so it is cleared first; the compiled dependencies stay
+  cargo llvm-cov clean --workspace --manifest-path rust/Cargo.toml
   cargo llvm-cov --quiet --manifest-path rust/Cargo.toml --release --summary-only --fail-under-lines $MIN_RUST 2>&1 | grep -E '^TOTAL|error' "
 step "ts: types"     sh -c 'npx tsc -p tsconfig.json --noEmit && npx tsc -p tests/tsconfig.json --noEmit && npx tsc -p tools/tsconfig.json --noEmit'
 step "ts: eslint"    npx eslint --max-warnings 0 .
