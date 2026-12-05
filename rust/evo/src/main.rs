@@ -72,7 +72,7 @@ const USAGE: &str = "usage:
   evo build matches [--force] [--min-length N]   (matched genes of every pair of organisms built)
   evo search-index [--rows N] [--postings N]   (the gene search files of the JSON rows on standard input)
   evo genetic-code                       (every codon of NCBI tables 1-5 and 11, as JSON)
-  evo build genome [ecoli yeast arabidopsis fly bonobo human] [--search-only]   (NCBI assemblies; all when none named)
+  evo build genome [ecoli yeast arabidopsis fly fireant honeybee monarch housespider bonobo human] [--search-only]   (NCBI assemblies; all when none named)
   evo build archaic [Altai|Denisova|Vindija33.19] [--genes FILE]   (archaic differences in a few genes)";
 
 /// Where the data is: $EVOGENOME_DATA_DIR, or the NAS share as the laptop mounts it.

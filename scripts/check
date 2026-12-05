@@ -39,7 +39,10 @@ step "rust: clippy"  cargo clippy --quiet --manifest-path rust/Cargo.toml --rele
 step "rust: tests"   cargo test --quiet --manifest-path rust/Cargo.toml --release
 step "rust: build"   cargo build --quiet --manifest-path rust/Cargo.toml --release
 step "rust: coverage" bash -o pipefail -c "cargo llvm-cov --version > /dev/null 2>&1 || { echo 'cargo-llvm-cov is not installed'; exit 1; }
-  cargo llvm-cov --quiet --manifest-path rust/Cargo.toml --release --summary-only --fail-under-lines $MIN_RUST 2>&1 | grep -E '^TOTAL|error' "
+  # cargo-llvm-cov counts every instrumented binary it finds under rust/target, and CI restores that folder from other
+  # branches, so binaries built from other code would be counted too: its coverage build is cleared first, whole
+  cargo llvm-cov clean --manifest-path rust/Cargo.toml
+  cargo llvm-cov --quiet --manifest-path rust/Cargo.toml --release --summary-only --fail-under-lines $MIN_RUST 2>&1 | grep -E '^TOTAL|error|\.rs ' "
 step "ts: types"     sh -c 'npx tsc -p tsconfig.json --noEmit && npx tsc -p tests/tsconfig.json --noEmit && npx tsc -p tools/tsconfig.json --noEmit'
 step "ts: eslint"    npx eslint --max-warnings 0 .
 step "ts: build"     npx tsc -p tsconfig.json
