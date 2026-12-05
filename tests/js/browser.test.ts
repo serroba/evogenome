@@ -391,6 +391,12 @@ test('every step of Compare two, turned and clicked, and the pair the other way 
       q.value = ${JSON.stringify(name)}; q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`), true, 'no gene search at step 3');
     await ready();
   }
+  // zoomed in on a matched gene: its card, the next difference, letter by letter, and a saved stretch
+  for (const q of ['step=3&gene=GENEA', 'step=3&gene=GENEA&at=1:0-40', 'step=3&at=1:0-20', 'step=3&at=nosuch:5-1', 'step=3&gene=NOSUCH']) {
+    await go(`#/compare?a=bonobo&b=human&${q}`);
+    await poke();
+    await pressButtons();
+  }
   for (const q of ['step=2&scale=true', 'step=2&on=a:1', 'step=1&a=human&b=human', 'step=4&gene=GENEA', 'step=4&gene=NOSUCH', 'step=9', 'step=x']) {
     await go(`#/compare?a=bonobo&b=human&${q}`);
     await poke();
