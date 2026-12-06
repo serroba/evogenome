@@ -40,6 +40,10 @@ pub struct Organism {
     blurb: &'static str,
     /// An organism built before this one whose gene lengths guide the choice of transcript.
     guide: Option<&'static str>,
+    /// Molecules the RefSeq assembly lists but leaves out of its files (no RefSeq accession), each taken from a single
+    /// NCBI record instead: (its name in the assembly report, that record's accession). The record's letters,
+    /// annotation and proteins are in <assembly>/extra/, fetched by scripts/fetch_ncbi_records.sh.
+    extra: &'static [(&'static str, &'static str)],
 }
 
 pub const ORGANISMS: [Organism; 10] = [
@@ -51,6 +55,7 @@ pub const ORGANISMS: [Organism; 10] = [
         kind: "Bacterium",
         blurb: "A gut bacterium, and the most studied cell on Earth. One circular chromosome, no nucleus.",
         guide: None,
+        extra: &[],
     },
     Organism {
         slug: "yeast",
@@ -60,6 +65,7 @@ pub const ORGANISMS: [Organism; 10] = [
         kind: "Fungus",
         blurb: "The single-celled fungus behind bread and beer. Its cells have a nucleus, like yours.",
         guide: None,
+        extra: &[],
     },
     Organism {
         slug: "arabidopsis",
@@ -69,6 +75,7 @@ pub const ORGANISMS: [Organism; 10] = [
         kind: "Plant",
         blurb: "A small roadside weed that became the standard plant of genetics.",
         guide: None,
+        extra: &[],
     },
     Organism {
         slug: "fly",
@@ -78,6 +85,7 @@ pub const ORGANISMS: [Organism; 10] = [
         kind: "Insect",
         blurb: "The fly that taught us how genes are inherited and how bodies are built.",
         guide: None,
+        extra: &[],
     },
     Organism {
         slug: "fireant",
@@ -85,8 +93,9 @@ pub const ORGANISMS: [Organism; 10] = [
         dir: "GCF_016802725.1_UNIL_Sinv_3.0",
         common: "Fire ant",
         kind: "Insect",
-        blurb: "A stinging ant that lives in colonies of hundreds of thousands. Males grow from unfertilised eggs, so they carry one set of chromosomes instead of two.",
+        blurb: "A stinging ant that lives in colonies of hundreds of thousands. Males grow from unfertilised eggs, so they carry one set of chromosomes instead of two. Its mitochondrial DNA comes from a separate study of another fire ant, as this genome assembly leaves it out.",
         guide: None,
+        extra: &[("MT", "NC_014672.1")],
     },
     Organism {
         slug: "honeybee",
@@ -96,6 +105,7 @@ pub const ORGANISMS: [Organism; 10] = [
         kind: "Insect",
         blurb: "The bee that makes honey. A worker and a queen can have the same genes: what they are fed as larvae decides which one they become.",
         guide: None,
+        extra: &[],
     },
     Organism {
         slug: "monarch",
@@ -105,6 +115,7 @@ pub const ORGANISMS: [Organism; 10] = [
         kind: "Insect",
         blurb: "The orange butterfly that migrates thousands of kilometres between Canada and Mexico. It has 30 chromosomes. This assembly has 23 of them whole; each of the other 7 is known only as two or three pieces in an order not yet worked out, shown here end to end. A few small pieces, about 3% of its DNA, are not yet placed on any chromosome and are not shown.",
         guide: None,
+        extra: &[],
     },
     Organism {
         slug: "housespider",
@@ -112,8 +123,9 @@ pub const ORGANISMS: [Organism; 10] = [
         dir: "GCF_982258835.1_Ptep-v5.0",
         common: "House spider",
         kind: "Spider",
-        blurb: "The common house spider. Not an insect: spiders split from insects more than 500 million years ago, and its genome is about six times the size of the fruit fly's.",
+        blurb: "The common house spider. Not an insect: spiders split from insects more than 500 million years ago, and its genome is about six times the size of the fruit fly's. Its mitochondrial DNA is shown letter by letter, but its genes have not yet been marked on it.",
         guide: None,
+        extra: &[("MT", "OZ417771.1")],
     },
     Organism {
         slug: "bonobo",
@@ -123,6 +135,7 @@ pub const ORGANISMS: [Organism; 10] = [
         kind: "Great ape",
         blurb: "With chimpanzees, our closest living relative.",
         guide: Some("human"),
+        extra: &[],
     },
     Organism {
         slug: "human",
@@ -132,6 +145,7 @@ pub const ORGANISMS: [Organism; 10] = [
         kind: "Great ape",
         blurb: "The human reference genome: a mosaic of several people, not any one person.",
         guide: None,
+        extra: &[],
     },
 ];
 
@@ -328,7 +342,8 @@ struct Chrom {
 const GAP: u64 = 100;
 
 /// The report's header fields, and its assembled molecules in order.
-fn read_report(path: &Path) -> io::Result<(HashMap<String, String>, Vec<Chrom>)> {
+/// `extra` names molecules to keep although they have no RefSeq accession, and the accession to use for each.
+fn read_report(path: &Path, extra: &[(&str, &str)]) -> io::Result<(HashMap<String, String>, Vec<Chrom>)> {
     let text = fs::read_to_string(path).map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))?;
     let (mut header, mut chroms) = (HashMap::new(), Vec::new());
     let mut loose: Vec<(String, String, u64)> = Vec::new(); // unlocalized pieces: (chromosome, accession, length)
@@ -344,7 +359,8 @@ fn read_report(path: &Path) -> io::Result<(HashMap<String, String>, Vec<Chrom>)>
         }
         let c: Vec<&str> = line.split('\t').collect();
         let col = |i: usize| c.get(i).copied().unwrap_or("");
-        if col(6) == "na" || col(6).is_empty() {
+        let stand_in = extra.iter().find(|e| e.0 == col(2) && col(1) == "assembled-molecule").map(|e| e.1);
+        if (col(6) == "na" || col(6).is_empty()) && stand_in.is_none() {
             continue;
         }
         if col(1) == "unlocalized-scaffold" && col(3) == "Chromosome" && c.len() >= 9 {
@@ -366,9 +382,10 @@ fn read_report(path: &Path) -> io::Result<(HashMap<String, String>, Vec<Chrom>)>
             n => n,
         };
         let length = c[8].trim().parse().map_err(|_| bad(format!("{}: length {:?}", path.display(), c[8])))?;
+        let acc = if matches!(c[6], "na" | "") { stand_in.unwrap_or_default() } else { c[6] };
         chroms.push(Chrom {
             name: name.into(),
-            acc: c[6].into(),
+            acc: acc.into(),
             kind: kind.into(),
             length,
             circular: false,
@@ -826,6 +843,19 @@ fn read_gff(gff: &Path, chroms: &mut [Chrom], guide: Option<&HashMap<String, i64
 }
 
 /// {protein id: letters} from a protein FASTA.
+/// How many letters a FASTA file holds, over all its records.
+fn fasta_length(fna: &Path) -> io::Result<u64> {
+    let mut input = Input::open(&fna.to_string_lossy())?;
+    let (mut n, mut line) = (0u64, Vec::new());
+    while input.line(&mut line)? {
+        if line.first() != Some(&b'>') {
+            n += line.trim_ascii_end().len() as u64;
+        }
+    }
+    input.finish()?;
+    Ok(n)
+}
+
 fn read_proteins(faa: &Path) -> io::Result<HashMap<String, String>> {
     let mut input = Input::open(&faa.to_string_lossy())?;
     let (mut prots, mut pid, mut buf) = (HashMap::new(), None::<String>, String::new());
@@ -906,20 +936,54 @@ fn build(o: &Organism, data: &Path, out: &mut impl Write) -> io::Result<()> {
     if let Some(g) = o.guide {
         inputs.push(data.join("build/v0").join(g).join("meta.json")); // whose gene lengths guided the choice of transcript
     }
-    let (header, chroms) = read_report(&inputs[0])?;
+    // each extra record's letters, annotation and proteins
+    let extra: Vec<(&str, [PathBuf; 3])> = o
+        .extra
+        .iter()
+        .map(|&(name, acc)| {
+            let files = ["fna", "gff", "faa"].map(|k| src.join("extra").join(format!("{acc}.{k}.gz")));
+            match files.iter().find(|f| !f.is_file()) {
+                Some(f) => {
+                    Err(io::Error::new(io::ErrorKind::NotFound, format!("{} ({name}): run scripts/fetch_ncbi_records.sh", f.display())))
+                }
+                None => Ok((acc, files)),
+            }
+        })
+        .collect::<io::Result<_>>()?;
+    inputs.extend(extra.iter().flat_map(|(_, f)| f.iter().cloned()));
+    let (header, mut chroms) = read_report(&inputs[0], o.extra)?;
+    for (acc, files) in &extra {
+        // the record's own length: it may be another sample's, a few letters longer or shorter than the report says
+        let length = fasta_length(&files[0])?;
+        let c =
+            chroms.iter_mut().find(|c| c.acc == *acc).ok_or_else(|| bad(format!("{acc}: the assembly report has no molecule for it")))?;
+        c.length = length;
+    }
+    let is_extra = |c: &Chrom| extra.iter().any(|(acc, _)| c.acc == *acc);
 
     let seqdir = dest.join("seq");
     if sequences_built(&chroms, &seqdir) {
         log(out, "   sequences already built")?;
     } else {
-        write_sequences(&inputs[1], &chroms, &seqdir, out)?;
+        let own: Vec<Chrom> = chroms.iter().filter(|c| !is_extra(c)).cloned().collect();
+        write_sequences(&inputs[1], &own, &seqdir, out)?;
+        for (acc, files) in &extra {
+            let one: Vec<Chrom> = chroms.iter().filter(|c| c.acc == *acc).cloned().collect();
+            write_sequences(&files[0], &one, &seqdir, out)?;
+        }
     }
     log(out, "   reading annotation")?;
     let guide = o.guide.map(|g| guide_lengths(g, data)).transpose()?;
-    let mut chroms = chroms;
     let mut genes = read_gff(&inputs[2], &mut chroms, guide.as_ref())?;
+    let mut prots = read_proteins(&inputs[3])?;
+    for (_, files) in &extra {
+        for (name, list) in read_gff(&files[1], &mut chroms, guide.as_ref())? {
+            genes.entry(name).or_default().extend(list);
+        }
+        prots.extend(read_proteins(&files[2])?);
+    }
     log(out, "   checking translations against NCBI proteins")?;
-    let stats = verify(&mut genes, &read_proteins(&inputs[3])?, &seqdir)?;
+    let stats = verify(&mut genes, &prots, &seqdir)?;
     log(out, &format!("   {stats}"))?;
 
     let (mut search, mut counts, mut summaries) = (Vec::new(), BTreeMap::<String, u64>::new(), Vec::new());
@@ -1492,7 +1556,7 @@ MT\tassembled-molecule\tMT\tMitochondrion\tCMM\t<>\tna\tnon-nuclear\t16\tna\n\
 MT\tassembled-molecule\tMT\tMitochondrion\tna\t<>\tNC_M\tnon-nuclear\t16\tna\n",
         )
         .unwrap();
-        let (header, chroms) = read_report(&report).unwrap();
+        let (header, chroms) = read_report(&report, &[]).unwrap();
         assert_eq!(header["Organism name"], "Apis mellifera (honey bee)");
         let got: Vec<(&str, &str, &str)> = chroms.iter().map(|c| (c.name.as_str(), c.acc.as_str(), c.kind.as_str())).collect();
         assert_eq!(got, [("LG1", "NC_L1", "Chromosome"), ("MT", "NC_M", "Mitochondrion")]);
@@ -1514,9 +1578,9 @@ MT\tassembled-molecule\tMT\tMitochondrion\tna\t<>\tNC_M\tnon-nuclear\t16\tna\n",
         assert!(read_proteins(&faa).is_err(), "a record with no name");
         let report = d.join("r.txt");
         fs::write(&report, "\n1\tassembled-molecule\t1\tChromosome\tCM1\t=\tNC_1\n").unwrap();
-        assert!(read_report(&report).is_err(), "too few columns");
+        assert!(read_report(&report, &[]).is_err(), "too few columns");
         fs::write(&report, "1\tassembled-molecule\t1\tChromosome\tCM1\t=\tNC_1\tPrimary\tlong\n").unwrap();
-        assert!(read_report(&report).is_err(), "a length that is not a number");
+        assert!(read_report(&report, &[]).is_err(), "a length that is not a number");
         let gff_path = d.join("a.gff.gz");
         fs::write(&gff_path, gzip(gff("NC_1", "gene", 0, 5, "+", "ID=g").replace("\t1\t", "\tx\t").as_bytes())).unwrap();
         assert!(read_gff(&gff_path, &mut [chrom("1", "NC_1", 9)], None).is_err());
@@ -1563,7 +1627,7 @@ p4\tunlocalized-scaffold\t3\tChromosome\tJ4\t=\tna\tPrimary\t3\tna\n\
 u1\tunplaced-scaffold\tna\tna\tJ5\t=\tNW_U\tPrimary\t3\tna\n",
         )
         .unwrap();
-        let (_, chroms) = read_report(&report).unwrap();
+        let (_, chroms) = read_report(&report, &[]).unwrap();
         let got: Vec<(&str, &str, u64)> = chroms.iter().map(|c| (c.name.as_str(), c.acc.as_str(), c.length)).collect();
         assert_eq!(got, [("2", "NC_2", 8), ("3", "NW_A+NW_B", 6 + GAP + 3), ("4", "NC_4", 4), ("Z", "NC_Z", 4), ("MT", "NC_M", 4)]);
         assert_eq!(chroms[1].pieces, [("NW_A".to_string(), 0, 6), ("NW_B".to_string(), 6 + GAP, 3)]);
@@ -1591,5 +1655,50 @@ u1\tunplaced-scaffold\tna\tna\tJ5\t=\tNW_U\tPrimary\t3\tna\n",
         let genes = read_gff(&gff_path, &mut chroms.clone(), None).unwrap();
         assert_eq!((&genes["3"][0]["n"], &genes["3"][0]["s"], &genes["3"][0]["e"]), (&json!("LATE"), &json!(6 + GAP), &json!(8 + GAP)));
         fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_molecule_the_assembly_leaves_out_comes_from_its_own_record() {
+        // the fire ant: its RefSeq assembly lists the mitochondrion with no RefSeq accession, and leaves it out of its
+        // files; it comes from a record of its own in extra/, whose length (24) differs from the report's (99)
+        let dir = std::env::temp_dir().join(format!("evo-build-genome-extra-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let folder = dir_of("fireant");
+        let report = "# Organism name:  Solenopsis invicta (red fire ant)\n\
+1\tassembled-molecule\t1\tChromosome\tCM1\t=\tNC_F1\tPrimary\t8\tna\n\
+MT\tassembled-molecule\tMT\tMitochondrion\tCMM\t<>\tna\tnon-nuclear\t99\tna\n";
+        write_assembly(&dir, folder, report, &[("NC_F1", "ACGTACGT")], &gff("NC_F1", "region", 0, 8, "+", "ID=r"), &[]);
+        let mut log = Vec::new();
+        let err = run(&["fireant"], false, &dir, &mut log).unwrap_err().to_string();
+        assert!(err.contains("NC_014672.1.fna.gz (MT): run scripts/fetch_ncbi_records.sh"), "{err}");
+
+        let extra = dir.join("raw/ncbi").join(folder).join("extra");
+        fs::create_dir_all(&extra).unwrap();
+        fs::write(extra.join("NC_014672.1.fna.gz"), gzip(fasta(&[("NC_014672.1", MT)], 7).as_bytes())).unwrap();
+        let mt_gff = [
+            gff("NC_014672.1", "region", 0, 24, "+", "ID=r;Is_circular=true"),
+            gff("NC_014672.1", "gene", 0, 9, "+", "ID=gene-c;Name=COX1;gene_biotype=protein_coding"),
+            gff("NC_014672.1", "CDS", 0, 9, "+", "ID=cds-c;Parent=gene-c;protein_id=YP_1.1;transl_table=5"),
+        ];
+        fs::write(extra.join("NC_014672.1.gff.gz"), gzip(mt_gff.join("\n").as_bytes())).unwrap();
+        fs::write(extra.join("NC_014672.1.faa.gz"), gzip(fasta(&[("YP_1.1", "MW")], 60).as_bytes())).unwrap();
+        run(&["fireant"], false, &dir, &mut log).unwrap();
+        let m = read_json(&dir.join("build/v0/fireant/meta.json")).unwrap();
+        let mt = &m["chromosomes"][1];
+        assert_eq!(
+            (&mt["name"], &mt["acc"], &mt["length"], &mt["circular"], &mt["coding"]),
+            (&json!("MT"), &json!("NC_014672.1"), &json!(24), &json!(true), &json!(1))
+        );
+        assert_eq!(m["translation_check"]["matched"], 1, "the record's protein, read with table 5");
+        assert_eq!(fs::read(dir.join("build/v0/fireant/seq/MT.seq")).unwrap(), MT.as_bytes());
+        assert!(m["provenance"].to_string().contains("NC_014672.1.gff.gz"), "the record is among the inputs");
+
+        // a report with no molecule for the record is an error
+        let d = dir.join("raw/ncbi").join(folder);
+        fs::write(d.join(format!("{folder}_assembly_report.txt")), "1\tassembled-molecule\t1\tChromosome\tCM1\t=\tNC_F1\tPrimary\t8\tna\n")
+            .unwrap();
+        let err = run(&["fireant"], false, &dir, &mut log).unwrap_err().to_string();
+        assert!(err.contains("NC_014672.1: the assembly report has no molecule for it"), "{err}");
+        fs::remove_dir_all(&dir).unwrap();
     }
 }
