@@ -109,6 +109,10 @@ async function showOrganisms(): Promise<void> {
 }
 
 // ---------- one genome ----------
+/** 'a', 'a and b', 'a, b and c' */
+function listed(xs: string[]): string {
+  return xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1] ?? ''}`;
+}
 function densityCanvas(c: Chromosome, peak: number): HTMLCanvasElement {
   const cv = el('canvas', { width: c.density.length, height: 1, 'aria-hidden': 'true' });
   const g = cv.getContext('2d');
@@ -131,6 +135,7 @@ async function showGenome(slug: string): Promise<() => void> {
     el('span', { class: 'cbar', style: `--w:${Math.max(0.4, (c.length / longest) * 100)}%` },
       densityCanvas(c, peak * (c.length / c.density.length))),
     el('span', { class: 'num' }, `${bp(c.length)}, ${fmt(c.coding)} genes`)));
+  const pieced = m.chromosomes.filter((c) => (c.pieces ?? 0) > 1).map((c) => c.name);
   const coding = m.genes['protein_coding'] ?? 0;
   const starters = (await Promise.all((STARTERS[slug] ?? []).map((n) => data.search(slug).exact(n).catch((): Row[] => []))))
     .flatMap((found) => found.slice(0, 1))
@@ -146,6 +151,9 @@ async function showGenome(slug: string): Promise<() => void> {
     shape,
     el('h2', { class: 'listhead' }, 'The same pieces, as a list'),
     el('div', { class: 'chroms' }, rows),
+    pieced.length > 0 ? el('p', { class: 'fine' },
+      `${pieced.length === 1 ? 'Chromosome' : 'Chromosomes'} ${listed(pieced)} ${pieced.length === 1 ? 'is' : 'are'} known only as `
+      + 'separate pieces, in an order not yet worked out. Each is shown as its pieces end to end, with a short gap of unknown letters between them.') : null,
     el('p', { class: 'fine' },
       `${fmt(coding)} protein-coding genes in this annotation. Self-check: reading the DNA with this site's own code reproduced `
       + `${fmt(chk.matched)} of ${fmt(chk.checked)} proteins exactly as NCBI lists them.`));
