@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { obj, parse } from '../../web/src/check.ts';
 import { JSON_FILES, SEQ, ZARR, checkFiles, walk } from './data-files.ts';
-import { buildFixtures } from '../contract/fixtures.ts';
+import { BONOBO_PIECES, buildFixtures } from '../contract/fixtures.ts';
 import * as s from '../../web/src/schemas.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -73,6 +73,14 @@ test('every organism in the catalog has its chromosomes, genes, letters and sear
       }
     }
   }
+});
+
+test('a chromosome known only in pieces is laid end to end, its genes moved along with them', async () => {
+  const two = (await data.meta('bonobo')).chromosomes.find((c) => c.name === '2');
+  assert.deepEqual([two?.length, two?.pieces, two?.acc], [BONOBO_PIECES.length, 2, 'NW_B2A+NW_B2B']);
+  assert.equal(await data.seq('bonobo', '2', 0, BONOBO_PIECES.length), 'ACGTAC' + 'N'.repeat(100) + 'GGCC');
+  const [gene] = await data.genesOn('bonobo', '2');
+  assert.deepEqual([gene?.n, gene?.s, gene?.e], ['PIECED', BONOBO_PIECES.second + 1, BONOBO_PIECES.second + 3]);
 });
 
 test('every archaic individual lists genes that each have a file', () => {

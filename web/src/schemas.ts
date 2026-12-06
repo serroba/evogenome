@@ -23,7 +23,9 @@ export const chromosomeSchema = obj({ name: str, acc: str, type: str, length: in
   /** a closed circle of DNA (mitochondria, chloroplasts, most bacteria), when the annotation says so */
   circular: optional(bool),
   /** where the centromere is, [start, end) from 0, when the annotation records it (so far only human) */
-  cen: optional(tuple(int, int)) });
+  cen: optional(tuple(int, int)),
+  /** how many pieces, when the assembly has this chromosome only as pieces in an unknown order, here laid end to end */
+  pieces: optional(int) });
 export type Chromosome = Infer<typeof chromosomeSchema>;
 export const metaSchema = obj({
   slug: str, common: str, kind: str, blurb: str, scientific: str, assembly: str, accession: str, source: str, length: int,

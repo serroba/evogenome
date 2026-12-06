@@ -148,7 +148,11 @@ const BONOBO_SEQ = 'ATGGCTTGGTAACCCCCCAAAAAAAAAAAA';
 const BONOBO_REPORT = `# Assembly name:  TinyPan1
 # Organism name:  Pan paniscus (bonobo)
 1\tassembled-molecule\t1\tChromosome\tCMB\t=\tNC_B1\tPrimary\t30\tchr1
+p1\tunlocalized-scaffold\t2\tChromosome\tJB1\t=\tNW_B2A\tPrimary\t6\tna
+p2\tunlocalized-scaffold\t2\tChromosome\tJB2\t=\tNW_B2B\tPrimary\t4\tna
 `;
+// its chromosome 2 is known only as those two pieces, in an unknown order: laid end to end, 100 unknown letters apart
+export const BONOBO_PIECES = { length: 6 + 100 + 4, second: 6 + 100 };
 const BONOBO_GFF = [
   gffLine('NC_B1', 'gene', 0, 30, '+', 'ID=gene-A;Name=GENEA;gene_biotype=protein_coding;description=alpha'),
   gffLine('NC_B1', 'mRNA', 0, 18, '+', 'ID=rna-X1;Parent=gene-A;transcript_id=XM_B1.1'),
@@ -157,6 +161,7 @@ const BONOBO_GFF = [
   gffLine('NC_B1', 'exon', 0, 12, '+', 'ID=exon-X2-1;Parent=rna-X2'),
   gffLine('NC_B1', 'exon', 19, 30, '+', 'ID=exon-X2-2;Parent=rna-X2'),
   gffLine('NC_B1', 'CDS', 0, 12, '+', 'ID=cds-X2;Parent=rna-X2;protein_id=XP_B2.1'),
+  gffLine('NW_B2B', 'gene', 1, 3, '+', 'ID=gene-P;Name=PIECED;gene_biotype=lncRNA'),
 ].join('\n');
 
 /** FASTA text with short, wrapped lines, as NCBI's are (just shorter). */
@@ -183,7 +188,7 @@ export const HUMAN_RECORDS: readonly (readonly [string, string])[] = [['NC_1', C
 
 function genome(d: string): void {
   writeAssembly(path.join(d, 'raw'), HUMAN_DIR, REPORT, HUMAN_RECORDS, HUMAN_GFF, HUMAN_PROTEINS);
-  writeAssembly(path.join(d, 'raw'), BONOBO_DIR, BONOBO_REPORT, [['NC_B1', BONOBO_SEQ]], BONOBO_GFF, { 'XP_B1.1': 'MAWPP', 'XP_B2.1': 'MAW' });
+  writeAssembly(path.join(d, 'raw'), BONOBO_DIR, BONOBO_REPORT, [['NW_B2B', 'GGCC'], ['NC_B1', BONOBO_SEQ], ['NW_B2A', 'ACGTAC']], BONOBO_GFF, { 'XP_B1.1': 'MAWPP', 'XP_B2.1': 'MAW' });
   evo(d, 'build', 'genome', 'human', 'bonobo');
 }
 

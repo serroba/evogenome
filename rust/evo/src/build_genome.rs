@@ -103,7 +103,7 @@ pub const ORGANISMS: [Organism; 10] = [
         dir: "GCF_018135715.1_MEX_DaPlex",
         common: "Monarch butterfly",
         kind: "Insect",
-        blurb: "The orange butterfly that migrates thousands of kilometres between Canada and Mexico. This assembly places 23 of its chromosomes, about three quarters of its DNA; the rest is in smaller pieces not yet placed, which are not shown.",
+        blurb: "The orange butterfly that migrates thousands of kilometres between Canada and Mexico. It has 30 chromosomes. This assembly has 23 of them whole; each of the other 7 is known only as two or three pieces in an order not yet worked out, shown here end to end. A few small pieces, about 3% of its DNA, are not yet placed on any chromosome and are not shown.",
         guide: None,
     },
     Organism {
@@ -317,12 +317,21 @@ struct Chrom {
     /// The molecule's shape, from the annotation, for the 3D overview: is it a circle, and where is its centromere.
     circular: bool,
     cen: Option<[i64; 2]>,
+    /// A chromosome the assembly has only as pieces whose order is unknown (the report's unlocalized scaffolds):
+    /// each piece's accession, where it starts here, and its length. They are laid end to end in the report's order,
+    /// GAP unknown letters apart. Empty for a chromosome assembled in one piece.
+    pieces: Vec<(String, u64, u64)>,
 }
+
+/// Unknown letters between the pieces of a chromosome assembled only in pieces (NCBI's size for a gap of unknown
+/// length).
+const GAP: u64 = 100;
 
 /// The report's header fields, and its assembled molecules in order.
 fn read_report(path: &Path) -> io::Result<(HashMap<String, String>, Vec<Chrom>)> {
     let text = fs::read_to_string(path).map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))?;
     let (mut header, mut chroms) = (HashMap::new(), Vec::new());
+    let mut loose: Vec<(String, String, u64)> = Vec::new(); // unlocalized pieces: (chromosome, accession, length)
     for line in text.lines() {
         if let Some(rest) = line.strip_prefix('#') {
             if let Some((k, v)) = rest.split_once(':') {
@@ -335,7 +344,15 @@ fn read_report(path: &Path) -> io::Result<(HashMap<String, String>, Vec<Chrom>)>
         }
         let c: Vec<&str> = line.split('\t').collect();
         let col = |i: usize| c.get(i).copied().unwrap_or("");
-        if col(1) != "assembled-molecule" || col(6) == "na" || col(6).is_empty() {
+        if col(6) == "na" || col(6).is_empty() {
+            continue;
+        }
+        if col(1) == "unlocalized-scaffold" && col(3) == "Chromosome" && c.len() >= 9 {
+            let length = c[8].trim().parse().map_err(|_| bad(format!("{}: length {:?}", path.display(), c[8])))?;
+            loose.push((c[2].to_string(), c[6].to_string(), length));
+            continue;
+        }
+        if col(1) != "assembled-molecule" {
             continue;
         }
         if c.len() < 9 {
@@ -349,7 +366,52 @@ fn read_report(path: &Path) -> io::Result<(HashMap<String, String>, Vec<Chrom>)>
             n => n,
         };
         let length = c[8].trim().parse().map_err(|_| bad(format!("{}: length {:?}", path.display(), c[8])))?;
-        chroms.push(Chrom { name: name.into(), acc: c[6].into(), kind: kind.into(), length, circular: false, cen: None });
+        chroms.push(Chrom {
+            name: name.into(),
+            acc: c[6].into(),
+            kind: kind.into(),
+            length,
+            circular: false,
+            cen: None,
+            pieces: Vec::new(),
+        });
+    }
+    // a chromosome with no assembled molecule, only unlocalized pieces (seven of the monarch's thirty), is shown as its
+    // pieces laid end to end; pieces of a chromosome that was assembled are left out, as their place in it is unknown
+    let mut added = false;
+    for (name, acc, length) in loose {
+        if chroms.iter().any(|c| c.name == name && c.pieces.is_empty()) {
+            continue;
+        }
+        let c = match chroms.iter_mut().find(|c| c.name == name) {
+            Some(c) => c,
+            None => {
+                added = true;
+                chroms.push(Chrom {
+                    name,
+                    acc: String::new(),
+                    kind: "Chromosome".into(),
+                    length: 0,
+                    circular: false,
+                    cen: None,
+                    pieces: Vec::new(),
+                });
+                chroms.last_mut().unwrap()
+            }
+        };
+        let at = if c.pieces.is_empty() { 0 } else { c.length + GAP };
+        c.acc = if c.acc.is_empty() { acc.clone() } else { format!("{}+{acc}", c.acc) };
+        c.pieces.push((acc, at, length));
+        c.length = at + length;
+    }
+    if added {
+        // numbered chromosomes in number order, then the others (X, Z, ...) and the organelles as the report had them
+        let key = |c: &Chrom| match (c.kind.as_str(), c.name.parse::<u64>()) {
+            ("Chromosome", Ok(n)) => (0, n),
+            ("Chromosome", Err(_)) => (1, 0),
+            _ => (2, 0),
+        };
+        chroms.sort_by_key(key); // stable: equal keys keep the report's order
     }
     Ok((header, chroms))
 }
@@ -399,7 +461,12 @@ impl Writing {
 /// once its length is checked, and the last one only once the whole file was decompressed without error.
 fn write_sequences(fna: &Path, chroms: &[Chrom], seqdir: &Path, out: &mut impl Write) -> io::Result<()> {
     fs::create_dir_all(seqdir)?;
-    let by_acc: HashMap<&str, &Chrom> = chroms.iter().map(|c| (c.acc.as_str(), c)).collect();
+    let by_acc: HashMap<&str, &Chrom> = chroms.iter().filter(|c| c.pieces.is_empty()).map(|c| (c.acc.as_str(), c)).collect();
+    // the pieces of a chromosome assembled only in pieces are kept in memory (they are small) and joined at the end
+    let piece_of: HashMap<&str, (usize, usize)> =
+        chroms.iter().enumerate().flat_map(|(i, c)| c.pieces.iter().enumerate().map(move |(j, p)| (p.0.as_str(), (i, j)))).collect();
+    let mut got: HashMap<(usize, usize), Vec<u8>> = HashMap::new();
+    let mut piece: Option<((usize, usize), Vec<u8>)> = None;
     let mut input = Input::open(&fna.to_string_lossy())?;
     let mut current: Option<Writing> = None;
     let mut line = Vec::new();
@@ -411,8 +478,13 @@ fn write_sequences(fna: &Path, chroms: &[Chrom], seqdir: &Path, out: &mut impl W
                     fs::rename(tmp, path)?;
                     log(out, &format!("   seq {} {} bp", chrom.name, thousands(n)))?;
                 }
+                if let Some((at, letters)) = piece.take() {
+                    got.insert(at, letters);
+                }
                 let acc = rest.split(|b| b.is_ascii_whitespace()).next().unwrap_or_default();
-                if let Some(&c) = by_acc.get(String::from_utf8_lossy(acc).as_ref()) {
+                if let Some(&at) = piece_of.get(String::from_utf8_lossy(acc).as_ref()) {
+                    piece = Some((at, Vec::new()));
+                } else if let Some(&c) = by_acc.get(String::from_utf8_lossy(acc).as_ref()) {
                     let path = seqdir.join(format!("{}.seq", c.name));
                     let tmp = seqdir.join(format!("{}.seq.tmp", c.name));
                     let file = BufWriter::with_capacity(1 << 20, File::create(&tmp)?);
@@ -422,7 +494,12 @@ fn write_sequences(fna: &Path, chroms: &[Chrom], seqdir: &Path, out: &mut impl W
                 let letters = line.trim_ascii_end().to_ascii_uppercase();
                 w.file.write_all(&letters)?;
                 w.written += letters.len() as u64;
+            } else if let Some((_, letters)) = piece.as_mut() {
+                letters.extend(line.trim_ascii_end().to_ascii_uppercase());
             }
+        }
+        if let Some((at, letters)) = piece.take() {
+            got.insert(at, letters);
         }
         Ok(())
     })();
@@ -444,6 +521,21 @@ fn write_sequences(fna: &Path, chroms: &[Chrom], seqdir: &Path, out: &mut impl W
     if let Some((tmp, path, chrom, n)) = last {
         fs::rename(tmp, path)?;
         log(out, &format!("   seq {} {} bp", chrom.name, thousands(n)))?;
+    }
+    for (i, c) in chroms.iter().enumerate().filter(|(_, c)| !c.pieces.is_empty()) {
+        let mut joined = Vec::with_capacity(c.length as usize);
+        for (j, (acc, at, length)) in c.pieces.iter().enumerate() {
+            let letters = got.remove(&(i, j)).ok_or_else(|| bad(format!("sequence {acc} (a piece of {}) is not in the FASTA", c.name)))?;
+            if letters.len() as u64 != *length {
+                return Err(bad(format!("sequence {acc} has {} letters; the assembly report says {length}", letters.len())));
+            }
+            joined.resize(*at as usize, b'N');
+            joined.extend(letters);
+        }
+        let tmp = seqdir.join(format!("{}.seq.tmp", c.name));
+        fs::write(&tmp, &joined)?;
+        fs::rename(&tmp, seqdir.join(format!("{}.seq", c.name)))?;
+        log(out, &format!("   seq {} {} bp, from {} pieces", c.name, thousands(joined.len() as u64), c.pieces.len()))?;
     }
     Ok(())
 }
@@ -572,7 +664,15 @@ impl<T> Ordered<T> {
 /// coding transcript whose coding length is nearest it (this avoids long read-through transcripts); else the longest
 /// coding sequence. Ties go to the transcript listed first.
 fn read_gff(gff: &Path, chroms: &mut [Chrom], guide: Option<&HashMap<String, i64>>) -> io::Result<BTreeMap<String, Vec<Value>>> {
-    let name_of: HashMap<String, (String, usize)> = chroms.iter().enumerate().map(|(i, c)| (c.acc.clone(), (c.name.clone(), i))).collect();
+    // each accession's chromosome, and where in it the accession starts (not at 0 for a piece of a pieced chromosome)
+    let name_of: HashMap<String, (String, usize, i64)> = chroms
+        .iter()
+        .enumerate()
+        .flat_map(|(i, c)| {
+            let whole = c.pieces.is_empty().then(|| (c.acc.clone(), (c.name.clone(), i, 0)));
+            whole.into_iter().chain(c.pieces.iter().map(move |p| (p.0.clone(), (c.name.clone(), i, p.1 as i64))))
+        })
+        .collect();
     let mut genes: Ordered<Gene> = Ordered { items: Vec::new(), at: HashMap::new() };
     let mut txs: Vec<Tx> = Vec::new();
     let mut tx_of: HashMap<Option<String>, usize> = HashMap::new();
@@ -585,11 +685,11 @@ fn read_gff(gff: &Path, chroms: &mut [Chrom], guide: Option<&HashMap<String, i64
         }
         let line = std::str::from_utf8(&raw).map_err(|_| bad(format!("{}: not UTF-8", gff.display())))?;
         let c: Vec<&str> = line.split('\t').collect();
-        let Some((chrom_name, at)) = (if c.len() < 9 { None } else { name_of.get(c[0]) }) else { continue };
-        let (ftype, start, end) = (c[2], number(c[3])? - 1, number(c[4])?);
+        let Some((chrom_name, at, offset)) = (if c.len() < 9 { None } else { name_of.get(c[0]) }) else { continue };
+        let (ftype, start, end) = (c[2], number(c[3])? - 1 + offset, number(c[4])? + offset);
         match ftype {
             "region" => {
-                if c[8].contains("Is_circular=true") {
+                if *offset == 0 && chroms[*at].pieces.len() < 2 && c[8].contains("Is_circular=true") {
                     chroms[*at].circular = true;
                 }
                 continue;
@@ -841,6 +941,9 @@ fn build(o: &Organism, data: &Path, out: &mut impl Write) -> io::Result<()> {
             "name": c.name, "acc": c.acc, "type": c.kind, "length": c.length,
             "genes": list.len(), "coding": coding, "density": bins,
         });
+        if c.pieces.len() > 1 {
+            summary["pieces"] = json!(c.pieces.len());
+        }
         if c.circular {
             summary["circular"] = json!(true);
         }
@@ -1339,7 +1442,7 @@ pX\tassembled-molecule\tna\tPlasmid\tCMP\t=\tNC_P\tPrimary\t8\tna
     }
 
     fn chrom(name: &str, acc: &str, length: u64) -> Chrom {
-        Chrom { name: name.into(), acc: acc.into(), kind: "Chromosome".into(), length, circular: false, cen: None }
+        Chrom { name: name.into(), acc: acc.into(), kind: "Chromosome".into(), length, circular: false, cen: None, pieces: Vec::new() }
     }
 
     #[test]
@@ -1438,6 +1541,55 @@ MT\tassembled-molecule\tMT\tMitochondrion\tna\t<>\tNC_M\tnon-nuclear\t16\tna\n",
         assert_eq!(genes["1"][0]["d"], "b%");
         fs::write(&gff_path, gzip(lines.join("\n").as_bytes())).unwrap();
         assert!(read_gff(&gff_path, &mut [chrom("1", "NC_1", 9)], None).is_err(), "a translation table that is not a number");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_chromosome_known_only_in_pieces_is_laid_end_to_end() {
+        // the monarch's report: chromosome 3 is only unlocalized pieces, chromosome 2 is assembled and has a loose piece
+        // of its own (left out), and chromosome 4 is assembled
+        let d = scratch("pieces");
+        let report = d.join("report.txt");
+        fs::write(
+            &report,
+            "c2\tassembled-molecule\t2\tChromosome\tCM2\t=\tNC_2\tPrimary\t8\tna\n\
+c4\tassembled-molecule\t4\tChromosome\tCM4\t=\tNC_4\tPrimary\t4\tna\n\
+cz\tassembled-molecule\tZ\tChromosome\tCMZ\t=\tNC_Z\tPrimary\t4\tna\n\
+MT\tassembled-molecule\tMT\tMitochondrion\tCMM\t=\tNC_M\tnon-nuclear\t4\tna\n\
+p1\tunlocalized-scaffold\t3\tChromosome\tJ1\t=\tNW_A\tPrimary\t6\tna\n\
+p2\tunlocalized-scaffold\t2\tChromosome\tJ2\t=\tNW_L\tPrimary\t5\tna\n\
+p3\tunlocalized-scaffold\t3\tChromosome\tJ3\t=\tNW_B\tPrimary\t3\tna\n\
+p4\tunlocalized-scaffold\t3\tChromosome\tJ4\t=\tna\tPrimary\t3\tna\n\
+u1\tunplaced-scaffold\tna\tna\tJ5\t=\tNW_U\tPrimary\t3\tna\n",
+        )
+        .unwrap();
+        let (_, chroms) = read_report(&report).unwrap();
+        let got: Vec<(&str, &str, u64)> = chroms.iter().map(|c| (c.name.as_str(), c.acc.as_str(), c.length)).collect();
+        assert_eq!(got, [("2", "NC_2", 8), ("3", "NW_A+NW_B", 6 + GAP + 3), ("4", "NC_4", 4), ("Z", "NC_Z", 4), ("MT", "NC_M", 4)]);
+        assert_eq!(chroms[1].pieces, [("NW_A".to_string(), 0, 6), ("NW_B".to_string(), 6 + GAP, 3)]);
+
+        // the letters: the pieces joined by GAP unknown letters, whatever order the FASTA has them in
+        let (fna, seqs) = (d.join("a.fna.gz"), d.join("seqs"));
+        fs::write(&fna, gzip(b">NW_B\nccc\n>NC_4\nACGT\n>NW_A\nAAA\nTTT\n>NW_L\nGGGGG\n")).unwrap();
+        let mut log = Vec::new();
+        write_sequences(&fna, &chroms[1..3], &seqs, &mut log).unwrap();
+        let three = fs::read(seqs.join("3.seq")).unwrap();
+        assert_eq!(three.len() as u64, chroms[1].length);
+        assert_eq!((&three[..6], &three[6 + GAP as usize..]), (&b"AAATTT"[..], &b"CCC"[..]));
+        assert!(three[6..6 + GAP as usize].iter().all(|&b| b == b'N'));
+        assert!(String::from_utf8(log).unwrap().contains("seq 3 109 bp, from 2 pieces"));
+        assert!(sequences_built(&chroms[1..3], &seqs));
+        // a piece missing from the FASTA, or of the wrong length, is an error
+        fs::write(&fna, gzip(b">NW_A\nAAATTT\n")).unwrap();
+        assert!(write_sequences(&fna, &chroms[1..2], &seqs, &mut Vec::new()).unwrap_err().to_string().contains("NW_B"));
+        fs::write(&fna, gzip(b">NW_A\nAAATTT\n>NW_B\nCC\n")).unwrap();
+        assert!(write_sequences(&fna, &chroms[1..2], &seqs, &mut Vec::new()).unwrap_err().to_string().contains("2 letters"));
+
+        // the genes: a gene on the second piece moves along by where that piece starts
+        let gff_path = d.join("a.gff.gz");
+        fs::write(&gff_path, gzip(gff("NW_B", "gene", 0, 2, "+", "ID=g1;Name=LATE").as_bytes())).unwrap();
+        let genes = read_gff(&gff_path, &mut chroms.clone(), None).unwrap();
+        assert_eq!((&genes["3"][0]["n"], &genes["3"][0]["s"], &genes["3"][0]["e"]), (&json!("LATE"), &json!(6 + GAP), &json!(8 + GAP)));
         fs::remove_dir_all(&d).unwrap();
     }
 }
