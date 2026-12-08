@@ -1,0 +1,392 @@
+// "How a genome is read": the basics the other chapters take for granted, drawn flat and from real data. Five steps:
+// what a chromosome is (the human set to scale); rods and rings in every living thing here; finding a gene by
+// reading in threes (a bacterial gene, its stops and starts); genes in pieces (HBB's exons and introns); and how a
+// gene in one species is matched to the same gene in another (the proteins lined up, the best match both ways).
+// Logic is in reading.ts. Hand-written teaching text: NOT yet reviewed by a biologist.
+import * as data from './data.ts';
+import type { Chromosome, Coding, CompareIndex, Gene, Match, Meta, Organism } from './data.ts';
+import { compareIndexSchema, comparePairSchema } from './schemas.ts';
+import { el, put, fmt, bp, link, remember } from './ui.ts';
+import { align } from './align.ts';
+import { columns, orient, pickMatch, type Column } from './comparing.ts';
+import { piecesOf, ringRadius, frames, openRuns, noStopChance, oneIn, pickOpenGene, around, pickPiecesGene, partsOf, type Piece } from './reading.ts';
+
+const STEPS = ['One long molecule', 'Rods and rings', 'Finding a gene', 'Genes in pieces', 'The same gene in two'] as const;
+const OPEN_GENE = 'dnaK', PIECES_GENE = 'HBB', PAGE = 3000;   // letters on a printed page, roughly
+const INK = '#14261f', MUTED = '#5c6f66', LINE = '#c9d3cc', STAIN = '#7a2e8e', MITO = '#c98a00', CHLORO = '#1f9d55', STOP = '#d63a3a', START = '#1f9d55';
+const SPOT: Readonly<Record<Column, string>> = { same: 'same', alike: 'alike', diff: 'diff', gap: 'gap' };
+
+const NS = 'http://www.w3.org/2000/svg';
+function svg(tag: string, attrs: Record<string, string | number> = {}, ...kids: (SVGElement | string)[]): SVGElement {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+  for (const k of kids) n.append(typeof k === 'string' ? document.createTextNode(k) : k);
+  return n;
+}
+const title = (text: string): SVGElement => svg('title', {}, text);
+const plural = (n: number, one: string, many = `${one}s`): string => `${fmt(n)} ${n === 1 ? one : many}`;
+
+interface Text { see: string; why: string; try: string }
+interface Example { gene: Gene; chrom: Chromosome; meta: Meta; from: number; letters: string; near: Gene[] }
+interface Matched { a: Organism; b: Organism; m: Match; pa: string; pb: string; proteins: number; matches: number }
+
+export function showRead(view: HTMLElement, params: URLSearchParams): () => void {
+  const tabs = el('ol', { class: 'steptabs' }), nav = el('span', { class: 'stepnav' }), tools = el('span', { class: 'stepnav' });
+  const where = el('p', { class: 'where', 'aria-live': 'polite' });
+  const figure = el('div', { class: 'readfig' }), panel = el('section', { class: 'step', 'aria-live': 'polite' });
+  const btn = (name: string, hint: string, fn: () => void, cls = ''): HTMLButtonElement => el('button', { type: 'button', title: hint, class: cls, onclick: fn }, name);
+  put(view,
+    el('section', { class: 'intro tight' },
+      el('h1', {}, 'How a genome is read'),
+      el('p', {}, 'What a chromosome is, what shape it takes in different living things, how scientists find the genes in it, and how a gene in one species is matched to the same gene in another. Everything drawn here is real data.')),
+    tabs,
+    el('div', { class: 'trackwrap' }, el('div', { class: 'controls' }, where, tools, nav), figure),
+    panel);
+
+  const asked = Math.round(Number(params.get('step') ?? '1'));
+  let step = Math.min(STEPS.length, Math.max(1, Number.isFinite(asked) ? asked : 1)) - 1;
+  let sameScale = params.get('scale') === 'same', listed = params.get('genes') === '1', picked: string | null = params.get('chr');
+  let alive = true;
+  const gone = (): boolean => !alive;
+
+  // what each step needs, loaded once
+  let orgs: Organism[] = [], metas = new Map<string, Meta>(), human: Meta | null = null;
+  let open: Example | null = null, pieces: { gene: Gene; meta: Meta; chrom: Chromosome } | null = null, matched: Matched | null = null;
+  let loaded = false;
+
+  const address = (): string => {
+    const q = new URLSearchParams({ step: String(step + 1) });
+    if (sameScale) q.set('scale', 'same');
+    if (listed) q.set('genes', '1');
+    if (picked !== null) q.set('chr', picked);
+    return `#/read?${q.toString()}`;
+  };
+  function goTo(i: number): void { step = Math.min(STEPS.length - 1, Math.max(0, i)); show(); }
+
+  void (async () => {
+    try {
+      orgs = await data.catalog();
+      const ms = await Promise.all(orgs.map((o) => data.meta(o.slug).catch((e: unknown) => { console.warn(e); return null; })));
+      metas = new Map(ms.filter((m): m is Meta => m !== null).map((m) => [m.slug, m]));
+      human = metas.get('human') ?? [...metas.values()].reduce<Meta | null>((best, m) => (best === null || m.chromosomes.length > best.chromosomes.length ? m : best), null);
+      [open, pieces, matched] = await Promise.all([findOpen(), findPieces(), findMatched()]);
+    } catch (e) { console.warn(e); }
+    loaded = true;
+    if (!gone()) show();
+  })();
+
+  /** The bacterium if there is one (its genes are unbroken), else the first organism with a gene in one piece. */
+  async function findOpen(): Promise<Example | null> {
+    const ring = [...metas.values()].filter((m) => m.chromosomes.some((c) => c.type === 'Chromosome' && c.circular === true));
+    const order = [...(metas.has('ecoli') ? [metas.get('ecoli')] : []), ...ring, ...metas.values()].filter((m): m is Meta => m !== undefined);
+    for (const meta of new Set(order)) {
+      for (const chrom of meta.chromosomes.filter((c) => c.type === 'Chromosome')) {
+        const genes = await data.genesOn(meta.slug, chrom.name), gene = pickOpenGene(genes, OPEN_GENE);
+        if (!gene) continue;
+        const [from, to] = around(gene, chrom.length, Math.round(Math.min(800, (gene.e - gene.s) * 0.4)), 4000);
+        return { gene, chrom, meta, from, letters: await data.seq(meta.slug, chrom.name, from, to), near: genes.filter((g) => g.e > from && g.s < to) };
+      }
+    }
+    return null;
+  }
+  async function findPieces(): Promise<{ gene: Gene; meta: Meta; chrom: Chromosome } | null> {
+    if (!human) return null;
+    const hit = await data.findGene(human.slug, PIECES_GENE).catch(() => null);
+    const chrom = human.chromosomes.find((c) => c.name === hit?.chrom) ?? human.chromosomes[0];
+    if (!chrom) return null;
+    const gene = pickPiecesGene(hit ? [hit.gene] : await data.genesOn(human.slug, chrom.name), PIECES_GENE);
+    return gene ? { gene, meta: human, chrom } : null;
+  }
+  async function findMatched(): Promise<Matched | null> {
+    const idx: CompareIndex = await data.json('compare/index.json', compareIndexSchema);
+    const live = idx.pairs.filter((p) => !data.isArchaic(p.a) && !data.isArchaic(p.b) && p.matches > 0);
+    const p = live.find((x) => [x.a, x.b].sort().join() === 'human,yeast') ?? live[0];
+    if (!p) return null;
+    const pair = await data.json(`compare/${p.a}__${p.b}.json`, comparePairSchema);
+    const first = p.b === 'human' || p.a === 'yeast' ? p.a : p.b, second = first === p.a ? p.b : p.a;
+    const m = pickMatch(orient(pair, first));
+    const a = orgs.find((o) => o.slug === first), b = orgs.find((o) => o.slug === second);
+    if (!m || !a || !b) return null;
+    const protein = async (slug: string, name: string, chrom: string, start: number): Promise<string> => {
+      const g = (await data.genesOn(slug, chrom)).find((x) => x.n === name && x.s === start);
+      const c: Coding | null = g ? await data.readCoding(slug, chrom, g) : null;
+      return (c?.protein ?? '').replace(/\*$/, '');
+    };
+    const [pa, pb] = await Promise.all([protein(a.slug, m[0], m[1], m[2]), protein(b.slug, m[4], m[5], m[6])]);
+    return { a, b, m, pa, pb, proteins: pair.proteins[a.slug] ?? 0, matches: pair.matches.length };
+  }
+
+  // ----- the page around the picture -----
+  function show(): void {
+    history.replaceState(null, '', address());
+    remember('read', step, STEPS.length, STEPS[step] ?? '');
+    put(tabs, STEPS.map((name, i) => el('li', {}, el('button', { type: 'button', class: i === step ? 'on' : '', 'aria-current': i === step ? 'step' : null, onclick: () => { goTo(i); } },
+      el('b', {}, String(i + 1)), el('span', { class: 'name' }, ` ${name}`)))));
+    put(nav,
+      step > 0 ? btn('Back', `Back to: ${STEPS[step - 1] ?? ''}`, () => { goTo(step - 1); }) : null,
+      step < STEPS.length - 1 ? btn(`Next: ${STEPS[step + 1] ?? ''}`, 'Next step', () => { goTo(step + 1); }, 'go')
+        : el('a', { class: 'go', href: matched ? `#/compare?a=${matched.a.slug}&b=${matched.b.slug}&step=4&gene=${encodeURIComponent(matched.m[0])}` : '#/compare' }, 'Next chapter: Compare two'));
+    put(tools,
+      step === 1 ? btn(sameScale ? 'Each to fill its row' : 'One scale for all', sameScale ? 'Draw each living thing as large as fits' : 'Draw every molecule to the same scale', () => { sameScale = !sameScale; show(); }) : null,
+      step === 2 && open ? btn(listed ? 'Hide the listed genes' : 'Show the listed genes', 'The genes scientists published for this stretch', () => { listed = !listed; show(); }) : null);
+    put(where, '');
+    if (!loaded) { put(figure, el('p', { class: 'hint' }, 'Reading the genomes…')); put(panel); return; }
+    const t = [one, rods, finding, inPieces, same][step]?.() ?? null;
+    put(panel,
+      el('p', { class: 'count' }, `Step ${step + 1} of ${STEPS.length}`),
+      el('h2', {}, STEPS[step]),
+      t ? el('div', { class: 'guide' }, el('dl', {},
+        el('dt', {}, 'What you are looking at'), el('dd', {}, t.see),
+        el('dt', {}, 'Why it matters'), el('dd', {}, t.why),
+        el('dt', {}, 'Try this'), el('dd', {}, t.try))) : el('p', { class: 'warn' }, 'The data this step needs is not available. Check that the data folder is complete.'));
+  }
+
+  // ----- step 1: one long molecule -----
+  function one(): Text | null {
+    const m = human;
+    if (!m) { put(figure); return null; }
+    const nuclear = piecesOf(m.chromosomes).filter((p) => p.kind === 'nuclear');
+    const longest = Math.max(1, ...nuclear.map((p) => p.length)), H = 220, W = 26, top = 10;
+    const chosen = nuclear.find((p) => p.name === picked) ?? null;
+    const s = svg('svg', { viewBox: `0 0 ${nuclear.length * W + 10} ${H + top + 26}`, class: 'readsvg rods', role: 'img',
+      'aria-label': `The ${String(nuclear.length)} chromosomes of the ${m.common.toLowerCase()} genome, drawn to scale.` });
+    nuclear.forEach((p, i) => {
+      const h = Math.max(4, (p.length / longest) * H), x = 10 + i * W, on = p === chosen;
+      const g = svg('g', { class: 'pick', tabindex: 0, role: 'button', 'aria-label': `Chromosome ${p.name}` }, title(`Chromosome ${p.name}: ${bp(p.length)}`));
+      g.append(rod(x, top, 10, h, p, on ? STAIN : INK));
+      g.append(svg('text', { x: x + 5, y: top + H + 18, 'text-anchor': 'middle', class: 'lab' }, p.name));
+      const choose = (): void => { picked = on ? null : p.name; show(); };
+      g.addEventListener('click', choose);
+      g.addEventListener('keydown', (e) => { if (e instanceof KeyboardEvent && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose(); } });
+      s.append(g);
+    });
+    const first = nuclear[0], c = chosen ? m.chromosomes.find((x) => x.name === chosen.link) : undefined;
+    const isHuman = m.slug === 'human';
+    put(figure, s, chosen
+      ? el('p', { class: 'readnote' }, el('strong', {}, `Chromosome ${chosen.name}: `), `${bp(chosen.length)}, ${c ? plural(c.coding, 'protein-coding gene') : ''}. `
+        + `Printed at ${fmt(PAGE)} letters a page, it would fill ${fmt(chosen.length / PAGE)} pages. `, el('a', { href: link(m.slug, chosen.link) }, 'Zoom along it'))
+      : el('p', { class: 'readnote hint' }, 'Choose a chromosome.'));
+    return {
+      see: `The ${plural(nuclear.length, 'chromosome')} of the ${m.common.toLowerCase()} genome, drawn to scale. The longest, chromosome ${first?.name ?? ''}, is ${bp(longest)}. `
+        + 'Each chromosome is one single molecule of DNA: two strands of letters, paired along their whole length, unbroken from one end to the other. In the cell it is wound on spools and folded, as in the first chapter, so that it fits inside the nucleus.',
+      why: (isHuman ? 'Your cells carry two of each chromosome, one set from your mother and one from your father; the exception is the pair that sets sex: two X chromosomes, or an X and a Y. The genome file, like this drawing, lists one of each. ' : '')
+        + 'A genome split into chromosomes is copied and shared out one chromosome at a time when a cell divides. '
+        + (nuclear.some((p) => p.cen !== null) ? 'The narrow waist is the centromere, where the two copies made before a cell divides are held together. ' : '')
+        + 'Every other chapter uses these names: a place in the genome is a chromosome and a letter number along it.',
+      try: 'Choose a chromosome to see how many letters and genes it holds, and how many pages it would fill as a book. Then zoom along it.',
+    };
+  }
+  /** A chromosome as a rounded rod, pinched at its centromere when that is recorded. */
+  function rod(x: number, y: number, w: number, h: number, p: Piece, colour: string): SVGElement {
+    const g = svg('g');
+    if (p.cen === null || h < 3 * w) { g.append(svg('rect', { x, y, width: w, height: h, rx: w / 2, fill: colour })); return g; }
+    const at = y + (p.cen / p.length) * h, gap = 1.6;
+    g.append(svg('rect', { x, y, width: w, height: Math.max(w, at - y - gap), rx: w / 2, fill: colour }));
+    g.append(svg('rect', { x, y: at + gap, width: w, height: Math.max(w, y + h - at - gap), rx: w / 2, fill: colour }));
+    g.append(svg('rect', { x: x + w * 0.3, y: at - gap - 1, width: w * 0.4, height: 2 * gap + 2, fill: colour }));
+    return g;
+  }
+
+  // ----- step 2: rods and rings, in every living thing here -----
+  function rods(): Text {
+    const all = orgs.map((o) => metas.get(o.slug)).filter((m): m is Meta => m !== undefined);
+    const per = all.map((m) => ({ m, ps: piecesOf(m.chromosomes) }));
+    const H = 110, perGlobal = H / Math.max(1, ...per.flatMap(({ ps }) => ps.filter((p) => !p.ring).map((p) => p.length)));
+    const rows = per.map(({ m, ps }) => {
+      const linear = ps.filter((p) => !p.ring), rings = ps.filter((p) => p.ring);
+      const own = linear.length > 0 ? H / Math.max(...linear.map((p) => p.length)) : (H * Math.PI) / Math.max(...rings.map((p) => p.length));
+      const k = sameScale ? perGlobal : own;
+      let x = 6;
+      const s = svg('svg', { class: 'readsvg row', role: 'img', 'aria-label': `${m.common}: ${describe(ps)}` });
+      for (const p of ps) {
+        const colour = p.kind === 'mito' ? MITO : p.kind === 'chloro' ? CHLORO : INK;
+        const name = p.kind === 'mito' ? 'mitochondrion' : p.kind === 'chloro' ? 'chloroplast' : `chromosome ${p.name}`;
+        const g = svg('g', {}, title(`${m.common}, ${name}: ${bp(p.length)}, ${p.ring ? 'a ring' : 'a rod'}${p.arms ? ` (listed as two arms, ${p.name}L and ${p.name}R)` : ''}`));
+        if (p.ring) {
+          const r = ringRadius(p.length, k, 2.5);
+          g.append(svg('circle', { cx: x + r, cy: H - r + 4, r, fill: 'none', stroke: colour, 'stroke-width': Math.min(4, Math.max(1.5, r / 6)) }));
+          x += 2 * r + 8;
+        } else {
+          g.append(rod(x, H + 4 - Math.max(3, p.length * k), 7, Math.max(3, p.length * k), p, colour));
+          x += 12;
+        }
+        s.append(g);
+      }
+      s.setAttribute('viewBox', `0 0 ${String(Math.max(x, 60))} ${String(H + 8)}`);
+      s.setAttribute('style', `--w:${String(Math.max(x, 60))}px`);
+      const nuclear = ps.filter((p) => p.kind === 'nuclear');
+      return el('div', { class: 'readrow' },
+        el('div', { class: 'who' }, el('strong', {}, m.common),
+          el('span', { class: 'num' }, `${plural(nuclear.length, nuclear.some((p) => p.ring) ? 'ring' : 'chromosome')}, ${bp(m.length)}`)),
+        el('div', { class: 'scroller' }, s));
+    });
+    put(figure, el('div', { class: 'readrows' }, rows),
+      el('p', { class: 'legend' }, swatch(INK, 'chromosome'), swatch(MITO, 'mitochondrion'), swatch(CHLORO, 'chloroplast'),
+        sameScale ? ' All to one scale; tiny rings are drawn a little larger than scale so they stay visible.' : ' Each row drawn as large as fits: compare shapes here, sizes with one scale for all.'));
+    const ringed = per.filter(({ ps }) => ps.some((p) => p.kind === 'nuclear' && p.ring)).map(({ m }) => m.common);
+    const most = per.reduce<{ m: Meta; ps: Piece[] } | null>((b, r) => (b === null || r.ps.filter((p) => p.kind === 'nuclear').length > b.ps.filter((p) => p.kind === 'nuclear').length ? r : b), null);
+    const armed = per.filter(({ ps }) => ps.some((p) => p.arms)).map(({ m }) => m.common);
+    return {
+      see: 'Every living thing in this site, each with its DNA molecules as its genome records them: a rod for a chromosome with two ends, a ring for one closed in a circle. '
+        + 'Dark ones are the main genome; amber rings are the small genome inside each mitochondrion, and green, inside each chloroplast of a plant. A shape is drawn as a ring only where the genome\'s own records say it is circular.',
+      why: (ringed.length > 0 ? `${list(ringed)} ${ringed.length === 1 ? 'keeps' : 'keep'} its genes on one ring, loose in the cell with no nucleus around it, as most bacteria do. ` : '')
+        + 'Plants, fungi and animals keep theirs on several rods inside a nucleus, plus a small ring in each mitochondrion and, in plants, each chloroplast. Those rings are left over from bacteria that came to live inside other cells long ago, and they still divide on their own. '
+        + (most ? `The number of chromosomes says little about how complex a living thing is: ${most.m.common === 'Human' ? 'humans have' : `the ${most.m.common.toLowerCase()} has`} ${fmt(most.ps.filter((p) => p.kind === 'nuclear').length)} here. ` : '')
+        + (armed.length > 0 ? `The ${list(armed).toLowerCase()} genome lists two of its chromosomes as two arms each (2L and 2R, for example); each pair is drawn as the one chromosome it is.` : ''),
+      try: sameScale ? 'Hover a shape for its name and size. Notice how the bacterium\'s ring all but disappears beside a human chromosome.' : 'Press "One scale for all" to see how different the amounts of DNA are.',
+    };
+  }
+  const swatch = (colour: string, name: string): HTMLElement => el('span', { class: 'swatchname' }, el('span', { class: 'swatch', style: `background:${colour}` }), name);
+  function describe(ps: Piece[]): string {
+    const n = ps.filter((p) => p.kind === 'nuclear'), rings = n.filter((p) => p.ring).length;
+    return [rings > 0 ? plural(rings, 'ring') : '', n.length - rings > 0 ? plural(n.length - rings, 'rod') : '',
+      ps.some((p) => p.kind === 'mito') ? 'a mitochondrial ring' : '', ps.some((p) => p.kind === 'chloro') ? 'a chloroplast ring' : ''].filter(Boolean).join(', ');
+  }
+
+  // ----- step 3: finding a gene by reading in threes -----
+  function finding(): Text | null {
+    const x = open;
+    if (!x) { put(figure); return null; }
+    const tt = x.gene.tx?.tt ?? 1, fs = frames(x.letters, tt), n = x.letters.length;
+    const runs = openRuns(fs, 300), Wd = 1000, L0 = 120, rowH = 30, top = 8, sx = (p: number): number => L0 + (p / n) * (Wd - L0);
+    const geneFrame = ((x.gene.s - x.from) % 3 + 3) % 3;
+    const genes = listed ? x.near : [];
+    const s = svg('svg', { viewBox: `0 0 ${Wd} ${top + 3 * rowH + (listed ? 50 : 8)}`, class: 'readsvg frames', role: 'img',
+      'aria-label': `${fmt(n)} letters of ${x.meta.common} read in threes three ways: stops in red, starts in green.` });
+    fs.forEach((f, i) => {
+      const y = top + i * rowH + rowH / 2;
+      s.append(svg('text', { x: 0, y: y + 4, class: 'lab' }, `From letter ${String(i + 1)}`));
+      s.append(svg('line', { x1: L0, x2: Wd, y1: y, y2: y, stroke: LINE, 'stroke-width': 1 }));
+      for (const r of runs.filter((o) => o.frame === i)) s.append(svg('rect', { x: sx(r.from), y: y - 5, width: sx(r.to) - sx(r.from), height: 10, rx: 3, fill: STAIN, opacity: 0.85 },
+        title(`${fmt((r.to - r.from) / 3)} threes from a start to a stop`)));
+      for (const p of f.stops) s.append(svg('line', { x1: sx(p), x2: sx(p), y1: y - 9, y2: y + 9, stroke: STOP, 'stroke-width': 1.4 }));
+      for (const p of f.starts) s.append(svg('line', { x1: sx(p), x2: sx(p), y1: y - 4, y2: y + 4, stroke: START, 'stroke-width': 1 }));
+    });
+    if (listed) {
+      const y = top + 3 * rowH + 18;
+      s.append(svg('text', { x: 0, y: y + 10, class: 'lab' }, 'Listed genes'));
+      for (const g of genes) {
+        const a = Math.max(0, g.s - x.from), b = Math.min(n, g.e - x.from), fwd = g.st > 0;
+        s.append(svg('rect', { x: sx(a), y, width: Math.max(1, sx(b) - sx(a)), height: 12, rx: 3, fill: fwd ? INK : 'none', stroke: INK, 'stroke-dasharray': fwd ? '' : '4 3' },
+          title(`${g.n}: ${g.d}${fwd ? '' : ' (read the other way, on the other strand)'}`)));
+        if (sx(b) - sx(a) > 40) s.append(svg('text', { x: (sx(a) + sx(b)) / 2, y: y + 26, 'text-anchor': 'middle', class: 'lab' }, g.n));
+      }
+    }
+    const len = x.gene.e - x.gene.s, threes = Math.round(len / 3), gl = x.letters.slice(x.gene.s - x.from, x.gene.e - x.from);
+    put(figure, s,
+      el('p', { class: 'legend' }, swatch(STOP, 'stop (TAA, TAG or TGA)'), swatch(START, 'start (ATG)'), swatch(STAIN, 'from a start to a stop, more than 100 threes')),
+      el('p', { class: 'readletters' }, el('span', { class: 'fine' }, `${x.gene.n}, the first and last letters, in threes: `),
+        el('code', {}, el('b', { class: 'start' }, gl.slice(0, 3)), ` ${threesOf(gl.slice(3, 30))} … ${threesOf(gl.slice(-30, -3))} `, el('b', { class: 'stop' }, gl.slice(-3)))));
+    const chk = x.meta.translation_check, organism = x.meta.common === 'E. coli' ? 'E. coli' : `the ${x.meta.common.toLowerCase()}`;
+    return {
+      see: `${fmt(n)} letters of ${organism}'s DNA, read in threes, as the cell reads a gene. The same letters can be cut into threes starting at the first, second or third letter, so there are three rows. `
+        + 'Red marks are stop signals; green marks are ATG, the usual start. Purple bars run from a start to the next stop without a stop in between, when that is longer than 100 threes.',
+      why: `In random letters a stop turns up about once in every 21 threes, because 3 of the 64 possible threes are stops. The purple bar in row ${String(geneFrame + 1)} runs ${fmt(threes)} threes without one: the chance of that happening by accident is ${oneIn(noStopChance(threes - 1))}. `
+        + `A long run from a start to a stop is the first clue to a gene, and this one is ${x.gene.n}${x.gene.d ? `, ${x.gene.d}` : ''}. Scientists also use copies of genes read from living cells, and likeness to genes already known. `
+        + `The genes on this site were found by those scientists, not by this site: they are the published list (NCBI RefSeq). What this site does is check them: reading each gene's letters with its own code gives exactly the protein NCBI lists for ${fmt(chk.matched)} of ${fmt(chk.checked)} ${x.meta.common === 'E. coli' ? 'E. coli' : x.meta.common.toLowerCase()} genes.`,
+      try: listed ? 'Compare the purple bars with the listed genes. A dashed gene is read the other way, on the other strand, so its stops are not in these rows.' : 'Find the longest purple bar, then press "Show the listed genes" to see whether a gene is there.',
+    };
+  }
+  const threesOf = (s: string): string => s.replace(/(...)/g, '$1 ').trim();
+
+  // ----- step 4: genes in pieces -----
+  function inPieces(): Text | null {
+    const x = pieces;
+    if (!x) { put(figure); return null; }
+    const parts = partsOf(x.gene), len = x.gene.e - x.gene.s, Wd = 1000, sx = (p: number): number => (p / len) * Wd;
+    const exons = parts.filter((p) => p.kind === 'exon'), introns = parts.filter((p) => p.kind === 'intron');
+    const exonic = exons.reduce((t, p) => t + p.to - p.from, 0), coding = exons.reduce((t, p) => t + (p.coding ? p.coding[1] - p.coding[0] : 0), 0);
+    const s = svg('svg', { viewBox: `0 0 ${Wd} 170`, class: 'readsvg pieces', role: 'img',
+      'aria-label': `${x.gene.n}: ${String(exons.length)} exons and ${String(introns.length)} introns; after copying, the introns are cut out.` });
+    const y1 = 30, y2 = 125, joined = (Wd - (exonic / len) * Wd) / 2;
+    s.append(svg('text', { x: 0, y: 12, class: 'lab' }, `The gene on the chromosome: ${fmt(len)} letters`));
+    s.append(svg('line', { x1: 0, x2: Wd, y1: y1 + 10, y2: y1 + 10, stroke: INK }));
+    let at = joined;
+    for (const p of parts) {
+      if (p.kind === 'intron') {
+        s.append(svg('text', { x: (sx(p.from) + sx(p.to)) / 2, y: y1 + 34, 'text-anchor': 'middle', class: 'lab' }, `intron, ${fmt(p.to - p.from)}`));
+        continue;
+      }
+      const block = (a: number, b: number, y: number, tall: boolean, xa: number): SVGElement =>
+        svg('rect', { x: xa, y: tall ? y : y + 5, width: Math.max(1.5, sx(b) - sx(a)), height: tall ? 20 : 10, fill: INK, opacity: tall ? 1 : 0.45 });
+      const g = svg('g', {}, title(`Exon: ${fmt(p.to - p.from)} letters, ${p.coding ? fmt(p.coding[1] - p.coding[0]) : 'none'} of them spelling protein`));
+      g.append(block(p.from, p.to, y1, false, sx(p.from)));
+      if (p.coding) g.append(block(p.coding[0], p.coding[1], y1, true, sx(p.coding[0])));
+      g.append(block(p.from, p.to, y2, false, at));
+      if (p.coding) g.append(block(p.coding[0], p.coding[1], y2, true, at + sx(p.coding[0]) - sx(p.from)));
+      s.append(svg('polygon', { points: `${sx(p.from)},${y1 + 22} ${sx(p.to)},${y1 + 22} ${at + sx(p.to) - sx(p.from)},${y2 - 2} ${at},${y2 - 2}`, fill: STAIN, opacity: 0.12 }));
+      s.append(g);
+      at += sx(p.to) - sx(p.from);
+    }
+    s.append(svg('text', { x: joined, y: y2 + 40, class: 'lab' }, `The copy after cutting: ${fmt(exonic)} letters`));
+    put(figure, s, el('p', { class: 'legend' }, swatch(INK, 'spells protein'), el('span', { class: 'swatchname' }, el('span', { class: 'swatch', style: `background:${INK};opacity:.45` }), 'copied and kept, but not read into protein'),
+      ' ', el('a', { href: link(x.meta.slug, x.chrom.name, x.gene.n) }, `Read ${x.gene.n} letter by letter`)));
+    const share = Math.round((100 * coding) / len);
+    return {
+      see: `The human ${x.gene.n} gene${x.gene.d ? ` (${x.gene.d})` : ''}, ${x.gene.n === 'HBB' ? 'the gene changed in sickle-cell disease, ' : ''}drawn from start to end the way the cell reads it: ${fmt(len)} letters. `
+        + `It is in ${plural(exons.length, 'piece')} (exons) with ${plural(introns.length, 'gap')} (introns) between them. Only ${fmt(coding)} letters, ${String(share)}%, spell the protein: the tall blocks.`,
+      why: 'In bacteria a gene is usually one unbroken stretch, so looking for long runs without a stop finds it well. In plants, fungi and animals most genes come in pieces: the whole stretch is copied, then the introns are cut out and the exons joined, and only then is the copy read in threes. '
+        + 'The run from start to stop crosses the joins, so in the chromosome itself it is broken by stops that sit in the introns. That is why gene lists for these genomes depend on copies read from living cells: a copy that has already been cut shows exactly where the joins are.',
+      try: `Hover a piece for its length. Then follow the link under the picture to read ${x.gene.n} letter by letter, and change one letter yourself.`,
+    };
+  }
+
+  // ----- step 5: the same gene in two species -----
+  function same(): Text | null {
+    const x = matched;
+    if (!x || x.pa === '' || x.pb === '') { put(figure); return null; }
+    const aln = align(x.pa, x.pb), cols = columns(aln.rows[0], aln.rows[1]);
+    const counts = { same: 0, alike: 0, diff: 0, gap: 0 };
+    for (const c of cols) counts[c]++;
+    const lines: HTMLElement[] = [], W = 60, pad = Math.max(x.a.common.length, x.b.common.length);
+    for (let i = 0; i < cols.length; i += W) {
+      const row = (r: string, who: string): HTMLElement => el('div', {}, el('span', { class: 'who' }, `${who.padEnd(pad)} `),
+        ...Array.from(r.slice(i, i + W), (ch, k) => el('span', { class: SPOT[cols[i + k] ?? 'gap'] }, ch)));
+      lines.push(el('div', { class: 'alnblock' }, row(aln.rows[0], x.a.common), row(aln.rows[1], x.b.common)));
+    }
+    put(figure,
+      el('div', { class: 'aln cmp readaln' }, lines),
+      el('p', { class: 'legend' }, el('span', { class: 'aln cmp' }, el('span', { class: 'same' }, 'K')), ' the same', el('span', { class: 'aln cmp' }, el('span', { class: 'alike' }, 'R')), ' alike',
+        el('span', { class: 'aln cmp' }, el('span', { class: 'diff' }, 'W')), ' different', el('span', { class: 'aln cmp' }, el('span', { class: 'gap' }, '-')), ' a gap: one has a building block the other lacks'),
+      sketch(x));
+    const shared = Math.round((100 * counts.same) / Math.max(1, cols.length - counts.gap));
+    return {
+      see: `${x.m[0]} in ${x.a.common.toLowerCase() === 'yeast' ? 'yeast' : `the ${x.a.common.toLowerCase()}`} and ${x.m[4]} in ${x.b.slug === 'human' ? 'you' : `the ${x.b.common.toLowerCase()}`}. `
+        + 'Each gene\'s letters were read in threes into its protein, a chain of building blocks written one letter each; then the two chains were lined up, with gaps where one has extra. '
+        + `Of the ${fmt(cols.length - counts.gap)} building blocks lined up, ${fmt(counts.same)} (${String(shared)}%) are the same, and ${fmt(counts.alike)} more are different but alike in their chemistry.`,
+      why: 'Why compare proteins and not the DNA letters? Several threes spell the same building block, so DNA changes faster than the protein it spells; after hundreds of millions of years two genomes\' letters have drifted too far apart to line up well, but their proteins still can. '
+        + `To decide which gene is "the same gene", every protein of the ${x.a.common.toLowerCase()} was scored against the proteins of the ${x.b.common.toLowerCase()}, and every one the other way round. Two genes are matched when each is the other's best-scoring partner: the best match both ways, as in the sketch. `
+        + `Of the ${x.a.common.toLowerCase()}'s ${fmt(x.proteins)} proteins, ${fmt(x.matches)} were matched this way. Genes with no clear partner are left out: for example, where one species has several copies of a gene and none is clearly the best.`,
+      try: `Go on to Compare two to see where all ${fmt(x.matches)} matched genes sit on both genomes, and to choose any two living things.`,
+    };
+  }
+  /** The rule for matching, drawn as a sketch: not data, and labelled so. */
+  function sketch(x: Matched): HTMLElement {
+    const s = svg('svg', { viewBox: '0 0 520 150', class: 'readsvg sketch', role: 'img',
+      'aria-label': 'A sketch: gene 1 and gene A pick each other as best, so they are matched; gene 2 picks A, but A picks 1, so 2 is not matched.' });
+    const L = 150, R = 370, ys = [40, 85, 130];
+    s.append(svg('defs', {}, svg('marker', { id: 'readarrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' },
+      svg('path', { d: 'M0,0 L10,5 L0,10 z', fill: MUTED }))));
+    ['1', '2', '3'].forEach((n, i) => {
+      s.append(svg('text', { x: L - 12, y: (ys[i] ?? 0) + 5, 'text-anchor': 'end', class: 'lab' }, `gene ${n}`));
+      s.append(svg('circle', { cx: L, cy: ys[i] ?? 0, r: 6, fill: INK }));
+    });
+    ['A', 'B', 'C'].forEach((n, i) => {
+      s.append(svg('text', { x: R + 12, y: (ys[i] ?? 0) + 5, class: 'lab' }, `gene ${n}`));
+      s.append(svg('circle', { cx: R, cy: ys[i] ?? 0, r: 6, fill: INK }));
+    });
+    s.append(svg('text', { x: L, y: 14, 'text-anchor': 'middle', class: 'lab' }, x.a.common), svg('text', { x: R, y: 14, 'text-anchor': 'middle', class: 'lab' }, x.b.common));
+    const arrow = (x1: number, y1: number, x2: number, y2: number, dy: number, c: string): SVGElement =>
+      svg('path', { d: `M${String(x1)},${String(y1 + dy)} L${String(x2)},${String(y2 + dy)}`, stroke: c, 'stroke-width': 2, fill: 'none', 'marker-end': 'url(#readarrow)' });
+    s.append(arrow(L + 8, 40, R - 8, 40, -3, STAIN), arrow(R - 8, 40, L + 8, 40, 3, STAIN));       // 1 and A: each other's best
+    s.append(arrow(L + 8, 85, R - 8, 44, 0, MUTED));                                               // 2 picks A, but A picks 1
+    s.append(arrow(L + 8, 130, R - 8, 130, -3, STAIN), arrow(R - 8, 130, L + 8, 130, 3, STAIN));   // 3 and C
+    return el('figure', { class: 'readsketch' }, s, el('figcaption', { class: 'fine' },
+      'A sketch, not data: an arrow points to a gene\'s best-scoring partner. 1 and A choose each other, so do 3 and C: both pairs are matched. 2 chooses A, but A chooses 1, so 2 is left unmatched, and B has no partner.'));
+  }
+
+  show();
+  return () => { alive = false; };
+}
+
+const list = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1) ?? ''}`);

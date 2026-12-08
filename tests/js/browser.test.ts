@@ -377,6 +377,22 @@ test('every step of Meet the relatives, turned and clicked', async () => {
   assert.deepEqual(take(), []);
 });
 
+test('every step of How a genome is read, with its choices, drawn flat from the data', async () => {
+  for (let i = 1; i <= 5; i++) {
+    await go(`#/read?step=${String(i)}`);
+    assert.ok(await shows(/What you are looking at/), `step ${String(i)}: no text`);
+    assert.ok(Number(await page.run('document.querySelectorAll("#view .readfig svg, #view .readfig .aln").length')) > 0, `step ${String(i)}: nothing drawn`);
+    await pressButtons();
+  }
+  // a chromosome chosen, by click and by key; the toggles from the address
+  await go('#/read?step=1');
+  await page.run(`(() => { const g = document.querySelectorAll('#view .readfig .pick'); g[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.querySelectorAll('#view .readfig .pick')[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
+  assert.ok(await shows(/pages/), 'a chosen chromosome says how many pages it would fill');
+  for (const q of ['step=2&scale=same', 'step=3&genes=1', 'step=1&chr=1', 'step=9', 'step=x']) await go(`#/read?${q}`);
+  assert.deepEqual(take(), []);
+});
+
 test('every step of Compare two, turned and clicked, and the pair the other way round', async () => {
   for (let i = 1; i <= 4; i++) {   // steps count from 1
     await go(`#/compare?step=${String(i)}&a=bonobo&b=human`);

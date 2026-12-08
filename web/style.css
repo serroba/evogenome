@@ -249,3 +249,28 @@ canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2
 .partlist span { color: var(--muted); font-size: 14px; margin-right: 4px; }
 .partlist .chip { font-family: inherit; cursor: pointer; }
 @media (max-width: 760px) { .helixwrap.explorewrap { height: 62vh; } }
+
+/* How a genome is read: flat drawings of real data */
+.readfig { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.readsvg { display: block; width: 100%; height: auto; }
+.readsvg .lab { font-size: 12px; fill: var(--muted); }
+.readsvg.rods { max-width: 760px; }
+.readsvg .pick { cursor: pointer; }
+.readsvg .pick:hover rect, .readsvg .pick:focus-visible rect { fill: var(--stain); }
+.readsvg .pick:focus { outline: none; }
+.readnote { margin: 10px 0 0; min-height: 1.5em; }
+.readrows { display: grid; gap: 4px; }
+.readrow { display: grid; grid-template-columns: 11rem 1fr; gap: 16px; align-items: end; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.readrow .who strong { font-size: 16px; display: block; }
+.readrow .scroller { overflow-x: auto; }
+.readrow .readsvg.row { width: var(--w); max-width: none; height: 118px; }
+.legend { display: flex; gap: 6px 16px; flex-wrap: wrap; align-items: center; margin: 10px 0 0; font-size: 14px; color: var(--muted); max-width: none; }
+.swatchname { display: inline-flex; gap: 6px; align-items: center; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.readletters code { font-family: var(--mono); font-size: 13px; word-break: break-all; }
+.readletters .start { color: var(--A); }
+.readletters .stop { color: var(--T); }
+.readaln { font-family: var(--mono); font-size: 14px; overflow-x: auto; }
+.readaln .alnblock { margin-bottom: 10px; white-space: pre; }
+.readsketch { margin: 18px 0 0; max-width: 560px; }
+@media (max-width: 760px) { .readrow { grid-template-columns: 1fr; gap: 4px; } }
