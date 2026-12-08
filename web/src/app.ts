@@ -12,6 +12,7 @@ import { showExplore } from './explore.ts';
 import { showRelatives } from './relatives.ts';
 import { showCompare } from './compare.ts';
 import { showKin } from './kin.ts';
+import { showRead } from './read.ts';
 import { mountKaryotype } from './karyotype.ts';
 
 const view = byId('view'), crumbs = byId('crumbs'), source = byId('source'), search = byId('search');
@@ -23,11 +24,12 @@ function setCrumbs(parts: [string, string | null][], home = true): void {
     href ? el('a', { href }, text) : el('span', { 'aria-current': 'page' }, text),
   ]));
 }
-function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'home' | null): void {
+function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read' | 'home' | null): void {
   put(source, m
     === 'relatives' ? 'Archaic genomes: MPI-EVA (Prüfer et al. 2014, 2017; Meyer et al. 2012), compared with the human reference GRCh37. Dates and events in the family are published estimates (Prüfer et al. 2014; Meyer et al. 2016; Slon et al. 2018; Sümer et al. 2024), labelled as such, with wide margins. Chimpanzee chromosomes: UCSC alignment of panTro6 to hg19; the chromosome 2 join: GRCh38 (IJdo et al. 1991; Avarello et al. 1992). Prototype: text has not been reviewed by experts.'
     : m === 'journey' ? 'The letters at the last step are the start of the human HBB gene (NCBI RefSeq, assembly GRCh38, chromosome 11). Shapes are simplified models and sizes are typical textbook values. Prototype: text and models have not been reviewed by experts.'
     : m === 'kin' ? 'Archaic genomes: MPI-EVA (Prüfer et al. 2014, 2017; Meyer et al. 2012). Living people: 1000 Genomes Project phase 3 (2,504 people) and its strict accessibility mask. Chimpanzee: UCSC alignment of panTro6 to hg19. All compared on GRCh37 by this project; gene positions moved to GRCh38. Split dates are published estimates with wide margins. Prototype: text has not been reviewed by experts.'
+    : m === 'read' ? 'Genomes, gene lists and proteins: NCBI RefSeq. The genes were found and published by NCBI; this site reads their letters and checks the proteins. Matched genes: reciprocal best hits between the proteins of two genomes, computed by this project (Smith-Waterman alignment, BLOSUM62). Prototype: text has not been reviewed by experts.'
     : m === 'compare' ? 'Genomes and gene annotations: NCBI RefSeq. Matched genes: reciprocal best hits between the proteins of the two genomes, computed by this project (Smith-Waterman alignment, BLOSUM62). Cells are simplified models; sizes are typical textbook values. Prototype: text and models have not been reviewed by experts.'
     : m === 'home' ? 'Data: NCBI RefSeq reference genomes, Protein Data Bank structures 2HHB and 2HBS, and MPI-EVA archaic genomes. Prototype: text and examples have not been reviewed by experts.'
     : m ? `Data: ${m.source}, ${m.scientific}, assembly ${m.assembly} (${m.accession}). Prototype: text and examples have not been reviewed by experts.`
@@ -40,15 +42,18 @@ const CHAPTERS: Chapter[] = [
   { route: 'cell', title: 'Inside a cell', steps: 11,
     text: 'Zoom from one cheek cell down to the letters of your DNA. Then watch those letters build a protein, and see how changing one letter causes sickle-cell disease.',
     note: 'Start here if biology is new to you.' },
+  { route: 'read', title: 'How a genome is read', steps: 5,
+    text: 'What a chromosome is, and its shape in a bacterium, a plant, an insect and you. How scientists find the genes among the letters, why many genes come in pieces, and how the same gene is recognised in two species.',
+    note: 'Uses the words from the first chapter.' },
   { route: 'relatives', title: 'Meet the relatives', steps: 14,
     text: 'Neandertals and Denisovans: how we know they were human, how close their DNA is to yours, and which genes were different.',
-    note: 'Uses the words from the first chapter.' },
+    note: 'Best after "How a genome is read".' },
   { route: 'kin', title: 'Three kinds of human', steps: 5,
     text: 'You, a Neandertal and a Denisovan, letter by letter. Which changes all three share, which only one of them has, how alike they are, and where the Neandertal DNA in living people sits.',
     note: 'Best after "Meet the relatives".' },
   { route: 'compare', title: 'Compare two', steps: 4,
     text: 'Any two living things side by side: a bacterium, yeast, a plant, four insects, a spider, a bonobo and you. Compare their cells, their chromosomes, the genes they share, and one protein building block by building block.',
-    note: 'Uses the words from the first chapter.' },
+    note: 'Best after "How a genome is read".' },
   { route: 'genomes', title: 'Real genomes', steps: null,
     text: null,
     note: 'Explore freely: zoom along any chromosome and read any gene.' },
@@ -61,7 +66,7 @@ async function showHome(): Promise<void> {
   put(view,
     el('section', { class: 'intro home' },
       el('h1', {}, 'The DNA that makes you, and where it came from'),
-      el('p', {}, 'Five ways in. Each chapter uses what the one before it taught, so if this is new to you, go in order.')),
+      el('p', {}, 'Six ways in. Each chapter uses what the one before it taught, so if this is new to you, go in order.')),
     el('ol', { class: 'chapterlist' }, CHAPTERS.map((c, i) => {
       const was = recall(c.route);
       const resume = was !== null && was.step > 1 && was.step <= was.of;
@@ -194,7 +199,7 @@ async function route(): Promise<void> {
   leave?.(); leave = null;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('#chapters a')) {
     const first = parts[0];
-    const on = a.dataset['route'] === (first === 'genomes' || (first && !['cell', 'relatives', 'kin', 'compare'].includes(first)) ? 'genomes' : first);
+    const on = a.dataset['route'] === (first === 'genomes' || (first && !['cell', 'read', 'relatives', 'kin', 'compare'].includes(first)) ? 'genomes' : first);
     a.toggleAttribute('aria-current', on); if (on) a.setAttribute('aria-current', 'page');
   }
   view.classList.add('loading');
@@ -205,6 +210,7 @@ async function route(): Promise<void> {
     if (first === undefined) await showHome();
     else if (first === 'cell') { setCrumbs([], false); setSource('journey'); search.hidden = true; const side = q.get('path'); leave = side === 'mito' ? showMito(view, q) : side === 'explore' ? showExplore(view, q) : showJourney(view, q); }
     else if (first === 'genomes') await showOrganisms();
+    else if (first === 'read') { setCrumbs([], false); setSource('read'); search.hidden = true; leave = showRead(view, q); }
     else if (first === 'kin') { setCrumbs([], false); setSource('kin'); search.hidden = true; leave = showKin(view, q); }
     else if (first === 'compare') { setCrumbs([], false); setSource('compare'); search.hidden = true; leave = showCompare(view, q); }
     else if (first === 'relatives') { setCrumbs([], false); setSource('relatives'); search.hidden = true; leave = showRelatives(view, new URLSearchParams(query)); }
