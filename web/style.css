@@ -95,6 +95,27 @@ canvas.track { display: block; width: 100%; height: 380px; background: var(--sur
 .guide dt { font-weight: 600; }
 .guide dd { margin: 0; }
 @media (max-width: 760px) { .guide dl { grid-template-columns: 1fr; gap: 0; } .guide dd { margin-bottom: 8px; } }
+
+/* ---------- the shared teaching parts (teach.ts) ---------- */
+.guide .lead { font-size: 18px; max-width: 46rem; margin: 0 0 12px; }
+.deeper { max-width: 60rem; margin: 4px 0 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+.deeper summary { cursor: pointer; font-weight: 600; color: var(--stain); width: max-content; }
+.deeper > div { padding: 6px 0 0 calc(12rem + 16px); }
+@media (max-width: 760px) { .deeper > div { padding-left: 0; } }
+/* a word that explains itself: reads as text, with a dotted underline that says "tap me" */
+button.term { border: 0; background: none; padding: 0; border-radius: 0; color: inherit; font: inherit; cursor: help;
+  text-decoration: underline dotted var(--stain); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+button.term:hover { color: var(--stain); }
+.wordtip { position: fixed; inset: auto; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--ink); box-shadow: 0 6px 24px rgb(0 0 0 / 0.15); font-size: 15px; }
+.wordtip b { display: block; margin-bottom: 4px; }
+.wordtip p { margin: 0 0 6px; }
+.wordtip p:last-child { margin: 0; }
+.guess .q { margin: 0 0 6px; }
+.guess button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.guess button.right { background: #e3f3ea; }
+.guess button.right::after { content: " ✓"; color: var(--A); }
+.recap ul { margin: 0 0 12px; padding-left: 20px; }
 .genecard { margin-top: 16px; padding: 16px 20px; background: var(--surface); border-left: 4px solid var(--stain); border-radius: 0 8px 8px 0; }
 .genecard p:last-child { margin: 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .go { display: inline-block; padding: 6px 14px; background: var(--stain); color: #fff; border-radius: 6px; text-decoration: none; font-weight: 600; }

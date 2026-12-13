@@ -4,6 +4,7 @@
 // Logic and teaching text for the groups are in kinship.ts. Hand-written teaching text: NOT yet reviewed by a biologist.
 import * as data from './data.ts';
 import { threeSchema, type Three, type ThreeGene, type ThreeSite } from './schemas.ts';
+import { guide, plain } from './teach.ts';
 import { el, put, fmt, bp, link, remember, hex } from './ui.ts';
 import { createStage, perspective, type DrawOptions } from './gl.ts';
 
@@ -113,14 +114,11 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
       step === 3 && chrom !== null ? btn('All chromosomes', 'Show every chromosome again', () => { chrom = null; showStep(); dirty = true; }) : null,
       step === 4 ? [btn('+', 'Zoom in (+)', () => { zoom(0.6); }), btn('−', 'Zoom out (-)', () => { zoom(1 / 0.6); })] : null);
     const t = text();
-    canvas.setAttribute('aria-label', `3D model, step ${step + 1} of ${STEPS.length}: ${STEPS[step] ?? ''}. ${t.see}`);
+    canvas.setAttribute('aria-label', `3D model, step ${step + 1} of ${STEPS.length}: ${STEPS[step] ?? ''}. ${plain(t.see)}`);
     put(panel,
       el('p', { class: 'count' }, `Step ${step + 1} of ${STEPS.length}`),
       el('h2', {}, STEPS[step]),
-      el('div', { class: 'guide' }, el('dl', {},
-        el('dt', {}, 'What you are looking at'), el('dd', {}, t.see),
-        el('dt', {}, 'Why it is drawn this way'), el('dd', {}, t.why),
-        el('dt', {}, 'Try this'), el('dd', {}, t.try))),
+      guide({ ...t, whyTitle: 'Why it is drawn this way' }),
       extra());
   }
 

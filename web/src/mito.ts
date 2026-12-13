@@ -3,6 +3,7 @@
 // The genes are real: the human mitochondrial genome in the reference (NCBI RefSeq NC_012920, chromosome MT).
 // The mitochondrion is the textbook shape, simplified to dots, discs and rods; sizes are typical values.
 // Hand-written teaching text: NOT yet reviewed by a teacher or a biologist.
+import { guide, plain, recap } from './teach.ts';
 import { el, put, hex } from './ui.ts';
 import { createStage, perspective, type DrawOptions, type Stage } from './gl.ts';
 import * as data from './data.ts';
@@ -154,7 +155,7 @@ export function showMito(view: HTMLElement, params: URLSearchParams): (() => voi
     stop = i;
     const s = nth(STOPS, i), lastStop = i === STOPS.length - 1;
     history.replaceState(null, '', `#/cell?path=mito&stop=${String(i + 1)}`);
-    canvas.setAttribute('aria-label', `3D model, side path step ${String(i + 1)} of ${String(STOPS.length)}: ${s.name}. ${s.see}`);
+    canvas.setAttribute('aria-label', `3D model, side path step ${String(i + 1)} of ${String(STOPS.length)}: ${s.name}. ${plain(s.see)}`);
     const proteins = genes.filter((g) => g.b === 'protein_coding');
     const tryThis = i === ZOOM
       ? el('span', {}, proteins.length > 0 ? ['Each purple stretch spells one protein the mitochondrion needs to make energy. Open one to read it: ', proteins.map(geneLink)] : 'The genes are still loading.')
@@ -163,24 +164,20 @@ export function showMito(view: HTMLElement, params: URLSearchParams): (() => voi
     put(panel,
       el('p', { class: 'count' }, `Side path, step ${String(i + 1)} of ${String(STOPS.length)}`),
       el('h2', {}, s.name),
-      el('div', { class: 'guide' }, el('dl', {},
-        el('dt', {}, 'What you are looking at'), el('dd', {}, s.see),
-        el('dt', {}, 'Why it is drawn this way'), el('dd', {}, s.why),
-        el('dt', {}, 'Try this'), el('dd', {}, tryThis))),
+      guide({ see: s.see, why: s.why, whyTitle: 'Why it is drawn this way', try: tryThis }),
       lastStop ? onward() : null);
     put(nav,
       i > 0 ? btn('Back', `Back to: ${nth(STOPS, i - 1).name}`, () => { goTo(i - 1); }) : el('a', { href: '#/cell?stop=1', title: 'Back to the main path' }, 'Main path'),
       lastStop ? null : el('button', { type: 'button', class: 'go', onclick: () => { goTo(i + 1); } }, `Next: ${nth(STOPS, i + 1).name}`));
   }
   function onward(): HTMLElement {
-    return el('div', { class: 'genecard onward' },
-      el('h3', {}, 'Two genomes in every cell'),
-      el('p', {}, 'Your cells carry two sets of instructions: the 46 threads in the nucleus, from both parents, and these small rings in the power stations, from your mother. '
-        + 'The ring is in the real genomes too, as the smallest piece of the human genome.'),
-      el('p', {},
-        el('a', { class: 'go', href: '#/human/MT' }, 'Explore the ring\'s letters and genes'),
-        el('a', { href: '#/cell?stop=2' }, 'Back to the main path: into the nucleus'),
-        el('a', { href: '#/ecoli' }, 'A bacterium\'s ring, for comparison')));
+    return recap('Two genomes in every cell', [
+      'Your cells carry two sets of instructions: the 46 threads in the nucleus, from both parents, and these small rings in the power stations, from your mother. '
+        + 'The ring is in the real genomes too, as the smallest piece of the human genome.'], [
+      { href: '#/human/MT', label: 'Explore the ring\'s letters and genes' },
+      { href: '#/cell?stop=2', label: 'Back to the main path: into the nucleus' },
+      { href: '#/ecoli', label: 'A bacterium\'s ring, for comparison' },
+    ]);
   }
 
   // the camera follows the zoom: from the cell's middle to the power station, then to one clump of its DNA

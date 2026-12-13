@@ -1,6 +1,7 @@
 // Meet the relatives: Neandertals and Denisovans, from the family tree down to single letters.
 // Measured numbers come from the archaic genomes themselves (build/v0/archaic). Published numbers are labelled as such.
 // Hand-written teaching text: NOT yet reviewed by a teacher or a biologist.
+import { guide, rich, plain } from './teach.ts';
 import { el, put, fmt, remember, hex, type Child } from './ui.ts';
 import * as data from './data.ts';
 import type { ArchaicGene, Coding } from './data.ts';
@@ -121,7 +122,7 @@ const STEPS: readonly Step[] = [
       + 'The dates are published estimates with wide margins.',
     try: 'Drag to turn the tree back towards you, and watch it become tubes again.' },
   { kind: 'count', name: 'One pair short', sub: 'guess first',
-    see: 'Your chromosomes: 23 pairs, drawn to scale from the human reference genome. They are numbered roughly from longest to shortest, with the X last. Chimpanzees, gorillas and orangutans each have 24 pairs. The empty place on the right is their extra pair.',
+    see: 'Your chromosomes: 23 pairs, drawn to scale from the human [[reference genome]]. They are numbered roughly from longest to shortest, with the X last. Chimpanzees, gorillas and orangutans each have 24 pairs. The empty place on the right is their extra pair.',
     whyTitle: 'Make a guess',
     why: 'If chimpanzees and humans come from one ancestor, the number of pairs must have changed on one side. You do not have to believe that to test it. '
       + 'Each explanation predicts something different that we can look for in the DNA. Before you look, pick the one you expect.',
@@ -350,7 +351,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
     history.replaceState(null, '', `#/relatives?step=${i + 1}${extraParams}`);
     remember('relatives', i, STEPS.length, s.name);
     pin.style.top = `${(i / (STEPS.length - 1)) * 100}%`;
-    canvas.setAttribute('aria-label', `3D model, step ${i + 1} of ${STEPS.length}: ${s.name}. ${s.see}`);
+    canvas.setAttribute('aria-label', `3D model, step ${i + 1} of ${STEPS.length}: ${s.name}. ${plain(s.see)}`);
     let extra: Child = null, why: string = s.why;
     if (s.kind === 'wall') {
       const counts = el('p', { class: 'hint', 'aria-live': 'polite' });
@@ -417,10 +418,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
     put(panel,
       el('p', { class: 'count' }, `Step ${i + 1} of ${STEPS.length}`),
       el('h2', {}, s.kind === 'gene' ? geneNow().title : s.name),
-      el('div', { class: 'guide' }, el('dl', {},
-        el('dt', {}, 'What you are looking at'), el('dd', {}, s.see),
-        el('dt', {}, s.whyTitle ?? (s.kind === 'time' ? 'How we know' : 'Why it is drawn this way')), el('dd', {}, why),
-        el('dt', {}, 'Try this'), el('dd', {}, s.try, extra))),
+      guide({ see: s.see, why, whyTitle: s.whyTitle ?? (s.kind === 'time' ? 'How we know' : 'Why it is drawn this way'), try: [rich(s.try), extra] }),
       i === STEPS.length - 1 ? el('div', { class: 'genecard onward' },
         el('h3', {}, 'Where the data comes from'),
         el('p', {}, 'Neandertal and Denisovan genotypes: Max Planck Institute for Evolutionary Anthropology (Prüfer et al. 2014 and 2017; Meyer et al. 2012), compared against the human reference genome GRCh37. '
