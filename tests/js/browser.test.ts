@@ -433,6 +433,29 @@ test('every step of How a genome is read, with its choices, drawn flat from the 
   assert.deepEqual(take(), []);
 });
 
+test('every step of How DNA changes: a new letter, two parents, the shuffle, pieces, the clock', async () => {
+  for (let i = 1; i <= 5; i++) {
+    await go(`#/change?step=${String(i)}`);
+    assert.ok(await shows(/What you are looking at/), `step ${String(i)}: no text`);
+    assert.ok(Number(await page.run('document.querySelectorAll("#view .readfig svg, #view .readfig .copyrow").length')) > 0, `step ${String(i)}: nothing drawn`);
+    await pressButtons();
+  }
+  await go('#/change?step=1');   // the child's copy has one new letter
+  assert.equal(await page.run('document.querySelectorAll("#view .copyrow .new").length'), 1);
+  await go('#/change?step=3');   // another child: a different shuffle, and its number in the address
+  const firstChild = String(await page.run(`document.querySelector('#view svg.family')?.getAttribute('aria-label')`));
+  await page.run(`[...document.querySelectorAll('#view button')].find((b) => b.textContent === 'Another child').click()`);
+  await ready();
+  assert.match(String(await page.run('location.hash')), /child=2/);
+  assert.notEqual(String(await page.run(`document.querySelector('#view svg.family')?.getAttribute('aria-label')`)), firstChild);
+  await go('#/change?step=4&gen=1700');   // many generations: many short pieces
+  assert.match(String(await page.run(`document.querySelector('#view svg.family')?.getAttribute('aria-label')`)), /1,700 generations: \d{2,} pieces/);
+  await go('#/change?step=5');
+  assert.ok(Number(await page.run('document.querySelectorAll("#view .recap a").length')) >= 1, 'no way on at the end');
+  for (const q of ['step=3&child=x', 'step=4&gen=5', 'step=9', 'step=x']) await go(`#/change?${q}`);
+  assert.deepEqual(take(), []);
+});
+
 test('every step of Compare two, turned and clicked, and the pair the other way round', async () => {
   for (let i = 1; i <= 4; i++) {   // steps count from 1
     await go(`#/compare?step=${String(i)}&a=bonobo&b=human`);
