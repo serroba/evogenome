@@ -312,6 +312,30 @@ test('every step of Inside a cell, turned, zoomed and played', async () => {
   assert.deepEqual(take(), []);
 });
 
+test('the teaching parts: a word that explains itself, a guess, a recap', async () => {
+  await go('#/cell?stop=7');
+  const tip = `(() => { const t = document.getElementById('wordtip'); return t && t.matches(':popover-open') ? t.textContent : null; })()`;
+  const word = (w: string): string => `[...document.querySelectorAll('#view button.term')].find((b) => b.textContent === ${JSON.stringify(w)})`;
+  assert.equal(await page.run(`${word('gene')}?.getAttribute('aria-expanded')`), 'false');
+  await page.run(`${word('gene')}.click()`);
+  assert.match(String(await page.run(tip)), /^Gene.*stretch of DNA letters/);
+  assert.equal(await page.run(`${word('gene')}.getAttribute('aria-expanded')`), 'true');
+  await page.run(`${word('gene')}.click()`);   // the same word again closes it
+  assert.equal(await page.run(tip), null);
+  assert.equal(await page.run(`${word('gene')}.getAttribute('aria-expanded')`), 'false');
+  await page.run(`${word('gene')}.click()`);
+  await key('Escape');                             // and so does Escape
+  assert.equal(await page.run(tip), null);
+  await go('#/cell?stop=9');                       // a guess: the right answer is marked once any is picked
+  await page.run(`[...document.querySelectorAll('#view .guess button')].find((b) => b.textContent === '147').click()`);
+  assert.ok(await shows(/one letter for each block/));
+  assert.equal(await page.run(`[...document.querySelectorAll('#view .guess button.right')].map((b) => b.textContent).join()`), '441');
+  assert.equal(await page.run(`document.querySelector('#view .guess button[aria-pressed="true"]').textContent`), '147');
+  await go('#/cell?stop=11');
+  assert.ok(Number(await page.run(`document.querySelectorAll('#view .recap a').length`)) >= 2, 'no way on at the end of the chapter');
+  assert.deepEqual(take(), []);
+});
+
 test('the side path into a power station: every step, turned and zoomed', async () => {
   await go('#/cell?stop=1');
   await page.run(`document.querySelector('.sidepath a').click()`);

@@ -6,6 +6,7 @@
 import * as data from './data.ts';
 import type { Chromosome, Coding, CompareIndex, Gene, Match, Meta, Organism } from './data.ts';
 import { compareIndexSchema, comparePairSchema } from './schemas.ts';
+import { guide } from './teach.ts';
 import { el, put, fmt, bp, link, remember } from './ui.ts';
 import { align } from './align.ts';
 import { columns, orient, pickMatch, type Column } from './comparing.ts';
@@ -135,10 +136,7 @@ export function showRead(view: HTMLElement, params: URLSearchParams): () => void
     put(panel,
       el('p', { class: 'count' }, `Step ${step + 1} of ${STEPS.length}`),
       el('h2', {}, STEPS[step]),
-      t ? el('div', { class: 'guide' }, el('dl', {},
-        el('dt', {}, 'What you are looking at'), el('dd', {}, t.see),
-        el('dt', {}, 'Why it matters'), el('dd', {}, t.why),
-        el('dt', {}, 'Try this'), el('dd', {}, t.try))) : el('p', { class: 'warn' }, 'The data this step needs is not available. Check that the data folder is complete.'));
+      t ? guide(t) : el('p', { class: 'warn' }, 'The data this step needs is not available. Check that the data folder is complete.'));
   }
 
   // ----- step 1: one long molecule -----
@@ -171,7 +169,7 @@ export function showRead(view: HTMLElement, params: URLSearchParams): () => void
         + 'Each chromosome is one single molecule of DNA: two strands of letters, paired along their whole length, unbroken from one end to the other. In the cell it is wound on spools and folded, as in the first chapter, so that it fits inside the nucleus.',
       why: (isHuman ? 'Your cells carry two of each chromosome, one set from your mother and one from your father; the exception is the pair that sets sex: two X chromosomes, or an X and a Y. The genome file, like this drawing, lists one of each. ' : '')
         + 'A genome split into chromosomes is copied and shared out one chromosome at a time when a cell divides. '
-        + (nuclear.some((p) => p.cen !== null) ? 'The narrow waist is the centromere, where the two copies made before a cell divides are held together. ' : '')
+        + (nuclear.some((p) => p.cen !== null) ? 'The narrow waist is the [[centromere]], where the two copies made before a cell divides are held together. ' : '')
         + 'Every other chapter uses these names: a place in the genome is a chromosome and a letter number along it.',
       try: 'Choose a chromosome to see how many letters and genes it holds, and how many pages it would fill as a book. Then zoom along it.',
     };
@@ -324,7 +322,7 @@ export function showRead(view: HTMLElement, params: URLSearchParams): () => void
     const share = Math.round((100 * coding) / len);
     return {
       see: `The human ${x.gene.n} gene${x.gene.d ? ` (${x.gene.d})` : ''}, ${x.gene.n === 'HBB' ? 'the gene changed in sickle-cell disease, ' : ''}drawn from start to end the way the cell reads it: ${fmt(len)} letters. `
-        + `It is in ${plural(exons.length, 'piece')} (exons) with ${plural(introns.length, 'gap')} (introns) between them. Only ${fmt(coding)} letters, ${String(share)}%, spell the protein: the tall blocks.`,
+        + `It is in ${plural(exons.length, 'piece')} ([[exon|exons]]) with ${plural(introns.length, 'gap')} ([[intron|introns]]) between them. Only ${fmt(coding)} letters, ${String(share)}%, spell the protein: the tall blocks.`,
       why: 'In bacteria a gene is usually one unbroken stretch, so looking for long runs without a stop finds it well. In plants, fungi and animals most genes come in pieces: the whole stretch is copied, then the introns are cut out and the exons joined, and only then is the copy read in threes. '
         + 'The run from start to stop crosses the joins, so in the chromosome itself it is broken by stops that sit in the introns. That is why gene lists for these genomes depend on copies read from living cells: a copy that has already been cut shows exactly where the joins are.',
       try: `Hover a piece for its length. Then follow the link under the picture to read ${x.gene.n} letter by letter, and change one letter yourself.`,

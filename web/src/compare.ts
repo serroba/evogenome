@@ -6,6 +6,7 @@
 import * as data from './data.ts';
 import type { Gene, Match, Meta, Organism } from './data.ts';
 import { comparePairSchema } from './schemas.ts';
+import { guide, plain } from './teach.ts';
 import { el, put, fmt, bp, link, remember, hex } from './ui.ts';
 import { createStage, perspective, type DrawOptions, type Stage } from './gl.ts';
 import { align, type Alignment } from './align.ts';
@@ -103,7 +104,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
   const where = el('p', { class: 'where', 'aria-live': 'polite' });
   const pickers = el('div', { class: 'pickers' }), tabs = el('ol', { class: 'steptabs' });
   const panel = el('section', { class: 'step', 'aria-live': 'polite' }), nav = el('span', { class: 'stepnav' }), tools = el('span', { class: 'stepnav' });
-  const guide = el('div', { class: 'guide' }), card = el('div', { class: 'genecard', hidden: true });
+  const guideBox = el('div', { class: 'guide' }), card = el('div', { class: 'genecard', hidden: true });
   const diffSay = el('p', { class: 'fine', 'aria-live': 'polite' });   // which difference is on screen
   const anySay = el('span', { class: 'fine', 'aria-live': 'polite' });  // where "Next difference" went, along the whole genome
   const btn = (name: string, title: string, fn: () => void, cls = ''): HTMLButtonElement => el('button', { type: 'button', title, class: cls, onclick: fn }, name);
@@ -299,7 +300,7 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
     shownLevel = null;
     put(panel,
       el('p', { class: 'count' }, `Step ${step + 1} of ${STEPS.length}`),
-      el('h2', {}, STEPS[step]), guide, step === 2 ? card : null, extra(A, B));
+      el('h2', {}, STEPS[step]), guideBox, step === 2 ? card : null, extra(A, B));
     card.hidden = step !== 2 || chosen === null;
     showGuide();
   }
@@ -307,11 +308,8 @@ export function showCompare(view: HTMLElement, params: URLSearchParams): () => v
   function showGuide(): void {
     if (!A || !B) return;
     const t = step === 2 ? depthText() : text(A, B);
-    canvas.setAttribute('aria-label', `3D model, step ${step + 1} of ${STEPS.length}: ${STEPS[step] ?? ''}. ${t.see}`);
-    put(guide, el('dl', {},
-      el('dt', {}, 'What you are looking at'), el('dd', {}, t.see),
-      el('dt', {}, 'Why it is drawn this way'), el('dd', {}, t.why),
-      el('dt', {}, 'Try this'), el('dd', {}, t.try)));
+    canvas.setAttribute('aria-label', `3D model, step ${step + 1} of ${STEPS.length}: ${STEPS[step] ?? ''}. ${plain(t.see)}`);
+    put(guideBox, guide({ ...t, whyTitle: 'Why it is drawn this way' }));
   }
   function depthText(): { see: string; why: string; try: string } {
     const [see, why, tr] = (same ? SAME_DEPTH : DEPTH)[shownLevel ?? 'genomes'];

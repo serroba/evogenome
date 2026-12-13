@@ -2,6 +2,7 @@
 // Everything is drawn by our own renderer. Sizes are typical textbook values; shapes are simplified models.
 // The letters at the bottom are real: the first 60 of the human gene HBB (GRCh38, chromosome 11, 5,226,961 to 5,227,021, reverse strand).
 // Hand-written teaching text: NOT yet reviewed by a teacher or a biologist.
+import { guide, guess, recap, plain } from './teach.ts';
 import { el, put, fmt, remember, hex } from './ui.ts';
 import { createStage, perspective, type DrawOptions, type Stage } from './gl.ts';
 import { codonTable, AMINO, type Group } from './genetics.ts';
@@ -40,7 +41,7 @@ const STOPS: readonly Stop[] = [
     why: 'Nearly every cell in your body has a nucleus like this one, and each holds a complete copy of your instructions. The thread is what the instructions are written on.',
     try: 'Zoom into the tangle and follow the dark purple thread.' },
   { w: 2000, name: '46 threads', size: '2 metres of thread in all',
-    see: 'There are 46 separate threads in here, called chromosomes: 23 from your mother and 23 from your father. One is drawn darker: chromosome 11.',
+    see: 'There are 46 separate threads in here, called [[chromosome|chromosomes]]: 23 from your mother and 23 from your father. One is drawn darker: chromosome 11.',
     why: 'Chromosomes are often drawn as X shapes. They only look like that for a short time, while a cell divides. The rest of the time they are loose threads, each keeping to its own patch. The number and the sizes here are real. The exact paths are invented, and the threads are drawn thicker and far less tangled than they are.',
     try: 'Laid end to end, the thread in this one nucleus would be about 2 metres long. Zoom in on the dark one to see how it fits.' },
   { w: 240, name: 'Beads on a string', size: 'a bead: 11 millionths of a mm',
@@ -56,18 +57,18 @@ const STOPS: readonly Stop[] = [
     why: 'This shape is the double helix. The proportions are real: one full turn every ten and a half rungs. Every rail segment is simplified to one bead. Look at the colours of the half-rungs: there are only four.',
     try: 'Drag to roll the ladder. Then zoom in once more: it will untwist so you can read it.' },
   { w: 6, name: 'Four letters, always in pairs', size: 'a letter: 0.3 millionths of a mm',
-    see: 'Each half-rung is one of four chemical building blocks, written as the letters A, T, C and G. The top row is real: these are the first letters of a human gene called HBB, on chromosome 11.',
+    see: 'Each half-rung is one of four chemical building blocks, written as the letters A, T, C and G. The top row is real: these are the first letters of a human [[gene]] called HBB, on chromosome 11.',
     why: 'The cell never irons its DNA flat like this. We do it so the letters can be read in order. Every other picture on this site, from genes to whole chromosomes, is a summary of rows like this one.',
     try: null },
   // From here the zoom stops and the letters start working. These steps play out on their own.
   { w: 6, name: 'A copy is made', size: 'the letters at work', play: true,
-    see: 'The ladder opens up at the start of the gene. New letters line up against the bottom row, one at a time, and join into a single strand with a purple backbone. This copy is called RNA.',
+    see: 'The ladder opens up at the start of the gene. New letters line up against the bottom row, one at a time, and join into a single strand with a purple backbone. This copy is called [[rna|RNA]].',
     why: 'DNA stays safe inside the nucleus; the cell sends out copies instead, the way you would photocopy a page rather than lend out the only book. '
       + 'Because the copy pairs with the bottom row, it spells the same as the top row, with one difference: RNA uses the letter U where DNA has T. '
       + 'Only the first 21 letters are shown being copied. A real copy covers the whole gene and floats away.',
     try: 'Compare the copy with the top row of the DNA. Which letter changed?' },
   { w: 6, name: 'Read in threes', size: '3 letters name 1 building block', play: true, quiz: true,
-    see: 'The copy is read three letters at a time. Each group of three names one building block, called an amino acid, and the blocks join in order into a chain. The first group, AUG, means start.',
+    see: 'The copy is read three letters at a time. Each group of three names one building block, called an [[amino acid]], and the blocks join in order into a chain. The first group, AUG, means start.',
     why: 'Four letters in groups of three give 64 possible groups, but there are only 20 kinds of building block, so several groups name the same one, and three groups mean stop. '
       + 'The colours sort the blocks by how they behave in water, which later decides how the chain folds: orange ones avoid water, green ones mix with it, blue and red ones carry an electric charge, and grey ones have unusual shapes. The names are shortened: Met is methionine, Glu is glutamic acid. '
       + 'In a cell the reading is done by a machine called a ribosome, left out here.',
@@ -292,14 +293,11 @@ export function showJourney(view: HTMLElement, params: URLSearchParams): (() => 
     const s = nth(STOPS, i), lastStop = i === STOPS.length - 1;
     history.replaceState(null, '', `#/cell?stop=${i + 1}`);
     remember('cell', i, STOPS.length, s.name);
-    canvas.setAttribute('aria-label', `3D model, step ${i + 1} of ${STOPS.length}: ${s.name}. ${s.see}`);
+    canvas.setAttribute('aria-label', `3D model, step ${i + 1} of ${STOPS.length}: ${s.name}. ${plain(s.see)}`);
     put(panel,
       el('p', { class: 'count' }, `Step ${i + 1} of ${STOPS.length}`),
       el('h2', {}, s.name),
-      el('div', { class: 'guide' }, el('dl', {},
-        el('dt', {}, 'What you are looking at'), el('dd', {}, s.see),
-        el('dt', {}, 'Why it is drawn this way'), el('dd', {}, s.why),
-        el('dt', {}, 'Try this'), el('dd', {}, s.quiz === true ? quiz() : s.try ?? game()))),
+      guide({ see: s.see, why: s.why, whyTitle: 'Why it is drawn this way', try: s.quiz === true ? quiz() : s.try ?? game() }),
       i === 0 ? el('p', { class: 'sidepath' }, el('a', { class: 'go', href: '#/cell?path=mito&stop=2' }, 'Side path: zoom into a power station and its own DNA'),
         el('a', { href: '#/cell?path=explore' }, 'Or explore the whole cell freely: fly to any part of it')) : null,
       lastStop ? onward() : null);
@@ -331,28 +329,21 @@ export function showJourney(view: HTMLElement, params: URLSearchParams): (() => 
     return box;
   }
   function quiz(): HTMLElement {
-    const box = el('div'), say = el('p', { class: 'hint', 'aria-live': 'polite' });
-    const answers: [string, string][] = [
-      ['147', 'That would be one letter for each block. Count the letters under one bead in the picture.'],
-      ['441', 'Yes: three letters for each of the 147 blocks. Add one more group of three that means stop, and you get 444, exactly the length of the part of HBB that spells the protein.'],
-      ['1,470', 'Too many. Count the letters under one bead in the picture.'],
-    ];
-    put(box,
-      el('p', {}, 'The chain this gene spells has 147 building blocks. How many letters does it take to spell them?'),
-      el('p', { class: 'pairbuttons' }, answers.map(([k, answer]) => el('button', { type: 'button', onclick: () => { say.textContent = answer; } }, k))),
-      say);
-    return box;
+    return guess('The chain this gene spells has 147 building blocks. How many letters does it take to spell them?', [
+      { label: '147', reply: 'That would be one letter for each block. Count the letters under one bead in the picture.' },
+      { label: '441', right: true, reply: 'Yes: three letters for each of the 147 blocks. Add one more group of three that means stop, and you get 444, exactly the length of the part of HBB that spells the protein.' },
+      { label: '1,470', reply: 'Too many. Count the letters under one bead in the picture.' },
+    ]);
   }
   function onward(): HTMLElement {
-    return el('div', { class: 'genecard onward' },
-      el('h3', {}, 'From a cheek cell to one letter'),
-      el('p', {}, 'You have followed the whole path: a cell, its nucleus, a chromosome, the DNA, its letters, the copy, the chain and the folded protein, and seen how changing one letter changes a life. '
-        + 'Everything from here on is the real genome. In the gene reader you can make the same change yourself, letter by letter, and try others.'),
-      el('p', {},
-        el('a', { class: 'go', href: '#/human/11/gene/HBB' }, 'Read the HBB gene yourself'),
-        el('a', { href: '#/human/11?s=5226950&e=5227030' }, 'See these letters in place on chromosome 11'),
-        el('a', { href: '#/relatives' }, 'Meet the relatives: Neandertals and Denisovans'),
-        el('a', { href: '#/genomes' }, 'Compare with other living things')));
+    return recap('From a cheek cell to one letter', [
+      'You have followed the whole path: a cell, its nucleus, a chromosome, the DNA, its letters, the copy, the chain and the folded protein, and seen how changing one letter changes a life. '
+        + 'Everything from here on is the real genome. In the gene reader you can make the same change yourself, letter by letter, and try others.'], [
+      { href: '#/human/11/gene/HBB', label: 'Read the HBB gene yourself' },
+      { href: '#/human/11?s=5226950&e=5227030', label: 'See these letters in place on chromosome 11' },
+      { href: '#/relatives', label: 'Meet the relatives: Neandertals and Denisovans' },
+      { href: '#/genomes', label: 'Compare with other living things' },
+    ]);
   }
 
   function frame(now: number): void {
