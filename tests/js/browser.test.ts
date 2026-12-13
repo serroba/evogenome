@@ -402,18 +402,34 @@ test('every step of Meet the relatives, turned and clicked', async () => {
 });
 
 test('every step of How a genome is read, with its choices, drawn flat from the data', async () => {
-  for (let i = 1; i <= 5; i++) {
+  for (let i = 1; i <= 8; i++) {
     await go(`#/read?step=${String(i)}`);
     assert.ok(await shows(/What you are looking at/), `step ${String(i)}: no text`);
-    assert.ok(Number(await page.run('document.querySelectorAll("#view .readfig svg, #view .readfig .aln").length')) > 0, `step ${String(i)}: nothing drawn`);
+    assert.ok(Number(await page.run('document.querySelectorAll("#view .readfig svg, #view .readfig .aln, #view .readfig .readpieces, #view .readfig .toyrow").length')) > 0, `step ${String(i)}: nothing drawn`);
     await pressButtons();
   }
+  // the pieces: muddled, then put in order under the letters they spell
+  await go('#/read?step=2');
+  assert.equal(await page.run('document.querySelectorAll("#view .readpiece.whole").length'), 0);
+  await page.run(`[...document.querySelectorAll('#view button')].find((b) => b.textContent === 'Put them in order').click()`);
+  await ready();
+  assert.match(String(await page.run('location.hash')), /put=1/);
+  assert.equal(await page.run('document.querySelectorAll("#view .readpiece.whole").length'), 1);
+  // fifteen letters cut three ways: by the buttons, and by answering the guess
+  await go('#/read?step=5');
+  assert.equal(await page.run('document.querySelectorAll("#view .toythree").length'), 0, 'not cut until asked');
+  await page.run(`[...document.querySelectorAll('#view .guess button')].find((b) => b.textContent === 'From letter 2').click()`);
+  assert.equal(await page.run(`[...document.querySelectorAll('#view .toythree b')].map((b) => b.textContent).join(' ')`), 'C ATG AAA CCC TAG TT');
+  assert.match(String(await page.run('location.hash')), /cut=2/);
+  await page.run(`[...document.querySelectorAll('#view .stepnav button')].find((b) => b.textContent === 'From letter 3').click()`);
+  await ready();
+  assert.match(String(await page.run(`document.querySelector('#view .toythree.stop b')?.textContent`)), /TGA/);
   // a chromosome chosen, by click and by key; the toggles from the address
-  await go('#/read?step=1');
+  await go('#/read?step=3');
   await page.run(`(() => { const g = document.querySelectorAll('#view .readfig .pick'); g[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     document.querySelectorAll('#view .readfig .pick')[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
   assert.ok(await shows(/pages/), 'a chosen chromosome says how many pages it would fill');
-  for (const q of ['step=2&scale=same', 'step=3&genes=1', 'step=1&chr=1', 'step=9', 'step=x']) await go(`#/read?${q}`);
+  for (const q of ['step=4&scale=same', 'step=6&genes=1', 'step=3&chr=1', 'step=2&put=1', 'step=5&cut=1', 'step=5&cut=7', 'step=9', 'step=x']) await go(`#/read?${q}`);
   assert.deepEqual(take(), []);
 });
 

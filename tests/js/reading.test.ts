@@ -1,7 +1,7 @@
 // The logic of "How a genome is read": pieces of DNA as rods and rings, reading in threes, a gene's pieces, the examples.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { piecesOf, ringRadius, frames, openRuns, noStopChance, oneIn, pickOpenGene, around, pickPiecesGene, partsOf } from '../../web/src/reading.ts';
+import { piecesOf, ringRadius, frames, openRuns, noStopChance, oneIn, pickOpenGene, around, pickPiecesGene, partsOf, cutStarts, muddle } from '../../web/src/reading.ts';
 import type { Chromosome, Gene } from '../../web/src/schemas.ts';
 
 const chrom = (name: string, length: number, more: Partial<Chromosome> = {}): Chromosome =>
@@ -77,4 +77,19 @@ test('a gene\'s pieces, in the order its own strand reads them', () => {
   delete none.tx;
   assert.deepEqual(partsOf(none), []);
   assert.deepEqual(partsOf(gene('n', 0, 10, 1, [[0, 10]], [])), [{ from: 0, to: 10, kind: 'exon', coding: null }], 'a gene that spells no protein');
+});
+
+test('reading the letters: short pieces that overlap, in a muddled order', () => {
+  const starts = cutStarts(120, 30, 9);
+  assert.equal(starts[0], 0);
+  assert.equal((starts.at(-1) ?? 0) + 30, 120, 'the last piece ends at the last letter');
+  for (let i = 1; i < starts.length; i++) assert.ok((starts[i] ?? 0) - (starts[i - 1] ?? 0) < 30, 'each overlaps the one before');
+  assert.deepEqual(cutStarts(20, 30, 9), [0], 'shorter than one piece: one piece');
+  assert.deepEqual(cutStarts(32, 30, 9), [0, 1, 2], 'never more pieces than places to start');
+  const m = muddle(9);
+  assert.deepEqual([...m].sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7, 8], 'every piece once');
+  assert.notDeepEqual(m, [0, 1, 2, 3, 4, 5, 6, 7, 8], 'not already in order');
+  assert.deepEqual(muddle(9), m, 'the same each time');
+  assert.deepEqual(muddle(1), [0]);
+  assert.deepEqual(muddle(2, 3).sort(), [0, 1]);
 });

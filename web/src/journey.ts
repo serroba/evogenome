@@ -41,7 +41,7 @@ const STOPS: readonly Stop[] = [
     why: 'Nearly every cell in your body has a nucleus like this one, and each holds a complete copy of your instructions. The thread is what the instructions are written on.',
     try: 'Zoom into the tangle and follow the dark purple thread.' },
   { w: 2000, name: '46 threads', size: '2 metres of thread in all',
-    see: 'There are 46 separate threads in here, called [[chromosome|chromosomes]]: 23 from your mother and 23 from your father. One is drawn darker: chromosome 11.',
+    see: 'There are 46 separate threads in here, called [[chromosome|chromosomes]]: 23 from your mother and 23 from your father. Your [[two copies]] of each are almost, but not quite, the same: one reason you are not a copy of either parent. One is drawn darker: chromosome 11.',
     why: 'Chromosomes are often drawn as X shapes. They only look like that for a short time, while a cell divides. The rest of the time they are loose threads, each keeping to its own patch. The number and the sizes here are real. The exact paths are invented, and the threads are drawn thicker and far less tangled than they are.',
     try: 'Laid end to end, the thread in this one nucleus would be about 2 metres long. Zoom in on the dark one to see how it fits.' },
   { w: 240, name: 'Beads on a string', size: 'a bead: 11 millionths of a mm',
@@ -57,7 +57,7 @@ const STOPS: readonly Stop[] = [
     why: 'This shape is the double helix. The proportions are real: one full turn every ten and a half rungs. Every rail segment is simplified to one bead. Look at the colours of the half-rungs: there are only four.',
     try: 'Drag to roll the ladder. Then zoom in once more: it will untwist so you can read it.' },
   { w: 6, name: 'Four letters, always in pairs', size: 'a letter: 0.3 millionths of a mm',
-    see: 'Each half-rung is one of four chemical building blocks, written as the letters A, T, C and G. The top row is real: these are the first letters of a human [[gene]] called HBB, on chromosome 11.',
+    see: 'Each half-rung is one of four chemical building blocks, written as the letters A, T, C and G. The top row is real: these are the first letters of a human [[gene]] called HBB, on chromosome 11. A gene is a stretch of letters that spells one thing the cell makes: HBB spells one chain of haemoglobin, which carries oxygen in your blood.',
     why: 'The cell never irons its DNA flat like this. We do it so the letters can be read in order. Every other picture on this site, from genes to whole chromosomes, is a summary of rows like this one.',
     try: null },
   // From here the zoom stops and the letters start working. These steps play out on their own.
@@ -337,8 +337,10 @@ export function showJourney(view: HTMLElement, params: URLSearchParams): (() => 
   }
   function onward(): HTMLElement {
     return recap('From a cheek cell to one letter', [
-      'You have followed the whole path: a cell, its nucleus, a chromosome, the DNA, its letters, the copy, the chain and the folded protein, and seen how changing one letter changes a life. '
-        + 'Everything from here on is the real genome. In the gene reader you can make the same change yourself, letter by letter, and try others.'], [
+      'You have followed the whole path: a cell, its nucleus, a chromosome, the DNA, its letters, the copy, the chain and the folded protein, and seen how changing one letter changes a life.',
+      'All your letters together, about three billion on each set of 23 chromosomes, are your [[genome]]. The next chapter shows how scientists read it, and how they find the genes in it.',
+      'Everything from here on is the real genome. In the gene reader you can make the same change yourself, letter by letter, and try others.'], [
+      { href: '#/read', label: 'Next chapter: How a genome is read' },
       { href: '#/human/11/gene/HBB', label: 'Read the HBB gene yourself' },
       { href: '#/human/11?s=5226950&e=5227030', label: 'See these letters in place on chromosome 11' },
       { href: '#/relatives', label: 'Meet the relatives: Neandertals and Denisovans' },

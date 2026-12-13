@@ -294,4 +294,23 @@ canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2
 .readaln { font-family: var(--mono); font-size: 14px; overflow-x: auto; }
 .readaln .alnblock { margin-bottom: 10px; white-space: pre; }
 .readsketch { margin: 18px 0 0; max-width: 560px; }
+.readletters .onepiece { display: block; margin-top: 6px; padding: 8px 10px; background: var(--paper); border-radius: 6px; letter-spacing: 0.04em; }
+/* the pieces, muddled then put back: each indented by --at letters */
+.readpieces { font-family: var(--mono); font-size: 14px; overflow-x: auto; padding: 4px 0 8px; }
+.readpiece { width: max-content; margin: 3px 0; padding: 1px 4px; border-radius: 4px; letter-spacing: 0.02em;
+  transform: translateX(calc(var(--at, 0) * 1ch)); transition: transform 0.6s ease; }
+.readpiece.p0 { background: #efe2f3; } .readpiece.p1 { background: #e1ecfb; } .readpiece.p2 { background: #fbeed4; }
+.readpiece.whole { background: none; font-weight: 700; border-bottom: 2px solid var(--ink); border-radius: 0; margin-bottom: 6px; }
+@media (prefers-reduced-motion: reduce) { .readpiece { transition: none; } }
+/* fifteen letters, cut into threes */
+.toyrow { display: flex; gap: 6px; flex-wrap: wrap; font-family: var(--mono); font-size: 22px; padding: 12px 0; }
+.toyletter { width: 1.4ch; text-align: center; }
+.toythree { display: inline-flex; flex-direction: column; align-items: center; padding: 4px 8px; border: 2px solid var(--line); border-radius: 6px; background: var(--surface); }
+.toythree span { font-family: var(--sans); font-size: 13px; color: var(--muted); }
+.toythree.start { border-color: var(--A); } .toythree.start span { color: var(--A); font-weight: 600; }
+.toythree.stop { border-color: var(--T); } .toythree.stop span { color: var(--T); font-weight: 600; }
+.toythree.left { border-style: dashed; color: var(--muted); }
+.stepnav button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.warmup { margin-bottom: 14px; }
+.wordaln { font-size: 18px; display: inline-block; }
 @media (max-width: 760px) { .readrow { grid-template-columns: 1fr; gap: 4px; } }
