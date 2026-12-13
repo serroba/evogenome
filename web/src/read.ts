@@ -8,6 +8,7 @@ import * as data from './data.ts';
 import type { Chromosome, Coding, CompareIndex, Gene, Match, Meta, Organism } from './data.ts';
 import { compareIndexSchema, comparePairSchema } from './schemas.ts';
 import { guide, guess } from './teach.ts';
+import { svg, title } from './draw.ts';
 import { AMINO, codonTable } from './genetics.ts';
 import { el, put, fmt, bp, link, remember } from './ui.ts';
 import { align } from './align.ts';
@@ -21,14 +22,6 @@ const OPEN_GENE = 'dnaK', PIECES_GENE = 'HBB', PAGE = 3000;   // letters on a pr
 const INK = '#14261f', MUTED = '#5c6f66', LINE = '#c9d3cc', STAIN = '#7a2e8e', MITO = '#c98a00', CHLORO = '#1f9d55', STOP = '#d63a3a', START = '#1f9d55';
 const SPOT: Readonly<Record<Column, string>> = { same: 'same', alike: 'alike', diff: 'diff', gap: 'gap' };
 
-const NS = 'http://www.w3.org/2000/svg';
-function svg(tag: string, attrs: Record<string, string | number> = {}, ...kids: (SVGElement | string)[]): SVGElement {
-  const n = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
-  for (const k of kids) n.append(typeof k === 'string' ? document.createTextNode(k) : k);
-  return n;
-}
-const title = (text: string): SVGElement => svg('title', {}, text);
 const plural = (n: number, one: string, many = `${one}s`): string => `${fmt(n)} ${n === 1 ? one : many}`;
 
 interface Text { lead?: string; see: string; why: string; try: string | HTMLElement; deeper?: string }
@@ -136,7 +129,7 @@ export function showRead(view: HTMLElement, params: URLSearchParams): () => void
     put(nav,
       step > 0 ? btn('Back', `Back to: ${STEPS[step - 1] ?? ''}`, () => { goTo(step - 1); }) : null,
       step < STEPS.length - 1 ? btn(`Next: ${STEPS[step + 1] ?? ''}`, 'Next step', () => { goTo(step + 1); }, 'go')
-        : el('a', { class: 'go', href: matched ? `#/compare?a=${matched.a.slug}&b=${matched.b.slug}&step=4&gene=${encodeURIComponent(matched.m[0])}` : '#/compare' }, 'Next chapter: Compare two'));
+        : el('a', { class: 'go', href: '#/change' }, 'Next chapter: How DNA changes'));
     put(tools,
       step === 1 && read.length > PIECE ? btn(ordered ? 'Muddle them' : 'Put them in order', ordered ? 'Mix the pieces up again' : 'Place each piece where it overlaps the others', () => { ordered = !ordered; show(); }, ordered ? '' : 'go') : null,
       step === 4 ? [1, 2, 3].map((k) => el('button', { type: 'button', class: k === cut ? 'on' : '', 'aria-pressed': String(k === cut), onclick: () => { cut = k; show(); } }, `From letter ${String(k)}`)) : null,
@@ -454,7 +447,8 @@ export function showRead(view: HTMLElement, params: URLSearchParams): () => void
       why: 'Why compare proteins and not the DNA letters? Several threes spell the same building block, so DNA changes faster than the protein it spells; after hundreds of millions of years two genomes\' letters have drifted too far apart to line up well, but their proteins still can. '
         + `To decide which gene is "the same gene", every protein of the ${x.a.common.toLowerCase()} was scored against the proteins of the ${x.b.common.toLowerCase()}, and every one the other way round. Two genes are matched when each is the other's best-scoring partner: the best match both ways, as in the sketch. `
         + `Of the ${x.a.common.toLowerCase()}'s ${fmt(x.proteins)} proteins, ${fmt(x.matches)} were matched this way. Genes with no clear partner are left out: for example, where one species has several copies of a gene and none is clearly the best.`,
-      try: `Go on to Compare two to see where all ${fmt(x.matches)} matched genes sit on both genomes, and to choose any two living things.`,
+      try: el('span', {}, `Next comes how DNA changes from one generation to the next. After that, Compare two shows where all ${fmt(x.matches)} matched genes sit on both genomes, or jump there now: `,
+        el('a', { href: `#/compare?a=${x.a.slug}&b=${x.b.slug}&step=4&gene=${encodeURIComponent(x.m[0])}` }, `${x.a.common} and ${x.b.common}, gene by gene`), '.'),
     };
   }
   /** The rule for matching, drawn as a sketch: not data, and labelled so. */
