@@ -106,3 +106,24 @@ export function partsOf(g: Gene): Part[] {
   return out.sort((x, y) => x.from - y.from);
 }
 const range = ([from, to]: [number, number]): { from: number; to: number } => ({ from, to });
+
+// ---------- reading the letters: short pieces, put back by their overlaps ----------
+/** Where `count` pieces of `size` letters start, evenly spread over `length` letters so that each overlaps the next
+ * and together they cover every letter. Fewer pieces when the stretch is short. */
+export function cutStarts(length: number, size: number, count: number): number[] {
+  if (length <= size) return [0];
+  const n = Math.max(2, Math.min(count, length)), gap = (length - size) / (n - 1);
+  return [...new Set(Array.from({ length: n }, (_, i) => Math.round(i * gap)))];
+}
+/** The numbers 0 to n-1 in a fixed muddled order: the same every time for the same seed, never already in order. */
+export function muddle(n: number, seed = 7): number[] {
+  const out = Array.from({ length: n }, (_, i) => i);
+  let s = seed;
+  for (let i = n - 1; i > 0; i--) {
+    s = (s * 1103515245 + 12345) % 2147483648;
+    const j = s % (i + 1);
+    [out[i], out[j]] = [out[j] ?? 0, out[i] ?? 0];
+  }
+  if (n > 1 && out.every((v, i) => v === i)) out.push(out.shift() ?? 0);
+  return out;
+}
