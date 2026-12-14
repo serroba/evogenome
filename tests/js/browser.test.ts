@@ -387,17 +387,28 @@ test('a cell to explore: clicked, zoomed, slid, and every kind of part visited c
 });
 
 test('every step of Meet the relatives, turned and clicked', async () => {
-  for (let i = 1; i <= 14; i++) {   // steps count from 1
+  for (let i = 1; i <= 16; i++) {   // steps count from 1
     await go(`#/relatives?step=${String(i)}`);
-    if (i === 11) assert.ok(await shows(/Counted in these letters/), 'the letters at the chromosome 2 join were not counted');
+    if (i === 13) assert.ok(await shows(/Counted in these letters/), 'the letters at the chromosome 2 join were not counted');
     await poke();
     await pressButtons();
   }
   // the genome-wide map, for the other individual and for one chromosome close up
-  for (const q of ['step=14&who=Denisova', 'step=14&chrom=21', 'step=14&chrom=X&still', 'step=13&gene=FOXP2', 'step=13&gene=APOE', 'step=13&gene=SLC24A5', 'step=13&gene=MC1R']) {
+  for (const q of ['step=16&who=Denisova', 'step=16&chrom=21', 'step=16&chrom=X&still', 'step=15&gene=FOXP2', 'step=15&gene=APOE', 'step=15&gene=SLC24A5', 'step=15&gene=MC1R']) {
     await go(`#/relatives?${q}`);
     await poke();
   }
+  // DNA from a bone: the pieces drawn, worn letters marked, and the guess answered
+  await go('#/relatives?step=2');
+  assert.ok(Number(await page.run('document.querySelectorAll("#view .bonefig .piece").length')) >= 5, 'the pieces are drawn');
+  assert.ok(Number(await page.run('document.querySelectorAll("#view .bonefig .worn").length')) >= 1, 'worn letters are marked');
+  await page.run(`[...document.querySelectorAll('#view .guess button')].find((b) => b.textContent === 'About 50 letters').click()`);
+  assert.ok(await shows(/hundreds of millions of these pieces/));
+  await go('#/relatives?step=4');   // Denny: guess first
+  await page.run(`[...document.querySelectorAll('#view .guess button')].find((b) => b.textContent === 'One copy Neandertal, one Denisovan').click()`);
+  assert.ok(await shows(/not a later descendant/));
+  await go('#/relatives?step=16');   // the end: a recap and the way on
+  assert.ok(Number(await page.run(`document.querySelectorAll('#view .recap a[href="#/kin"]').length`)) === 1, 'the recap leads to Three kinds of human');
   assert.deepEqual(take(), []);
 });
 

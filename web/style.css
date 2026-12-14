@@ -322,3 +322,9 @@ canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2
 .copyrow .new { background: var(--T); color: #fff; border-radius: 3px; }
 .readsvg .lab.muted { fill: var(--muted); }
 @media (max-width: 760px) { .copyrow { grid-template-columns: 1fr; } .copyrow code { font-size: 15px; } }
+
+/* ---------- Meet the relatives: DNA from a bone (relatives.ts) ---------- */
+.bonefig { margin-top: 12px; max-width: 720px; }
+.readsvg.bone .base { font-family: var(--mono); font-size: 13px; font-weight: 700; fill: var(--ink); }
+.readsvg.bone .base.worn { fill: var(--T); }
+.readsvg.bone .piece { fill: color-mix(in srgb, var(--stain) 10%, transparent); stroke: color-mix(in srgb, var(--stain) 45%, transparent); }
