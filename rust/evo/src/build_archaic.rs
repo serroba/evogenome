@@ -139,7 +139,7 @@ fn tabix_start(tbi: &Path, pos: i64) -> io::Result<Option<u64>> {
 }
 
 /// Calls `row(pos, fields)` for each VCF data row with start < POS <= end (1-based POS), in file order.
-fn vcf_region(vcf: &Path, start: i64, end: i64, mut row: impl FnMut(i64, &[&[u8]]) -> io::Result<()>) -> io::Result<()> {
+pub(crate) fn vcf_region(vcf: &Path, start: i64, end: i64, mut row: impl FnMut(i64, &[&[u8]]) -> io::Result<()>) -> io::Result<()> {
     let mut tbi = vcf.as_os_str().to_owned();
     tbi.push(".tbi");
     let Some(voff) = tabix_start(Path::new(&tbi), start)? else { return Ok(()) };
@@ -183,12 +183,12 @@ fn vcf_region(vcf: &Path, start: i64, end: i64, mut row: impl FnMut(i64, &[&[u8]
 }
 
 /// One VCF call at a single-letter site.
-struct Call {
-    reference: u8,
-    alt: Vec<u8>,
-    gt: Vec<u8>,
-    dp: i64,
-    gq: f64,
+pub(crate) struct Call {
+    pub(crate) reference: u8,
+    pub(crate) alt: Vec<u8>,
+    pub(crate) gt: Vec<u8>,
+    pub(crate) dp: i64,
+    pub(crate) gq: f64,
 }
 
 fn number<T: std::str::FromStr>(field: Option<&&[u8]>, what: &str) -> io::Result<T> {
@@ -197,7 +197,7 @@ fn number<T: std::str::FromStr>(field: Option<&&[u8]>, what: &str) -> io::Result
     text.parse().map_err(|_| bad(format!("a {what} that is not a number: {text:?}")))
 }
 
-fn call(c: &[&[u8]]) -> io::Result<Call> {
+pub(crate) fn call(c: &[&[u8]]) -> io::Result<Call> {
     // FORMAT keys with the sample's values, the last of a repeated key winning.
     let mut fmt: HashMap<&[u8], &[u8]> = HashMap::new();
     for (k, v) in c[8].split(|&b| b == b':').zip(c[9].split(|&b| b == b':')) {
@@ -398,7 +398,7 @@ pub fn run(who: &str, genes: &[Gene], data: &Path, log: &mut impl Write) -> io::
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::gzip::{crc32, deflate, gzip};
 
@@ -418,7 +418,7 @@ mod tests {
 
     /// Writes a bgzipped VCF (header and rows) in blocks of `block` bytes, and a tabix index next to it whose linear
     /// part points every 16 kb interval at the first record, unless `intervals` gives the virtual offsets to use.
-    fn write_vcf(path: &Path, rows: &[String], block: usize, intervals: Option<Vec<u64>>) {
+    pub(crate) fn write_vcf(path: &Path, rows: &[String], block: usize, intervals: Option<Vec<u64>>) {
         let header = b"##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tsample\n";
         let mut text = header.to_vec();
         for r in rows {

@@ -142,8 +142,16 @@ test('every pair of organisms compared names genes that are there, at those plac
   assert.ok(checked > 0, 'no matches to check');
 });
 
+test('the traits step finds a site by its id, reads every genome there, and gives how common the trait letter is', () => {
+  const t = parse(s.traitsSchema, readJson('three/traits.json'), 'traits');
+  const [x, y] = t.sites;
+  assert.deepEqual([x?.pos, x?.ref, x?.letter, x?.chimp, x?.archaic['Altai']?.letters, x?.archaic['Denisova']?.letters], [100, 'A', 'A', 'A', 'GG', 'AA']);
+  assert.deepEqual(x?.people, { ALL: 0.75, AFR: 0.7, AMR: 0.8, EAS: 0.9, EUR: 0.6, SAS: 0.5 });
+  assert.deepEqual([y?.pos, y?.ref, y?.people['ALL'], y?.archaic['Altai']?.letters, y?.archaic['Denisova']], [200, 'C', 0, 'CC', { letters: 'CT', dp: 8, gq: 20, sure: false }]);
+});
+
 // The files that describe a build, each of which must say which inputs and which code made it.
-const METADATA = /^([a-z]+\/meta\.json|archaic\/[^/.]+\/index\.json|archaic\/genome\.json|chimp\/synteny\.json|structures\/[^/]+\.json|compare\/index\.json|three\/genome\.json)$/;
+const METADATA = /^([a-z]+\/meta\.json|archaic\/[^/.]+\/index\.json|archaic\/genome\.json|chimp\/synteny\.json|structures\/[^/]+\.json|compare\/index\.json|three\/(genome|traits)\.json)$/;
 
 test('every metadata file names the exact inputs and code it was built from', () => {
   const described = files.filter((f) => METADATA.test(f));

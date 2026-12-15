@@ -508,7 +508,7 @@ test('Compare two with the archaic genomes: the same positions, their difference
 });
 
 test('every step of Three kinds of human, turned and clicked', async () => {
-  for (let i = 1; i <= 5; i++) {   // steps count from 1
+  for (let i = 1; i <= 6; i++) {   // steps count from 1
     await go(`#/kin?step=${String(i)}`);
     await poke();
     await pressButtons();
@@ -517,6 +517,22 @@ test('every step of Three kinds of human, turned and clicked', async () => {
     await go(`#/kin?${q}`);
     await poke();
   }
+  // step 6 has no 3D picture: the letters linked to looks, a card per site, and a guess first
+  await go('#/kin?step=6');
+  assert.ok(await shows(/What did she look like/), 'step 6: no heading');
+  assert.equal(await page.run(`document.querySelector('#view .trackwrap').hidden`), true);
+  assert.ok(Number(await page.run(`document.querySelectorAll('#view .trait').length`)) > 0, 'step 6: no trait cards');
+  assert.equal(await page.run(`document.querySelector('#view .traits').parentElement.hidden`), true, 'step 6: the letters show before the guess');
+  await page.run(`[...document.querySelectorAll('#view .guess button')].find((b) => /brown/.test(b.textContent)).click()`);
+  assert.ok(await shows(/best guess/), 'step 6: no reply to the guess');
+  assert.equal(await page.run(`document.querySelector('#view .traits').parentElement.hidden`), false, 'step 6: the letters stay hidden after the guess');
+  assert.ok(Number(await page.run(`document.querySelectorAll('#view .trait .base.mut').length`)) > 0, 'step 6: no trait letter marked');
+  await go('#/kin?step=5');
+  await go('#/kin?step=6');   // a new visit asks again; the skip link shows the letters at once
+  await page.run(`[...document.querySelectorAll('#view button.linkish')].find((b) => /Skip the question/.test(b.textContent)).click()`);
+  assert.equal(await page.run(`document.querySelector('#view .traits').parentElement.hidden`), false, 'step 6: skipping did not show the letters');
+  await page.run(`document.querySelector('#view .stepnav.below button').click()`);
+  assert.equal(await page.run(`document.querySelector('#view .trackwrap').hidden`), false);
   assert.deepEqual(take(), []);
 });
 

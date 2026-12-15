@@ -13,6 +13,7 @@
 //!   evo build calls [--force] [--jobs N] [--who Altai,Denisova]   (compact copies of every archaic genome, in
 //!                                                               $EVOGENOME_DATA_DIR; see build_calls.rs)
 //!   evo build three [--force] [--jobs N] [--chroms 1,2,X]        (the "Three kinds of human" chapter; build_three.rs)
+//!   evo build traits [--sites FILE]                            (a few letters linked to looks, read in everyone; build_traits.rs)
 //!   evo calls pair A.calls B.calls --reference DIR [--window N]
 //!   evo build letters [--force] [--jobs N]                     (two-bit copies of every genome's letters; letters.rs)
 //!   evo build synteny [AXT]                                    (chimpanzee chromosome per human stretch; build_synteny.rs)
@@ -35,6 +36,7 @@ mod build_relatives;
 mod build_structures;
 mod build_synteny;
 mod build_three;
+mod build_traits;
 mod calls;
 mod genetics;
 mod gzip;
@@ -68,6 +70,7 @@ const USAGE: &str = "usage:
   evo calls pair A.calls B.calls --reference DIR [--window N]
   evo build calls [--force] [--jobs N] [--who Altai,Denisova]   (data in $EVOGENOME_DATA_DIR)
   evo build three [--force] [--jobs N] [--chroms 1,2,X]          (the chapter Three kinds of human)
+  evo build traits [--sites FILE]        (eye, skin and hair colour letters and more, for Three kinds of human)
   evo build letters [--force] [--jobs N]                         (two-bit copies of every genome's letters)
   evo build synteny [AXT]                (UCSC's hg19.panTro6 net in $EVOGENOME_DATA_DIR, or the file named)
   evo build relatives [COUNTS_DIR]       (the archaic counts in $EVOGENOME_DATA_DIR, or the folder named)
@@ -150,6 +153,13 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
                 o.chroms = c.split(',').filter(|s| !s.is_empty()).map(String::from).collect();
             }
             build_three::run(&o, &data_dir(), &mut out)
+        }
+        ["build", "traits"] => {
+            let list = match &sites {
+                Some(f) => build_traits::read_traits(Path::new(f)),
+                None => Ok(build_traits::default_traits()),
+            };
+            list.and_then(|t| build_traits::run(&t, &data_dir(), &mut out))
         }
         ["build", "letters"] => {
             let mut o = letters::Options { force, ..letters::Options::default() };
