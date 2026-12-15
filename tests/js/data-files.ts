@@ -24,6 +24,7 @@ export const JSON_FILES: [RegExp, Schema<unknown>][] = [
   [/^compare\/index\.json$/, s.compareIndexSchema],
   [/^compare\/[a-z]+__[a-z]+\.json$/, s.comparePairSchema],
   [/^three\/genome\.json$/, s.threeSchema],
+  [/^three\/traits\.json$/, s.traitsSchema],
 ];
 export const SEQ = /^[a-z]+\/seq\/[^/]+\.seq2$/;
 /** The archaic genomes letter by letter (archaic_letters.rs): binary, read in parts. */

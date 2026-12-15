@@ -29,7 +29,7 @@ function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read
   put(source, m
     === 'relatives' ? 'Archaic genomes: MPI-EVA (Prüfer et al. 2014, 2017; Meyer et al. 2012), compared with the human reference GRCh37. Dates and events in the family are published estimates (Prüfer et al. 2014; Meyer et al. 2016; Slon et al. 2018; Sümer et al. 2024), labelled as such, with wide margins. Chimpanzee chromosomes: UCSC alignment of panTro6 to hg19; the chromosome 2 join: GRCh38 (IJdo et al. 1991; Avarello et al. 1992). Prototype: text has not been reviewed by experts.'
     : m === 'journey' ? 'The letters at the last step are the start of the human HBB gene (NCBI RefSeq, assembly GRCh38, chromosome 11). Shapes are simplified models and sizes are typical textbook values. Prototype: text and models have not been reviewed by experts.'
-    : m === 'kin' ? 'Archaic genomes: MPI-EVA (Prüfer et al. 2014, 2017; Meyer et al. 2012). Living people: 1000 Genomes Project phase 3 (2,504 people) and its strict accessibility mask. Chimpanzee: UCSC alignment of panTro6 to hg19. All compared on GRCh37 by this project; gene positions moved to GRCh38. Split dates are published estimates with wide margins. Prototype: text has not been reviewed by experts.'
+    : m === 'kin' ? 'Archaic genomes: MPI-EVA (Prüfer et al. 2014, 2017; Meyer et al. 2012). Living people: 1000 Genomes Project phase 3 (2,504 people) and its strict accessibility mask. Chimpanzee: UCSC alignment of panTro6 to hg19. All compared on GRCh37 by this project; gene positions moved to GRCh38. What each looks-linked letter does: the studies named under it. Split dates are published estimates with wide margins. Prototype: text has not been reviewed by experts.'
     : m === 'read' ? 'Genomes, gene lists and proteins: NCBI RefSeq. The genes were found and published by NCBI; this site reads their letters and checks the proteins. Matched genes: reciprocal best hits between the proteins of two genomes, computed by this project (Smith-Waterman alignment, BLOSUM62). Prototype: text has not been reviewed by experts.'
     : m === 'change' ? 'The letters at the first step: the human HBB gene (NCBI RefSeq, GRCh38); the changed letter is made up. Families and pieces are sketches and a simulation, labelled as such. Differences between genomes: measured by this project from MPI-EVA archaic genomes, 1000 Genomes phase 3 and the UCSC chimpanzee alignment. New letters per child: published family studies. Split dates: published estimates. Prototype: text has not been reviewed by experts.'
     : m === 'compare' ? 'Genomes and gene annotations: NCBI RefSeq. Matched genes: reciprocal best hits between the proteins of the two genomes, computed by this project (Smith-Waterman alignment, BLOSUM62). Cells are simplified models; sizes are typical textbook values. Prototype: text and models have not been reviewed by experts.'
@@ -56,8 +56,8 @@ const CHAPTERS: Chapter[] = [
   { route: 'relatives', title: 'Meet the relatives', steps: 14,
     text: 'Neandertals and Denisovans: how we know they were human, how close their DNA is to yours, and which genes were different.',
     note: 'Best after "How DNA changes".' },
-  { route: 'kin', title: 'Three kinds of human', steps: 5,
-    text: 'You, a Neandertal and a Denisovan, letter by letter. Which changes all three share, which only one of them has, how alike they are, and where the Neandertal DNA in living people sits.',
+  { route: 'kin', title: 'Three kinds of human', steps: 6,
+    text: 'You, a Neandertal and a Denisovan, letter by letter. Which changes all three share, which only one of them has, how alike they are, where the Neandertal DNA in living people sits, and what her DNA says about how she looked.',
     note: 'Best after "Meet the relatives".' },
   { route: 'genomes', title: 'Real genomes', steps: null,
     text: null,

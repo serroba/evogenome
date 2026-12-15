@@ -1,9 +1,11 @@
 // "Three kinds of human": living people, the Altai Neandertal and the Denisovan, letter by letter, with the
-// chimpanzee as the outgroup. Five steps: the family tree in time; the same tree measured in newer letters; how alike
-// each two are; where along the chromosomes each kind of letter falls; and the letters of one gene.
+// chimpanzee as the outgroup. Six steps: the family tree in time; the same tree measured in newer letters; how alike
+// each two are; where along the chromosomes each kind of letter falls; the letters of one gene; and a few letters
+// linked to how people look (looks.ts).
 // Logic and teaching text for the groups are in kinship.ts. Hand-written teaching text: NOT yet reviewed by a biologist.
 import * as data from './data.ts';
-import { threeSchema, type Three, type ThreeGene, type ThreeSite } from './schemas.ts';
+import { threeSchema, traitsSchema, type Three, type ThreeGene, type ThreeSite, type Traits } from './schemas.ts';
+import { eyeQuestion, traitCards } from './looks.ts';
 import { guide, plain } from './teach.ts';
 import { el, put, fmt, bp, link, remember, hex } from './ui.ts';
 import { createStage, perspective, type DrawOptions } from './gl.ts';
@@ -15,7 +17,8 @@ import {
 } from './kinship.ts';
 
 const FOV = (30 * Math.PI) / 180;
-const STEPS = ['Three kinds of human', 'Who changed what', 'How alike', 'Along the chromosomes', 'Inside one gene'] as const;
+const STEPS = ['Three kinds of human', 'Who changed what', 'How alike', 'Along the chromosomes', 'Inside one gene', 'What did she look like?'] as const;
+const LOOKS = 5;                                  // the step without a 3D picture
 const BRANCH_GROUP: Readonly<Record<BranchId, GroupId | null>> = { chimp: null, stem: 'everyone', us: 'us_all', archaic: 'archaic', nean: 'nean', deni: 'deni' };
 const PAIR_COLOUR: Readonly<Record<string, string>> = {
   living_living: GROUPS.us_some.colour, neandertal_denisovan: GROUPS.archaic.colour, living_neandertal: GROUPS.nean_us.colour,
@@ -43,14 +46,16 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
   const tabs = el('ol', { class: 'steptabs' });
   const panel = el('section', { class: 'step', 'aria-live': 'polite' }), nav = el('span', { class: 'stepnav' }), tools = el('span', { class: 'stepnav' });
   const btn = (name: string, title: string, fn: () => void, cls = ''): HTMLButtonElement => el('button', { type: 'button', title, class: cls, onclick: fn }, name);
+  const wrap = el('div', { class: 'trackwrap' },
+    el('div', { class: 'controls' }, where, tools, nav),
+    el('div', { class: 'helixwrap compare' }, canvas, over));
+  const navBelow = el('p', { class: 'stepnav below' });
   put(view,
     el('section', { class: 'intro tight' },
       el('h1', {}, 'Three kinds of human'),
       el('p', {}, 'People alive today, a Neandertal and a Denisovan, read letter by letter from their genomes, with the chimpanzee to tell which letters are old and which are new. See what all three share, and what only one of them has.')),
     tabs,
-    el('div', { class: 'trackwrap' },
-      el('div', { class: 'controls' }, where, tools, nav),
-      el('div', { class: 'helixwrap compare' }, canvas, over)),
+    wrap,
     panel);
 
   let made = null;
@@ -75,6 +80,7 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
   const wantGene = params.get('gene');
   let rare = params.get('rare') === '1';           // step 5: also the letters only some living people carry
   let three: Three | null = null, failed = false;
+  let traits: Traits | null = null, traitsTried = false, looked = false;   // looked: the step 6 letters are shown
   let pitch = 0.15, yaw = 0, clock = 0, last = 0, raf = 0, dirty = true, alive = true;
   const gone = (): boolean => !alive;
   let geneW = 40, geneX = 20;                     // step 5: columns in view, and the one in the middle
@@ -97,6 +103,10 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
     if (three && chrom !== null && !chromosomesOf(three).includes(chrom)) chrom = null;
     showStep(); dirty = true;
   })();
+  void (async () => {
+    traits = await data.optionalJson('three/traits.json', traitsSchema); traitsTried = true;
+    if (!gone() && step === LOOKS) showStep();
+  })();
 
   function setGene(g: ThreeGene | null): void { gene = g; cols = g ? geneColumns(g, rare) : []; fitGene(); }
   function fitGene(): void { const n = cols.length; geneW = Math.max(24, Math.min(n + 4, 60)); geneX = n + 4 <= geneW ? (n - 1) / 2 : geneW / 2 - 2; }
@@ -107,9 +117,12 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
     save();
     put(tabs, STEPS.map((name, i) => el('li', {}, el('button', { type: 'button', class: i === step ? 'on' : '', 'aria-current': i === step ? 'step' : null, onclick: () => { goTo(i); } },
       el('b', {}, String(i + 1)), el('span', { class: 'name' }, ` ${name}`)))));
-    put(nav,
+    const moves = (): (HTMLButtonElement | null)[] => [
       step > 0 ? btn('Back', `Back to: ${STEPS[step - 1] ?? ''}`, () => { goTo(step - 1); }) : null,
-      step < STEPS.length - 1 ? btn(`Next: ${STEPS[step + 1] ?? ''}`, 'Next step', () => { goTo(step + 1); }, 'go') : null);
+      step < STEPS.length - 1 ? btn(`Next: ${STEPS[step + 1] ?? ''}`, 'Next step', () => { goTo(step + 1); }, 'go') : null];
+    put(nav, moves());
+    wrap.hidden = step === LOOKS;
+    put(navBelow, step === LOOKS ? moves() : null);
     put(tools,
       step === 3 && chrom !== null ? btn('All chromosomes', 'Show every chromosome again', () => { chrom = null; showStep(); dirty = true; }) : null,
       step === 4 ? [btn('+', 'Zoom in (+)', () => { zoom(0.6); }), btn('−', 'Zoom out (-)', () => { zoom(1 / 0.6); })] : null);
@@ -118,13 +131,24 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
     put(panel,
       el('p', { class: 'count' }, `Step ${step + 1} of ${STEPS.length}`),
       el('h2', {}, STEPS[step]),
-      guide({ ...t, whyTitle: 'Why it is drawn this way' }),
+      step === LOOKS ? navBelow : null,
+      guide(step === LOOKS ? t : { ...t, whyTitle: 'Why it is drawn this way' }),
       extra());
   }
 
-  function text(): { see: string; why: string; try: string } {
+  function text(): { lead?: string; see: string; why: string; whyTitle?: string; try: string; deeper?: string } {
     const t = three, pm = t ? perMillion(t) : null;
     switch (step) {
+      case LOOKS: return {
+        lead: 'Bones show a Neandertal\'s shape, but not her colouring. A few letters of her DNA give clues, and show how far clues can go.',
+        see: 'Six places in the genome where one letter is linked to how people look or live today. At each: the chimpanzee\'s letter, the two copies of the Altai Neandertal and of the Denisovan (one from each parent), and how common the letter is among 2,504 living people on five continents.',
+        whyTitle: 'What this can and cannot tell us',
+        why: 'Colour is hard to read from DNA. Many genes each add a little; the tools that predict colour from DNA were built on living Europeans; and Neandertals may have had colour letters of their own that no one has studied. So one letter is a clue, not an answer: the Neandertal lacking the blue-eye letter makes brown eyes likely, not certain. '
+          + 'And she is one person. Other Neandertals differed, as the red-hair letter shows: two Neandertals from Spain and Italy carried it, she did not.',
+        try: 'Guess her eye colour first. Then compare where the light-skin letters are common today with where they are rare, and look at which letters are older than the split from the chimpanzee.',
+        deeper: 'Each letter is read on the old human reference, GRCh37, which the archaic genomes, 1000 Genomes and the chimpanzee alignment share. A place with a dbSNP id (such as rs12913832) is found by that id in 1000 Genomes, which gives its exact position and how common each letter is per continent; the red-hair letter, never seen in living people, is given by its position and checked against the reference letter there. '
+          + 'An archaic reading is called unsure below a genotype quality of 30. The share of living people counts copies, two per person. '
+          + 'Studies of the Neandertal DNA that living people carry find pieces that both lighten and darken skin and hair (Dannemann and Kelso 2017), another reason to expect Neandertals varied. Body shape, from bones: short and stocky with a wide chest and a large nose, a build suited to cold. ' };
       case 0: return {
         see: 'The family tree of three kinds of human and the chimpanzee, our closest living relative. Each fork is where one population split in two; the dates are published estimates with wide margins. '
           + 'The tips stand for real genomes: a Neandertal woman who lived in the Altai mountains of Siberia roughly 120,000 years ago, a Denisovan girl from the same cave, and 2,504 people alive today from 26 populations on five continents.',
@@ -175,6 +199,16 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
   }
 
   function extra(): HTMLElement | null {
+    if (step === LOOKS) {
+      if (!traitsTried) return el('p', {}, 'Loading…');
+      // guess first: the letters, which give the answer away, show once an answer is picked (or skipped to)
+      const letters = el('div', { hidden: !looked },
+        traits ? traitCards(traits) : el('p', { class: 'warn' }, 'The letters linked to looks have not been built yet.'));
+      const skip = el('p', { hidden: looked }, el('button', { type: 'button', class: 'linkish', onclick: () => { reveal(); } }, 'Skip the question and show the letters'));
+      const reveal = (): void => { looked = true; letters.hidden = false; skip.hidden = true; };
+      return el('div', {}, eyeQuestion(reveal), skip, letters,
+        el('p', { class: 'fine' }, 'Hand-written explanation, not yet reviewed by a biologist.'));
+    }
     if (failed) return el('p', { class: 'warn' }, 'The letter-by-letter comparison has not been built yet.');
     const t = three;
     if (!t) return el('p', {}, 'Loading…');
@@ -225,7 +259,7 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
     const dpr = Math.min(2, devicePixelRatio > 0 ? devicePixelRatio : 1), w = canvas.clientWidth, h = canvas.clientHeight;
     const size = `${w}x${h}x${dpr}`;
     if (size !== lastSize) { lastSize = size; dirty = true; }
-    if (!dirty || w === 0) return;
+    if (!dirty || w === 0 || step === LOOKS) return;
     dirty = false;
     for (const c of [canvas, over]) if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.clearRect(0, 0, w, h);

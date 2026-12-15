@@ -121,3 +121,16 @@ export const threeSchema = obj({
   provenance: provenanceSchema,
 });
 export type Three = Infer<typeof threeSchema>;
+
+// ----- a few letters linked to looks, under three/traits.json (`evo build traits`, rust/evo/src/build_traits.rs) -----
+/** One genome's two letters at a site; `sure` is false below genotype quality 30. Null where it could not be read. */
+export const traitCallSchema = obj({ letters: str, dp: int, gq: int, sure: bool });
+export const traitSiteSchema = obj({
+  id: str, gene: str, rsid: nullable(str), chrom: str, pos: int, ref: str, letter: str, chimp: nullable(str),
+  /** How common `letter` is among living people: ALL, and per continent (AFR, AMR, EAS, EUR, SAS). */
+  people: record(num),
+  archaic: record(nullable(traitCallSchema)),
+});
+export type TraitSite = Infer<typeof traitSiteSchema>;
+export const traitsSchema = obj({ reference: str, sites: arr(traitSiteSchema), provenance: provenanceSchema });
+export type Traits = Infer<typeof traitsSchema>;
