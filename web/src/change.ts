@@ -77,7 +77,7 @@ export function showChange(view: HTMLElement, params: URLSearchParams): () => vo
       el('b', {}, String(i + 1)), el('span', { class: 'name' }, ` ${name}`)))));
     put(nav,
       step > 0 ? btn('Back', `Back to: ${STEPS[step - 1] ?? ''}`, () => { goTo(step - 1); }) : null,
-      step < STEPS.length - 1 ? btn(`Next: ${STEPS[step + 1] ?? ''}`, 'Next step', () => { goTo(step + 1); }, 'go') : el('a', { class: 'go', href: '#/compare' }, 'Next chapter: Compare two'));
+      step < STEPS.length - 1 ? btn(`Next: ${STEPS[step + 1] ?? ''}`, 'Next step', () => { goTo(step + 1); }, 'go') : el('a', { class: 'go', href: '#/run' }, 'Next chapter: Run it yourself'));
     put(tools,
       step === 2 ? btn('Another child', 'The same parents, another child: a different shuffle', () => { child++; show(); }) : null,
       step === 3 ? GENS.map((x, k) => el('button', { type: 'button', class: k === gen ? 'on' : '', 'aria-pressed': String(k === gen), onclick: () => { gen = k; show(); } }, x.label)) : null);
@@ -92,7 +92,7 @@ export function showChange(view: HTMLElement, params: URLSearchParams): () => vo
         'You get one copy of each chromosome from each parent, and each of those copies is a new shuffle of two grandparents\' copies.',
         'So DNA from one ancestor comes down in pieces that get shorter every generation, and new letters pile up in groups that stay apart.',
         'Counting the letters that differ tells how long ago two groups parted. The next chapters count them.',
-      ], [{ href: '#/compare', label: 'Next chapter: Compare two' }, { href: '#/relatives', label: 'Meet the relatives: Neandertals and Denisovans' }]) : null);
+      ], [{ href: '#/run', label: 'Next chapter: Run it yourself' }, { href: '#/compare', label: 'Compare two genomes' }]) : null);
   }
 
   // ----- step 1: a copying mistake -----
