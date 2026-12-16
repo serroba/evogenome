@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { obj, parse } from '../../web/src/check.ts';
 import { JSON_FILES, SEQ, ZARR, checkFiles, walk } from './data-files.ts';
+import { chain, coding, steps } from '../../web/src/simulating.ts';
 import { BONOBO_PIECES, buildFixtures } from '../contract/fixtures.ts';
 import * as s from '../../web/src/schemas.ts';
 
@@ -150,8 +151,28 @@ test('the traits step finds a site by its id, reads every genome there, and give
   assert.deepEqual([y?.pos, y?.ref, y?.people['ALL'], y?.archaic['Altai']?.letters, y?.archaic['Denisova']], [200, 'C', 0, 'CC', { letters: 'CT', dp: 8, gq: 20, sure: false }]);
 });
 
+test('the reading step hands the browser letters, and the browser reads them into the right proteins', () => {
+  const r = parse(s.readingSchema, readJson('reading/GENEA.json'), 'reading');
+  assert.deepEqual([r.gene.name, r.gene.chrom, r.gene.strand, r.gene.table], ['GENEA', '1', 1, 1]);
+  assert.deepEqual(r.gene.exons, [[0, 6], [10, 16]], 'two pieces, counted from the gene\u2019s own start');
+  assert.equal(r.genomes.length, 3, 'the human reference and both archaic genomes');
+  const read = (id: string): string => {
+    const g = r.genomes.find((x) => x.id === id);
+    assert.ok(g, `no genome ${id}`);
+    return chain(steps(coding(g.dna, r.gene), r.gene.table));
+  };
+  // the fixture's chromosome spells ATG GCT TGG TAA; the Neandertal carries T for the reference's C at letter 5
+  assert.equal(read('human'), 'MAW', 'the reference protein, worked out in the browser from the letters alone');
+  assert.equal(read('neandertal'), 'XVW', 'its own letter changes the second block; the first is unread, so X, not a guess');
+  assert.equal(read('denisovan'), 'MAX', 'a letter whose two copies differ cannot be read into a building block');
+  const altai = r.genomes.find((x) => x.id === 'neandertal');
+  assert.equal(altai?.unread, 2, 'the two letters it was not read at');
+  assert.deepEqual(r.genomes.find((x) => x.id === 'denisovan')?.two, [{ at: 11, copies: 'A/G' }],
+    'a position with two different copies is reported, not dropped');
+});
+
 // The files that describe a build, each of which must say which inputs and which code made it.
-const METADATA = /^([a-z]+\/meta\.json|archaic\/[^/.]+\/index\.json|archaic\/genome\.json|chimp\/synteny\.json|structures\/[^/]+\.json|compare\/index\.json|three\/(genome|traits)\.json)$/;
+const METADATA = /^([a-z]+\/meta\.json|archaic\/[^/.]+\/index\.json|archaic\/genome\.json|chimp\/synteny\.json|structures\/[^/]+\.json|compare\/index\.json|three\/(genome|traits)\.json|reading\/(?!index\.)[^/]+\.json)$/;
 
 test('every metadata file names the exact inputs and code it was built from', () => {
   const described = files.filter((f) => METADATA.test(f));

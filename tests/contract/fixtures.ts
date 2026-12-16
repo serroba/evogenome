@@ -470,8 +470,9 @@ function archaicLetters(d: string): void {
   put(path.join(d, 'build', 'v0', 'calls', 'Altai', '1.calls'), callsFile([[0, 2], [1, 2], [3, 3], [1, CHR1.length - 5]]));
   put(path.join(d, 'build', 'v0', 'calls', 'Denisova', '1.calls'), callsFile([[1, 11], [2, 0], [1, CHR1.length - 12]]));
   evo(d, 'build', 'archaic-letters', '--chroms', '1');
+  evo(d, 'build', 'reading', 'GENEA');   // the same gene's letters in all three, for the browser to read itself
 }
-const ARCHAIC_LETTERS = (rel: string): boolean => ['', 'v0', 'v0/archaic', 'v0/compare'].includes(rel) || rel.startsWith('v0/archaic/letters')
+const ARCHAIC_LETTERS = (rel: string): boolean => ['', 'v0', 'v0/archaic', 'v0/compare'].includes(rel) || rel.startsWith('v0/archaic/letters') || rel.startsWith('v0/reading')
   || /^v0\/compare\/(human__(neandertal|denisovan)|neandertal__denisovan)\.json$/.test(rel);
 
 /** Runs `step` in a folder of its own and copies what it built into `out`. */

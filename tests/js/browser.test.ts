@@ -408,28 +408,36 @@ test('every step of How a genome is read, with its choices, drawn flat from the 
     assert.ok(Number(await page.run('document.querySelectorAll("#view .readfig svg, #view .readfig .aln, #view .readfig .readpieces, #view .readfig .toyrow").length')) > 0, `step ${String(i)}: nothing drawn`);
     await pressButtons();
   }
-  // the pieces: muddled, then put in order under the letters they spell
-  await go('#/read?step=2');
-  assert.equal(await page.run('document.querySelectorAll("#view .readpiece.whole").length'), 0);
-  await page.run(`[...document.querySelectorAll('#view button')].find((b) => b.textContent === 'Put them in order').click()`);
+  for (const q of ['step=4&scale=same', 'step=6&genes=1', 'step=3&chr=1', 'step=2&put=1', 'step=5&cut=1', 'step=5&cut=7',
+    'step=9', 'step=x']) await go(`#/read?${q}`);
+  assert.deepEqual(take(), []);
+});
+
+test('Run it yourself: a gene read into its protein, three letters at a time, in each genome', async () => {
+  await go('#/run');
+  assert.ok(await shows(/What you are looking at/), 'no text');
+  assert.equal(await page.run('document.querySelectorAll("#view .codonnow").length'), 0, 'nothing read until asked');
+  await page.run(`[...document.querySelectorAll('#view .stepnav button')].find((b) => b.textContent === 'Read the next three').click()`);
   await ready();
-  assert.match(String(await page.run('location.hash')), /put=1/);
-  assert.equal(await page.run('document.querySelectorAll("#view .readpiece.whole").length'), 1);
-  // fifteen letters cut three ways: by the buttons, and by answering the guess
-  await go('#/read?step=5');
-  assert.equal(await page.run('document.querySelectorAll("#view .toythree").length'), 0, 'not cut until asked');
-  await page.run(`[...document.querySelectorAll('#view .guess button')].find((b) => b.textContent === 'From letter 2').click()`);
-  assert.equal(await page.run(`[...document.querySelectorAll('#view .toythree b')].map((b) => b.textContent).join(' ')`), 'C ATG AAA CCC TAG TT');
-  assert.match(String(await page.run('location.hash')), /cut=2/);
-  await page.run(`[...document.querySelectorAll('#view .stepnav button')].find((b) => b.textContent === 'From letter 3').click()`);
+  assert.equal(await page.run('document.querySelectorAll("#view .codonnow .base").length'), 3, 'the three letters being read');
+  assert.equal(await page.run('document.querySelectorAll("#view .chain .aa").length'), 1, 'one building block so far');
+  assert.match(String(await page.run('location.hash')), /read=1/, 'how far the read has got is in the address');
+  // the controls stay in place, so reading three at a time twice does not land on another button
+  await page.run(`[...document.querySelectorAll('#view .stepnav button')].find((b) => b.textContent === 'Read the next three').click()`);
   await ready();
-  assert.match(String(await page.run(`document.querySelector('#view .toythree.stop b')?.textContent`)), /TGA/);
-  // a chromosome chosen, by click and by key; the toggles from the address
-  await go('#/read?step=3');
-  await page.run(`(() => { const g = document.querySelectorAll('#view .readfig .pick'); g[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    document.querySelectorAll('#view .readfig .pick')[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
-  assert.ok(await shows(/pages/), 'a chosen chromosome says how many pages it would fill');
-  for (const q of ['step=4&scale=same', 'step=6&genes=1', 'step=3&chr=1', 'step=2&put=1', 'step=5&cut=1', 'step=5&cut=7', 'step=9', 'step=x']) await go(`#/read?${q}`);
+  assert.match(String(await page.run('location.hash')), /read=2/, 'a second three, not a jump to the end');
+  await page.run(`[...document.querySelectorAll('#view .stepnav button')].find((b) => b.textContent === 'Read to the end').click()`);
+  await ready();
+  assert.ok(await shows(/The same gene read in all three/), 'the proteins are compared once the read is done');
+  assert.ok(await shows(/What you just ran/), 'the chapter ends with a recap');
+  // the same gene as another genome carries it, then back to the start
+  await page.run(`[...document.querySelectorAll('#view .stepnav button')].find((b) => b.textContent === 'Altai Neandertal')?.click()`);
+  await ready();
+  assert.match(String(await page.run('location.hash')), /who=1/);
+  await page.run(`[...document.querySelectorAll('#view .stepnav button')].find((b) => b.textContent === 'Start again').click()`);
+  await ready();
+  assert.equal(await page.run('document.querySelectorAll("#view .codonnow").length'), 0, 'back to nothing read');
+  for (const q of ['step=1&who=9&read=99', 'step=1&who=x&read=-4', 'step=2', 'step=x']) await go(`#/run?${q}`);
   assert.deepEqual(take(), []);
 });
 

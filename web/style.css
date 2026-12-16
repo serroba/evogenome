@@ -336,3 +336,16 @@ canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2
 .trait .bars .bar { height: 8px; background: #e7ece9; border-radius: 4px; overflow: hidden; }
 .trait .bars .bar span { display: block; height: 100%; background: var(--ink); }
 .trait .bars .num { text-align: right; color: var(--muted); }
+
+/* "Run it yourself" (run.ts, simulating.ts): a gene read into its protein here on the page */
+.readrun { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 4px; }
+.codonnow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.codonnow .tiles { display: inline-flex; gap: 2px; }
+.codonnow .arrow { color: var(--muted); font-size: 18px; }
+.codonnow .rna { font: 700 15px/28px var(--mono); color: var(--ink); letter-spacing: 1px; }
+.codonnow .lab { color: var(--muted); font-size: 13px; min-width: 7.5em; }
+.chain { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; min-height: 26px; }
+.chain .rest { color: var(--muted); font-size: 12px; margin-left: 6px; }
+.readcompare { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.readcompare h3 { font-size: 15px; margin: 0 0 6px; }
+.readcompare .cmprow { margin: 2px 0; }
