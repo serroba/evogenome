@@ -1,0 +1,87 @@
+Human family – Genes
+====================
+
+A small, offline teaching panel. Coordinates are one-based GRCh37 on the
+forward genomic strand. Each DNA window contains the site and 16 reference
+bases either side from Ensembl GRCh37 (sequence/region/human). Only the
+centre is compared. Flanks are not ancient haplotypes. For reverse-strand
+genes the coding triplet is read from the reverse complement.
+
+Gene       chr:position    variant        Altai DP/GQ    Denisova 3 DP/GQ   Phase 3 copies
+SCN9A        2:167133540   rs12478318     GG 37/147      TT 36/143          G  167
+TAS2R38      7:141673345   rs713598       GG 37/107      GG 27/116          G 2528
+MC1R        16:89986585    Arg307Gly      AA 31/135      AA 25/116          G unknown
+HERC2       15:28365618    rs12913832     AA 62/230      AA 35/107          G  888
+SLC24A5     15:48426484    rs1426654      GG 45/165      GG 21/98           G 2816
+SLC45A2      5:33951693    rs16891982     CC 47/177      CC 38/149          G 1377
+LCT switch   2:136608646   rs4988235      GG 31/129      GG 22/90           A  808
+
+The ancient calls are diploid GT, read depth DP and genotype quality GQ
+from the Altai and Denisova VCFs at MPI-EVA, checked at each position.
+https://cdna.eva.mpg.de/neandertal/Vindija/VCF/
+Use {Altai,Denisova}/chr{chromosome}_mq25_mapab100.vcf.gz with its Tabix index.
+Prüfer et al. https://doi.org/10.1038/nature12886
+Meyer et al. https://doi.org/10.1126/science.1224344
+
+The living sample uses 1000 Genomes phase 3, population ALL, 5,008 copies
+from 2,504 people via Ensembl variation/human/{rsid}?pops=1. These are
+sample frequencies, not trait prevalence or estimates for all humans.
+https://www.internationalgenome.org/  https://rest.ensembl.org/
+MC1R Arg307Gly is an example from other Neandertals. No modern frequency
+was inferred from its absence in the two ancient genomes.
+
+Human protein sequences from UniProtKB, UniProt Consortium, CC BY 4.0.
+Canonical FASTA headers and line breaks removed. Sequence versions
+Q15858 v3, P59533 v3, Q01726 v2, Q04671 v1, Q71RS6 v1, Q9UMX9 v2, P09848 v3.
+https://www.uniprot.org/  https://creativecommons.org/licenses/by/4.0/
+SCN9A M932L in the paper maps to M943L in Q15858 (…GQAMCLI…).
+The reference protein sequence is independent of the selected allele.
+HERC2 regulates OCA2 here. The lactase switch lies in MCM6.
+
+Experimental human structures from the Protein Data Bank, CC0.
+6J8J, chain A, Nav1.7 https://doi.org/10.2210/pdb6J8J/pdb
+7F4D, chain R, MC1R https://doi.org/10.2210/pdb7F4D/pdb
+Only resolved alpha carbons in the receptor/channel are retained, as
+[residue number, x, y, z] in angstroms rounded to two decimal places.
+No alternate folds or ancient structures were inferred. The sequence
+slider and structure marker are independent. The marker identifies the
+studied site, including when it is behind another part of the molecule.
+
+Ancient protein comparison
+==========================
+
+SCN9A.json and MC1R.json store coding bases, not precomputed substitutions.
+Use the two MPI-EVA VCFs above with the UCSC hg19 ncbiRefSeq annotation
+(https://genome.ucsc.edu/cgi-bin/hgTables), transcript NM_001365536.1
+on chr2 minus strand and NM_002386.4 on chr16 plus strand. Intersect
+each exon with [cdsStart,cdsEnd) and concatenate in genomic order. For
+each position keep only an identical A/C/G/T call on both chromosomes
+with genotype quality >= 30. Mark absent, uncertain and mixed calls N.
+Reverse complement the chr2 result. Each file includes the final three
+stop slots, which are excluded from the displayed translation.
+
+The browser translates complete triplets on this fixed reference reading
+frame. It omits any partially unread codon from the comparison. This
+does not recover haplotypes, indels, alternative splicing, expression,
+post-translational changes or the exact proteins present in ancient tissue.
+
+Results in Altai / Denisova 3 order, numbered from 1 in these transcripts
+SCN9A  1464 of 1988 jointly readable   R598H, L943M, L1002V
+MC1R    317 of 317 jointly readable    I265V
+The MC1R difference at 265 is distinct from the Arg307Gly pigmentation
+example in the trait view. No appearance is inferred from position 265.
+
+The two views share an experimental human template. 6J8J chain A lacks
+coordinates at 598 and 1002, so those sites are sequence-only. Gaps in
+the trace indicate missing structure. Grey shows unavailable DNA calls.
+
+The close-ups use the N, CA, C and O coordinates at the mapped position.
+The Denisovan amino acid matches the deposited residue at each site.
+For a schematic Altai side chain, align an example of the matching
+amino acid from the same chain by its CA origin, CA-to-N axis and
+N-CA-C plane. Choose the example with the closest beta and first gamma
+carbon positions after alignment. Donors are 6J8J A Leu371 at Met943
+and 7F4D R Ile98 at Val265. Side-chain heavy atoms only. Colours identify
+the sample, with blue nitrogen, red oxygen and yellow sulfur. No energy
+minimisation or ancient fold prediction was performed. Neither view is
+an experimentally determined structure from an ancient individual.
