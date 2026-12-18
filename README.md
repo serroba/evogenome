@@ -16,6 +16,7 @@ range requests.
 
 ## Explore the stories
 
+- **Compare species** at [#/life](https://evogenome.bio/#/life) pairs human DNA with a bonobo, fruit fly, honey bee, monarch butterfly, fire ant, house spider, baker’s yeast, thale cress or *E. coli*. [Try the monarch’s sugar-processing gene](https://evogenome.bio/#/life?species=monarch&gene=GAPDH). Tap a group of three letters to see what it spells, then change genes and see how the count changes. The dates and ranges come from [published studies](web/src/lineages.ts). A separate example lets you change the calibration of a molecular clock.
 - The **molecular clock** on the home page follows two simulated copies of a million DNA letters. Scrub through generations, change the assumed rate, then rerun the same time span. The simple clock dates shared DNA ancestry. It cannot directly date a population split. The model rounds a [measured human mutation rate](https://www.nature.com/articles/nature11396) to one change per 100 million letters per generation and assumes 25 years per generation to illustrate the conversion to years.
 - **Genetic drift** at `#/variation` follows one existing DNA variant over 40 generations in small and large groups. **How DNA changes** at `#/change` connects inheritance, a second clock based on the lengths of inherited stretches, and the differences measured between genomes. Illustrations are labeled when the genome store is missing.
 - Open `#/skulls` to turn two fossil casts together. Choose an answer to see the profiles and follow the highlighted detail. The three clues cover the brow, missing teeth and the bump at the back of the skull. A link such as `#/skulls?clue=2` opens a particular question. Devices without WebGL2 get still views of the same casts.
@@ -51,7 +52,7 @@ everything else, gzip and Zarr included, is written here from the specifications
 ## Running it
 
 To try the local stories, run `npm ci`, `npm run build` and `npm run serve -- --preview`. Open
-[the explorer](http://127.0.0.1:8737/). Preview mode serves the seven standalone chapters without the genome store.
+[the explorer](http://127.0.0.1:8737/). Preview mode serves the eight standalone chapters without the genome store.
 Restart the preview after rebuilding. See [Publishing](#publishing) to package the same site.
 
 The full explorer needs data built from public sources (genomes, protein structures, archaic genomes). Downloads are
@@ -68,6 +69,13 @@ rust/target/release/evo build matches       # matched genes of every pair of org
 npm ci && npm run build                     # compile web/src to web/js (or `npm run watch` while editing)
 npm run serve                               # http://127.0.0.1:8737 (npm run serve -- 9001 --lan: another port, other devices)
 ```
+
+The public comparison reads [a small reference library](web/life.json) with three coding sequences per species.
+To regenerate it after building genomes and matches, run
+`node --experimental-strip-types tools/life.ts "$EVOGENOME_DATA_DIR/build/v0"`.
+The script reads the matched genes for human ATP5F1B, GAPDH and RPS3 from the RefSeq assemblies.
+The browser aligns the proteins and compares corresponding DNA letters, skipping gaps and the final stop.
+Counts describe only the aligned part of that gene. Each comparison links to the full NCBI assemblies and records.
 
 The other `scripts/fetch_*.sh` files fetch the data of the protein and archaic-genome chapters;
 each explains its own usage at the top. The steps already moved to Rust are commands of `evo` (`evo` with no
@@ -150,7 +158,7 @@ binary's SHA-256, and the git commit when built from a checkout). See `rust/evo/
 
 ## Publishing
 
-The public site includes seven chapters that run without a genome store. The build marks the shared
+The public site includes eight chapters that run without a genome store. The build marks the shared
 `web/index.html` as a preview, versions the JavaScript directory and includes only the listed media.
 Cloudflare Pages copies `index.html`, `style.css` and `js/` from that branch. The build combines the styles
 and puts modules and media under `js/<commit>/`. CI runs the public preview with exactly these files.
