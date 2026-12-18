@@ -19,7 +19,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkFiles, walk } from './data-files.ts';
 import { handler } from '../../tools/serve.ts';
-import { buildPreview } from '../../tools/preview.ts';
+import { build } from '../../tools/site.ts';
 import { buildShowcase } from '../contract/showcase.ts';
 
 // Each runner owns a separate Chrome profile and showcase. Assign new tests automatically.
@@ -1049,8 +1049,8 @@ test('without WebGL2, each 3D view says what it needs and offers a way on', asyn
 
 test('the packaged public preview works under a subpath without a genome store', async () => {
   const out = path.join(dir, 'preview');
-  buildPreview(out);
-  for (const file of ['.nojekyll', 'fossils/cro-magnon.bin', 'proteins/sources.txt', 'dna-clock.css']) {
+  build(WEB, out, 'abcdef123456');
+  for (const file of ['.nojekyll', 'fossils/cro-magnon.bin.gz', 'proteins/sources.txt', 'dna-clock.css']) {
     assert.ok(fs.existsSync(path.join(out, file)), file);
   }
   for (const file of ['src', 'data']) assert.ok(!fs.existsSync(path.join(out, file)));
@@ -1065,6 +1065,8 @@ test('the packaged public preview works under a subpath without a genome store',
     await waitForElement('[data-clock-source=illustration]');
     await go('#/humans');
     assert.equal(await page.run('document.querySelector(".human-evidence")'), null);
+    await go('#/skulls');
+    await waitForElement('.skull-story[data-scans=ready]', 15000);
     await go('#/cell');
     assert.ok(await shows(/Explore a cell/));
     await go('#/genomes');

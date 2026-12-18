@@ -15,7 +15,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { buildPreview } from './preview.ts';
+import { build } from './site.ts';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.map': 'application/json',
@@ -100,9 +100,10 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.reso
   if (process.argv.includes('--preview')) {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'evogenome-preview-'));
     process.on('exit', () => { fs.rmSync(temp, { recursive: true, force: true }); });
-    web = path.join(temp, 'web');
+    const out = path.join(temp, 'web');
+    build(web, out, '000000000000');
+    web = out;
     data = path.join(temp, 'no-data');
-    buildPreview(web);
   } else if (!fs.existsSync(data)) {
     console.error(`Data folder ${data} not found. Mount the genome store or use npm run serve -- --preview for the local stories.`);
     process.exit(1);

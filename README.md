@@ -52,9 +52,7 @@ everything else, gzip and Zarr included, is written here from the specifications
 
 To try the local stories, run `npm ci`, `npm run build` and `npm run serve -- --preview`. Open
 [the explorer](http://127.0.0.1:8737/). Preview mode serves the seven standalone chapters without the genome store.
-Restart the preview after rebuilding. To package the same site for the `gh-pages` branch, run
-`node --experimental-strip-types tools/preview.ts /path/to/new-directory` after the build.
-The package uses Git's list of tracked assets and a versioned JavaScript directory.
+Restart the preview after rebuilding. See [Publishing](#publishing) to package the same site.
 
 The full explorer needs data built from public sources (genomes, protein structures, archaic genomes). Downloads are
 large, from a few GB for the reference genomes to hundreds of GB for the archaic and 1000 Genomes data, so they
@@ -114,7 +112,7 @@ Rust tests and coverage, static analysis and the release build run in parallel. 
 jobs use the same compiled app, source maps and Rust executable. Each Chrome job starts with a clean profile
 and synthetic data. A final job combines all five coverage reports before enforcing the TypeScript floor.
 The build and coverage artifacts expire after three days. If they have expired, rerun the whole workflow.
-CI needs no NAS connection or deployment credentials. Publishing from `gh-pages` is separate.
+CI needs no NAS connection or deployment credentials. Publishing is a separate workflow (below).
 
 To reproduce one Chrome job after `./scripts/check --build`, run for example
 `BROWSER_SHARD=2/4 node --experimental-strip-types --test tests/js/browser.test.ts`.
@@ -149,6 +147,24 @@ one side only, or a new kind of output without a schema, fails the check.
 `synteny.json`, each structure) carries a `provenance` object listing the exact input files (size, MD5, source URL
 and retrieval time, from the `manifest.tsv` the download scripts write) and the code that built it (the `evo`
 binary's SHA-256, and the git commit when built from a checkout). See `rust/evo/src/provenance.rs`.
+
+## Publishing
+
+The public site includes seven chapters that run without a genome store. The build marks the shared
+`web/index.html` as a preview, versions the JavaScript directory and includes only the listed media.
+The two fossil meshes are compressed losslessly to stay below the file size limit. The site is published by
+[`publish`](.github/workflows/publish.yml), which runs by itself after `check` passes on a push to `main`, so
+merging a pull request is all it takes. You can also run it manually from `main`.
+
+The workflow builds the site with `tools/site.ts`, stamps the commit into the page and pushes the result to the
+`gh-pages` branch. GitHub Pages serves that branch at serroba.github.io/evogenome, and
+[evogenome.bio](https://evogenome.bio) (behind Cloudflare) serves the same branch. Publishing therefore needs only
+the repository's own token: no Cloudflare login or secret. The last step waits until both addresses serve the new
+commit, and fails the run if they do not within 10 minutes. To see which commit is live, read the page's
+`evogenome-commit` meta tag.
+
+To build the site locally: `npm run build && node --experimental-strip-types tools/site.ts /tmp/site $(git rev-parse HEAD)`.
+Don't push to `gh-pages` by hand: the next publish replaces every file on it.
 
 ## Data sources
 

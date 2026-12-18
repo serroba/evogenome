@@ -1,6 +1,6 @@
 import { features, harbinPixelsPerMm, projectFeature, type Feature } from './landmarks.ts';
 // Local cast scans use an orthographic camera. Harbin has an independent, recorded yaw axis.
-import { el, put } from './ui.ts';
+import { el, publicPreview, put } from './ui.ts';
 import type { Human } from './human-atlas.ts';
 
 export type Cast = Exclude<Human, 'denisovan'>;
@@ -90,9 +90,14 @@ export function cast(id: Cast, box: HTMLElement, ready: (draw: Draw | null) => v
       // Skip the large mesh download on devices that can only show the stills.
       const gl = canvas.getContext('webgl2', { antialias: true });
       if (!gl) throw new Error('WebGL2 unavailable');
-      const r = await fetch('fossils/' + samples[id].file + '.bin');
+      const r = await fetch('fossils/' + samples[id].file + (publicPreview ? '.bin.gz' : '.bin'));
       if (!r.ok) throw new Error('Missing scan');
-      const bytes = await r.arrayBuffer();
+      let bytes = await r.arrayBuffer();
+      // Some static hosts already decode gzip using Content-Encoding.
+      if (publicPreview && new DataView(bytes).getUint16(0) === 0x1f8b) {
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        bytes = await new Response(stream).arrayBuffer();
+      }
       if (!box.isConnected) return;
       const draw = renderer(gl,bytes,id);
       put(box,canvas); ready(draw);
