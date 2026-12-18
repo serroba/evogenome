@@ -3,6 +3,8 @@ import { migrations } from './migrations.ts';
 import { el, fmt, put } from './ui.ts';
 import { PARTED } from './kinship.ts';
 
+import { skulls3D } from './skulls.ts';
+
 export type Human = 'human' | 'neandertal' | 'denisovan';
 const names = { human: 'Homo sapiens', neandertal: 'Neandertals', denisovan: 'Denisovans' };
 const colour = { human: '#81e6ca', neandertal: '#ffbf69', denisovan: '#c9adff' };
@@ -122,7 +124,7 @@ function drawings(a: Human, b: Human): HTMLElement {
 }
 
 function anatomy(a: Human, b: Human, q: URLSearchParams, save: () => void): HTMLElement {
-  const modes = ['Faces', 'Drawings'];
+  const modes = ['Skulls', 'Faces', 'Drawings'];
   const switches = el('div', { class: 'orbit-tools anatomy-switch', role: 'group', 'aria-label': 'Anatomy view' });
   const body = el('div');
   const buttons = modes.map(mode => el('button', { type: 'button', onclick: () => { choose(mode); } }, mode));
@@ -133,6 +135,7 @@ function anatomy(a: Human, b: Human, q: URLSearchParams, save: () => void): HTML
     q.set('model', mode.toLowerCase()); save();
     buttons.forEach((button, i) => { button.setAttribute('aria-pressed', String(modes[i] === mode)); });
     if (mode === 'Drawings') { put(body, drawings(a,b)); return; }
+    if (mode === 'Skulls') { put(body, skulls3D(a,b,q.get('feature'), key => { q.set('feature',key); save(); })); return; }
     const portraits = (): HTMLElement => el('div', { class: 'portraits' }, [a,b].map(id =>
       el('img', { src: id + '.jpg', alt: 'Imagined clay portrait · ' + names[id] })));
     put(body, el('div', { class: 'atlas-panel' },
@@ -145,7 +148,7 @@ function anatomy(a: Human, b: Human, q: URLSearchParams, save: () => void): HTML
       el('p', { class: 'fine' }, (b === 'denisovan' ? 'The Denisovan face is especially uncertain. ' : '') + 'A portrait cannot represent a whole population.')));
   }
   switches.append(...buttons);
-  choose(modes.find(mode => mode.toLowerCase() === q.get('model')) ?? 'Faces');
+  choose(modes.find(mode => mode.toLowerCase() === q.get('model')) ?? 'Skulls');
   return el('section', {}, switches, body);
 }
 

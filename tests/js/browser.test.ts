@@ -9,7 +9,7 @@
 //
 // Needs: Google Chrome or Chromium (set CHROME to its path if it is not found), the release binary of
 // rust/ and the built web/js (scripts/check does both first).
-import { test, before, after } from 'node:test';
+import { test as register, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -20,6 +20,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkFiles, walk } from './data-files.ts';
 import { handler } from '../../tools/serve.ts';
 import { buildShowcase } from '../contract/showcase.ts';
+
+// Each runner owns a separate Chrome profile and showcase. Assign new tests automatically.
+const shard = process.env['BROWSER_SHARD'] ?? '1/1';
+const [part = 0, total = 0] = shard.split('/').map(Number);
+if (!/^\d+\/\d+$/.test(shard) || part < 1 || part > total || !Number.isSafeInteger(total)) throw new Error('Expected BROWSER_SHARD=i/n with 1 <= i <= n');
+let index = 0;
+function test(name: string, body: () => void | Promise<void>): void {
+  if (index++ % total === part - 1) void register(name, body);
+}
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const WEB = path.join(ROOT, 'web');
@@ -111,12 +120,14 @@ before(async () => {
 /** Writes Chrome's coverage where c8 collects it. */
 async function snapshot(): Promise<void> {
   const cov = await page.send('Profiler.takePreciseCoverage');
-  const out = process.env['NODE_V8_COVERAGE'];
+  const out = process.env['BROWSER_COVERAGE_DIR'] ?? process.env['NODE_V8_COVERAGE'];
   if (out === undefined || out === '') return;
+  fs.mkdirSync(out, { recursive: true });
   const result = (cov['result'] as { url: string }[])
     .filter((s) => s.url.startsWith(`${base}/js/`))
     .map((s) => ({ ...s, url: pathToFileURL(path.join(WEB, new URL(s.url).pathname)).href }));
-  fs.writeFileSync(path.join(out, `coverage-browser-${String(process.pid)}.json`), JSON.stringify({ result }));
+  assert.ok(result.length > 0, 'Chrome returned no coverage for the app');
+  fs.writeFileSync(path.join(out, `coverage-browser-${String(part)}-${String(process.pid)}.json`), JSON.stringify({ result }));
 }
 
 after(async () => {
@@ -184,6 +195,60 @@ test('human family switches pairs and opens the matching gene comparison', async
   assert.deepEqual(take(), []);
 });
 
+test('human family local scans share one camera and ruler without external access', async () => {
+  await page.send('Network.enable');
+  await page.send('Network.setBlockedURLs', { urls: ['https://*'] });
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  try {
+    for (const pair of ['living_neandertal', 'living_denisovan', 'neandertal_denisovan']) {
+      await go('#/humans?view=anatomy&pair=' + pair);
+      assert.ok(await shows(/Linked rotation/));
+      const recorded = pair.endsWith('denisovan');
+      assert.equal(await page.run('document.querySelectorAll(".cast-box canvas").length'), recorded ? 1 : 2);
+      assert.equal(await page.run('document.querySelectorAll("iframe").length'), 0);
+      const ratio = 'document.querySelector(".cast-ruler").getBoundingClientRect().width / document.querySelector(".cast-box").getBoundingClientRect().width';
+      assert.ok(Math.abs(Number(await page.run(ratio)) - 50/270) < 0.001);
+      await page.run('document.querySelectorAll(".cast-stage .orbit-tools button")[2].click()');
+      await ready();
+      assert.equal(await page.run('document.querySelector(".cast-slide output").textContent'), '90°');
+      const point = await page.run(`(() => {
+        const pin = document.querySelector('.cast-item:first-child [data-point=jaw]');
+        pin.scrollIntoView({block:'center', behavior:'instant'});
+        const r = pin.getBoundingClientRect();
+        return {x:r.x+r.width/2, y:r.y+r.height/2};
+      })()`);
+      await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await ready();
+      assert.equal(await page.run('document.querySelector(".feature-note h2").textContent'), 'Upper jaw');
+      assert.equal(await page.run('document.querySelectorAll(".feature-note dd").length'), 3);
+      assert.equal(await page.run('document.querySelectorAll(".feature-pin[data-point=jaw][aria-pressed=true]:not([hidden])").length'), 2);
+      assert.match(String(await page.run('location.hash')), /feature=jaw/);
+      await page.run('document.querySelector(".feature-toggle").click()');
+      assert.equal(await page.run('document.querySelectorAll(".feature-pin:not([hidden])").length'), 0);
+      await page.run('document.querySelector(".feature-choices button:last-child").click()');
+      assert.equal(await page.run('document.querySelector(".cast-slide output").textContent'), '108°');
+      assert.equal(await page.run('document.querySelectorAll(".feature-pin[data-point=rear]:not([hidden])").length'), 2);
+      assert.equal(await page.run('document.querySelectorAll(".feature-pin[data-point=brow]:not([hidden])").length'), 0);
+      await page.run('document.querySelectorAll(".feature-choices button")[1].click()');
+      if (recorded) {
+        assert.match(String(await page.run('document.querySelector(".cast-box video").src')), /127\.0\.0\.1.*fossils\/harbin\.mp4/);
+        assert.ok(Math.abs(Number(await page.run('document.querySelector(".cast-box video").currentTime')) - 50.25/7) < .02);
+      }
+      await page.run('document.querySelectorAll(".cast-stage .orbit-tools button")[4].click()');
+      assert.ok(Math.abs(Number(await page.run(ratio)) - 50/180) < 0.001);
+      await page.run('document.querySelector(".cast-slide input").focus()');
+      await key('ArrowLeft');
+      assert.equal(await page.run('document.querySelector(".cast-slide input").value'), recorded ? '86.4' : '89');
+      assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+      assert.deepEqual(take(), []);
+    }
+  } finally {
+    await page.send('Network.setBlockedURLs', { urls: [] });
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
+});
+
 test('human family timeline, fossil pins and anatomy keep the selected pair', async () => {
   await page.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 1, mobile: true });
   try {
@@ -202,9 +267,25 @@ test('human family timeline, fossil pins and anatomy keep the selected pair', as
     assert.ok(await shows(/Tibetan Plateau/));
     assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
     await page.run('document.querySelectorAll(".atlas-tabs button")[2].click()');
+    assert.ok(await shows(/Mladeč 1/));
+    assert.ok(await shows(/Harbin/));
+    assert.equal(await page.run('document.querySelectorAll(".scan-card iframe, .scan-card video").length'), 0);
+    await page.send('Network.setBlockedURLs', { urls: ['*sketchfab.com/*', '*pmc-oa-opendata.s3.amazonaws.com/*'] });
+    try {
+      await page.run('document.querySelector(".scan-load").click()');
+      assert.match(String(await page.run('document.querySelector(".scan-card iframe").src')), /509f150ada6d4e92962bba97d50fffe7/);
+      assert.match(String(await page.run('document.querySelector(".scan-card video").src')), /mmc2\.mp4/);
+      await page.run('document.querySelectorAll(".scan-axis button")[1].click()');
+      assert.match(String(await page.run('document.querySelector(".scan-card video").src')), /mmc3\.mp4/);
+      await page.run('document.querySelector(".scan-load").click()');
+      assert.equal(await page.run('document.querySelectorAll(".scan-card iframe, .scan-card video").length'), 0);
+    } finally {
+      await page.send('Network.setBlockedURLs', { urls: [] });
+    }
+    await page.run('document.querySelectorAll(".anatomy-switch button")[1].click()');
     await page.run('Promise.all([...document.querySelectorAll(".portraits img")].map(i => i.decode()))');
     assert.equal(await page.run('document.querySelectorAll(".portraits img").length'), 2);
-    await page.run('document.querySelectorAll(".anatomy-switch button")[1].click()');
+    await page.run('document.querySelectorAll(".anatomy-switch button")[2].click()');
     assert.ok(await shows(/Large molars/));
     await ready();
     assert.equal(await page.run('Array.from(document.querySelectorAll(".atlas-bones img")).every(i => i.naturalWidth > 0)'), true);
@@ -682,6 +763,7 @@ test('every step of Three kinds of human, turned and clicked', async () => {
 });
 
 test('coming back home offers to carry on where you left off', async () => {
+  await go('#/kin?step=5');
   await go('#/');
   assert.match(String(await page.run(`document.getElementById('view').textContent`)), /Carry on at step/);
   assert.deepEqual(take(), []);
@@ -702,6 +784,10 @@ test('without WebGL2, each 3D view says what it needs and offers a way on', asyn
   await page.run(`(() => { const p = HTMLCanvasElement.prototype; p.realGetContext = p.getContext;
     p.getContext = function (kind, ...rest) { return kind === 'webgl2' ? null : this.realGetContext(kind, ...rest); }; })()`);
   try {
+    await go("#/humans?view=anatomy");
+    assert.ok(await shows(/Scan unavailable/));
+    await page.run('document.querySelectorAll(".anatomy-switch button")[2].click()');
+    assert.ok(await shows(/Follow the slope/));
     for (const where of ['#/cell', '#/cell?path=mito', '#/cell?path=explore', '#/compare?a=bonobo&b=human', '#/relatives', '#/kin', '#/human/11/gene/HBB']) {
       await go(where);
       assert.ok(await shows(/WebGL2/), `${where}: no word about WebGL2`);
