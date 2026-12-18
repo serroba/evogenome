@@ -10,6 +10,17 @@ export interface Orientation { yaw: number; tilt: number }
 export interface Spot { x: number; y: number; radius: number; feature: Feature }
 const tau = 2 * Math.PI;
 
+// Touch targets overlap when a whole cell fits in half a phone screen.
+// Prefer a direct hit over the edge of a nearby target, then the nearer layer.
+export function featureAt(spots: Spot[], x: number, y: number): Feature | undefined {
+  let best: Feature | undefined, score = 1;
+  for (const spot of spots) {
+    const distance = Math.hypot(spot.x - x, spot.y - y) / spot.radius;
+    if (distance < score) { score = distance; best = spot.feature; }
+  }
+  return best;
+}
+
 function paint(c: Pen, path: Path2D, color: string | CanvasGradient, stroke: string, width: number): void {
   c.fillStyle = color; c.fill(path); c.lineWidth = width; c.strokeStyle = stroke; c.stroke(path);
 }

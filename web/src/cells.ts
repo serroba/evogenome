@@ -1,5 +1,5 @@
 import { cells, cellSources, explainCell, type CellKind, type Feature } from './cell-model.ts';
-import { drawCell, type Spot } from './cell-scene.ts';
+import { drawCell, featureAt, type Spot } from './cell-scene.ts';
 import { portrait } from './life.ts';
 import { names, species, type Species } from './tree-model.ts';
 import { el, put } from './ui.ts';
@@ -78,8 +78,8 @@ export function showCells(view: HTMLElement, q: URLSearchParams): () => void {
       if (!start || !canvas.hasPointerCapture(e.pointerId)) return;
       if (!start.moved) {
         const rect = canvas.getBoundingClientRect();
-        const hit = spots.find(s => Math.hypot(s.x + rect.left - e.clientX, s.y + rect.top - e.clientY) <= s.radius);
-        if (hit) { feature = hit.feature; update(); }
+        const hit = featureAt(spots, e.clientX - rect.left, e.clientY - rect.top);
+        if (hit) { feature = hit; update(); }
       }
       start = undefined;
     };
