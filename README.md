@@ -6,7 +6,7 @@ your ancient relatives: the Neandertals and Denisovans whose genomes have been r
 with living people letter by letter, with the chimpanzee to tell old letters from new ones. Then put any two
 living things side by side, from their cells down to the building blocks of one shared protein.
 
-Everything shown comes from real, published data with its source named on the page. No accounts, no tracking,
+The site names its data sources and labels illustrations and simulations. No accounts or tracking by Evogenome,
 and no server-side code: the site is static files, and the browser fetches just the pieces it needs with HTTP
 range requests.
 
@@ -136,7 +136,14 @@ binary's SHA-256, and the git commit when built from a checkout). See `rust/evo/
 
 ## Data sources
 
-The repository holds no third-party data. The data the site uses keeps its own terms:
+The genome datasets live outside the repository. Their sources and terms are listed below.
+
+The human family explorer (`#/humans`) also includes local teaching assets that work without the genome store.
+
+- The globe and fossil map use public-domain [Natural Earth land polygons](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/). Arrows illustrate possible directions of dispersal. They do not trace known journeys.
+- The three clay-style portraits are AI-generated artistic interpretations. Hair, expression and soft tissue are speculative.
+
+Genome and protein data sources
 
 - Genomes and gene annotations: [NCBI RefSeq](https://www.ncbi.nlm.nih.gov/refseq/)
 - Protein structures: [Protein Data Bank](https://www.rcsb.org/) entries 2HHB and 2HBS (CC0)
@@ -147,7 +154,7 @@ The repository holds no third-party data. The data the site uses keeps its own t
 
 ## Licence
 
-Licensed under either of
+Except for third-party assets listed above, the project is licensed under either of
 
 - Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
 - MIT License ([LICENSE-MIT](LICENSE-MIT))
