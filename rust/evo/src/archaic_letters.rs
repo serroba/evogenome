@@ -194,7 +194,6 @@ impl Chrom {
     }
 
     /// Reads an .arc file back.
-    #[cfg(test)]
     pub fn from_bytes(f: &[u8]) -> io::Result<Chrom> {
         let word = |at: usize| -> io::Result<u32> {
             f.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).ok_or_else(|| invalid("an .arc file cut short"))

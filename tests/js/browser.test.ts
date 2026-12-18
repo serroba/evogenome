@@ -9,7 +9,7 @@
 //
 // Needs: Google Chrome or Chromium (set CHROME to its path if it is not found), the release binary of
 // rust/ and the built web/js (scripts/check does both first).
-import { test, before, after } from 'node:test';
+import { test as register, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -20,6 +20,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkFiles, walk } from './data-files.ts';
 import { handler } from '../../tools/serve.ts';
 import { buildShowcase } from '../contract/showcase.ts';
+
+// Each runner owns a separate Chrome profile and showcase. Assign new tests automatically.
+const shard = process.env['BROWSER_SHARD'] ?? '1/1';
+const [part = 0, total = 0] = shard.split('/').map(Number);
+if (!/^\d+\/\d+$/.test(shard) || part < 1 || part > total || !Number.isSafeInteger(total)) throw new Error('Expected BROWSER_SHARD=i/n with 1 <= i <= n');
+let index = 0;
+function test(name: string, body: () => void | Promise<void>): void {
+  if (index++ % total === part - 1) void register(name, body);
+}
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const WEB = path.join(ROOT, 'web');
@@ -111,12 +120,14 @@ before(async () => {
 /** Writes Chrome's coverage where c8 collects it. */
 async function snapshot(): Promise<void> {
   const cov = await page.send('Profiler.takePreciseCoverage');
-  const out = process.env['NODE_V8_COVERAGE'];
+  const out = process.env['BROWSER_COVERAGE_DIR'] ?? process.env['NODE_V8_COVERAGE'];
   if (out === undefined || out === '') return;
+  fs.mkdirSync(out, { recursive: true });
   const result = (cov['result'] as { url: string }[])
     .filter((s) => s.url.startsWith(`${base}/js/`))
     .map((s) => ({ ...s, url: pathToFileURL(path.join(WEB, new URL(s.url).pathname)).href }));
-  fs.writeFileSync(path.join(out, `coverage-browser-${String(process.pid)}.json`), JSON.stringify({ result }));
+  assert.ok(result.length > 0, 'Chrome returned no coverage for the app');
+  fs.writeFileSync(path.join(out, `coverage-browser-${String(part)}-${String(process.pid)}.json`), JSON.stringify({ result }));
 }
 
 after(async () => {
@@ -419,28 +430,36 @@ test('every step of How a genome is read, with its choices, drawn flat from the 
     assert.ok(Number(await page.run('document.querySelectorAll("#view .readfig svg, #view .readfig .aln, #view .readfig .readpieces, #view .readfig .toyrow").length')) > 0, `step ${String(i)}: nothing drawn`);
     await pressButtons();
   }
-  // the pieces: muddled, then put in order under the letters they spell
-  await go('#/read?step=2');
-  assert.equal(await page.run('document.querySelectorAll("#view .readpiece.whole").length'), 0);
-  await page.run(`[...document.querySelectorAll('#view button')].find((b) => b.textContent === 'Put them in order').click()`);
+  for (const q of ['step=4&scale=same', 'step=6&genes=1', 'step=3&chr=1', 'step=2&put=1', 'step=5&cut=1', 'step=5&cut=7',
+    'step=9', 'step=x']) await go(`#/read?${q}`);
+  assert.deepEqual(take(), []);
+});
+
+test('Run it yourself: a gene read into its protein, three letters at a time, in each genome', async () => {
+  await go('#/run');
+  assert.ok(await shows(/What you are looking at/), 'no text');
+  assert.equal(await page.run('document.querySelectorAll("#view .codonnow").length'), 0, 'nothing read until asked');
+  await page.run(`[...document.querySelectorAll('#view .stepnav button')].find((b) => b.textContent === 'Read the next three').click()`);
   await ready();
-  assert.match(String(await page.run('location.hash')), /put=1/);
-  assert.equal(await page.run('document.querySelectorAll("#view .readpiece.whole").length'), 1);
-  // fifteen letters cut three ways: by the buttons, and by answering the guess
-  await go('#/read?step=5');
-  assert.equal(await page.run('document.querySelectorAll("#view .toythree").length'), 0, 'not cut until asked');
-  await page.run(`[...document.querySelectorAll('#view .guess button')].find((b) => b.textContent === 'From letter 2').click()`);
-  assert.equal(await page.run(`[...document.querySelectorAll('#view .toythree b')].map((b) => b.textContent).join(' ')`), 'C ATG AAA CCC TAG TT');
-  assert.match(String(await page.run('location.hash')), /cut=2/);
-  await page.run(`[...document.querySelectorAll('#view .stepnav button')].find((b) => b.textContent === 'From letter 3').click()`);
+  assert.equal(await page.run('document.querySelectorAll("#view .codonnow .base").length'), 3, 'the three letters being read');
+  assert.equal(await page.run('document.querySelectorAll("#view .chain .aa").length'), 1, 'one building block so far');
+  assert.match(String(await page.run('location.hash')), /read=1/, 'how far the read has got is in the address');
+  // the controls stay in place, so reading three at a time twice does not land on another button
+  await page.run(`[...document.querySelectorAll('#view .stepnav button')].find((b) => b.textContent === 'Read the next three').click()`);
   await ready();
-  assert.match(String(await page.run(`document.querySelector('#view .toythree.stop b')?.textContent`)), /TGA/);
-  // a chromosome chosen, by click and by key; the toggles from the address
-  await go('#/read?step=3');
-  await page.run(`(() => { const g = document.querySelectorAll('#view .readfig .pick'); g[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    document.querySelectorAll('#view .readfig .pick')[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
-  assert.ok(await shows(/pages/), 'a chosen chromosome says how many pages it would fill');
-  for (const q of ['step=4&scale=same', 'step=6&genes=1', 'step=3&chr=1', 'step=2&put=1', 'step=5&cut=1', 'step=5&cut=7', 'step=9', 'step=x']) await go(`#/read?${q}`);
+  assert.match(String(await page.run('location.hash')), /read=2/, 'a second three, not a jump to the end');
+  await page.run(`[...document.querySelectorAll('#view .stepnav button')].find((b) => b.textContent === 'Read to the end').click()`);
+  await ready();
+  assert.ok(await shows(/The same gene read in all three/), 'the proteins are compared once the read is done');
+  assert.ok(await shows(/What you just ran/), 'the chapter ends with a recap');
+  // the same gene as another genome carries it, then back to the start
+  await page.run(`[...document.querySelectorAll('#view .stepnav button')].find((b) => b.textContent === 'Altai Neandertal')?.click()`);
+  await ready();
+  assert.match(String(await page.run('location.hash')), /who=1/);
+  await page.run(`[...document.querySelectorAll('#view .stepnav button')].find((b) => b.textContent === 'Start again').click()`);
+  await ready();
+  assert.equal(await page.run('document.querySelectorAll("#view .codonnow").length'), 0, 'back to nothing read');
+  for (const q of ['step=1&who=9&read=99', 'step=1&who=x&read=-4', 'step=2', 'step=x']) await go(`#/run?${q}`);
   assert.deepEqual(take(), []);
 });
 
@@ -519,7 +538,7 @@ test('Compare two with the archaic genomes: the same positions, their difference
 });
 
 test('every step of Three kinds of human, turned and clicked', async () => {
-  for (let i = 1; i <= 5; i++) {   // steps count from 1
+  for (let i = 1; i <= 6; i++) {   // steps count from 1
     await go(`#/kin?step=${String(i)}`);
     await poke();
     await pressButtons();
@@ -528,10 +547,27 @@ test('every step of Three kinds of human, turned and clicked', async () => {
     await go(`#/kin?${q}`);
     await poke();
   }
+  // step 6 has no 3D picture: the letters linked to looks, a card per site, and a guess first
+  await go('#/kin?step=6');
+  assert.ok(await shows(/What did she look like/), 'step 6: no heading');
+  assert.equal(await page.run(`document.querySelector('#view .trackwrap').hidden`), true);
+  assert.ok(Number(await page.run(`document.querySelectorAll('#view .trait').length`)) > 0, 'step 6: no trait cards');
+  assert.equal(await page.run(`document.querySelector('#view .traits').parentElement.hidden`), true, 'step 6: the letters show before the guess');
+  await page.run(`[...document.querySelectorAll('#view .guess button')].find((b) => /brown/.test(b.textContent)).click()`);
+  assert.ok(await shows(/best guess/), 'step 6: no reply to the guess');
+  assert.equal(await page.run(`document.querySelector('#view .traits').parentElement.hidden`), false, 'step 6: the letters stay hidden after the guess');
+  assert.ok(Number(await page.run(`document.querySelectorAll('#view .trait .base.mut').length`)) > 0, 'step 6: no trait letter marked');
+  await go('#/kin?step=5');
+  await go('#/kin?step=6');   // a new visit asks again; the skip link shows the letters at once
+  await page.run(`[...document.querySelectorAll('#view button.linkish')].find((b) => /Skip the question/.test(b.textContent)).click()`);
+  assert.equal(await page.run(`document.querySelector('#view .traits').parentElement.hidden`), false, 'step 6: skipping did not show the letters');
+  await page.run(`document.querySelector('#view .stepnav.below button').click()`);
+  assert.equal(await page.run(`document.querySelector('#view .trackwrap').hidden`), false);
   assert.deepEqual(take(), []);
 });
 
 test('coming back home offers to carry on where you left off', async () => {
+  await go('#/kin?step=5');
   await go('#/');
   assert.match(String(await page.run(`document.getElementById('view').textContent`)), /Carry on at step/);
   assert.deepEqual(take(), []);

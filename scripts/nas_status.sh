@@ -3,6 +3,8 @@
 #
 #   ssh "$EVOGENOME_NAS" evogenome-data/scripts/nas_status.sh
 cd "$(dirname "$0")/.." || exit 1
+# On a laptop this would report every download as missing; refuse rather than mislead.
+[ -d raw ] || { echo "No raw/ folder here: run this on the NAS, as ssh \"\$EVOGENOME_NAS\" evogenome-data/scripts/nas_status.sh" >&2; exit 1; }
 # how many files in directory $1 match the glob $2
 count() { local n=0 f; for f in "$1"/$2; do [ -e "$f" ] && n=$((n + 1)); done; echo "$n"; }
 gb() { awk -v b="$1" 'BEGIN{printf "%.1f GB", b/1e9}'; }
@@ -26,14 +28,18 @@ for who in Altai Denisova; do
 done
 [ -f raw/1000genomes/GRCh37/human_g1k_v37.fasta.gz ] && echo "  GRCh37 reference: complete" || echo "  GRCh37 reference: not yet"
 
-report "Ranis / Zlaty kun (ENA PRJEB78725)" fetch_ena_study.sh fetch_ena_PRJEB78725.nas.log
-d=raw/ena/PRJEB78725
-echo "  $(($(wc -l < "$d/manifest.tsv") - 1)) of $(wc -l < "$d/files.tsv") files verified, $(gb "$(bytes "$d")") of $(awk '{s+=$1} END{printf "%.0f", s/1e9}' "$d/files.tsv") GB on disk"
+for study in "PRJEB78725 Ranis / Zlaty kun" "PRJEB73284 Thorin, Grotte Mandrin"; do
+  id=${study%% *}; d=raw/ena/$id
+  report "${study#* } (ENA $id)" "fetch_ena_study.sh $id" "fetch_ena_$id.nas.log"
+  if [ -s "$d/files.tsv" ] && [ -f "$d/manifest.tsv" ]; then
+    echo "  $(($(wc -l < "$d/manifest.tsv") - 1)) of $(wc -l < "$d/files.tsv" | tr -d ' ') files verified, $(gb "$(bytes "$d")") of $(awk '{s+=$1} END{printf "%.0f", s/1e9}' "$d/files.tsv") GB on disk"
+  else echo "  not started"; fi
+done
 
 report "Chimpanzee alignment and 1000 Genomes" fetch_relatives.sh fetch_relatives.nas.log
 [ -f raw/ucsc/hg19.panTro6/hg19.panTro6.net.axt.gz ] && echo "  chimpanzee alignment: complete" || echo "  chimpanzee alignment: not yet"
 d=raw/1000genomes/phase3
-[ -f "$d/files.tsv" ] && echo "  1000 Genomes: $(count "$d" '*genotypes.vcf.gz') of $(wc -l < "$d/files.tsv") chromosome files complete, $(gb "$(bytes "$d")") on disk"
+[ -f "$d/files.tsv" ] && echo "  1000 Genomes: $(count "$d" '*genotypes.vcf.gz') of $(awk -F'\t' '$1 ~ /genotypes[.]vcf[.]gz$/' "$d/files.tsv" | wc -l | tr -d ' ') chromosome files complete, $(gb "$(bytes "$d")") on disk"
 
 part=$(find raw -name '*.part' 2>/dev/null)
 if [ -n "$part" ]; then

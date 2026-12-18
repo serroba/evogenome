@@ -121,3 +121,38 @@ export const threeSchema = obj({
   provenance: provenanceSchema,
 });
 export type Three = Infer<typeof threeSchema>;
+
+// ----- a few letters linked to looks, under three/traits.json (`evo build traits`, rust/evo/src/build_traits.rs) -----
+/** One genome's two letters at a site; `sure` is false below genotype quality 30. Null where it could not be read. */
+export const traitCallSchema = obj({ letters: str, dp: int, gq: int, sure: bool });
+export const traitSiteSchema = obj({
+  id: str, gene: str, rsid: nullable(str), chrom: str, pos: int, ref: str, letter: str, chimp: nullable(str),
+  /** How common `letter` is among living people: ALL, and per continent (AFR, AMR, EAS, EUR, SAS). */
+  people: record(num),
+  archaic: record(nullable(traitCallSchema)),
+});
+export type TraitSite = Infer<typeof traitSiteSchema>;
+export const traitsSchema = obj({ reference: str, sites: arr(traitSiteSchema), provenance: provenanceSchema });
+export type Traits = Infer<typeof traitsSchema>;
+
+// ----- one gene's letters in every genome, under reading/<GENE>.json (`evo build reading`, rust/evo/src/build_reading.rs) -----
+/** Where the gene is and how it is read; `exons` and `cds` are counted from the gene's own start. */
+export const readingGeneSchema = obj({
+  name: str, description: str, chrom: str, start: int, end: int, strand: int, transcript: str,
+  /** NCBI translation table (1 for everything in the nucleus). */
+  table: int, exons: arr(span), cds: arr(span),
+});
+export type ReadingGene = Infer<typeof readingGeneSchema>;
+/** One genome's letters along the gene: `N` where it was not read, or where its two copies differ (listed in `two`). */
+export const readingGenomeSchema = obj({
+  id: str, name: str, dna: str, unread: int,
+  two: arr(obj({ at: int, copies: str })),
+});
+export type ReadingGenome = Infer<typeof readingGenomeSchema>;
+/** Which genes have been built for the last step of "How a genome is read". */
+export const readingIndexSchema = obj({ genes: arr(str) });
+export type ReadingIndex = Infer<typeof readingIndexSchema>;
+export const readingSchema = obj({
+  reference: str, gene: readingGeneSchema, genomes: arr(readingGenomeSchema), provenance: provenanceSchema,
+});
+export type Reading = Infer<typeof readingSchema>;

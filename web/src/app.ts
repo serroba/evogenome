@@ -13,6 +13,7 @@ import { showRelatives } from './relatives.ts';
 import { showCompare } from './compare.ts';
 import { showKin } from './kin.ts';
 import { showRead } from './read.ts';
+import { showRun } from './run.ts';
 import { showChange } from './change.ts';
 import { mountKaryotype } from './karyotype.ts';
 
@@ -25,12 +26,13 @@ function setCrumbs(parts: [string, string | null][], home = true): void {
     href ? el('a', { href }, text) : el('span', { 'aria-current': 'page' }, text),
   ]));
 }
-function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read' | 'change' | 'home' | null): void {
+function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read' | 'run' | 'change' | 'home' | null): void {
   put(source, m
     === 'relatives' ? 'Archaic genomes: MPI-EVA (Prüfer et al. 2014, 2017; Meyer et al. 2012), compared with the human reference GRCh37. Dates and events in the family are published estimates (Prüfer et al. 2014; Meyer et al. 2016; Slon et al. 2018; Sümer et al. 2024), labelled as such, with wide margins. Chimpanzee chromosomes: UCSC alignment of panTro6 to hg19; the chromosome 2 join: GRCh38 (IJdo et al. 1991; Avarello et al. 1992). Prototype: text has not been reviewed by experts.'
     : m === 'journey' ? 'The letters at the last step are the start of the human HBB gene (NCBI RefSeq, assembly GRCh38, chromosome 11). Shapes are simplified models and sizes are typical textbook values. Prototype: text and models have not been reviewed by experts.'
-    : m === 'kin' ? 'Archaic genomes: MPI-EVA (Prüfer et al. 2014, 2017; Meyer et al. 2012). Living people: 1000 Genomes Project phase 3 (2,504 people) and its strict accessibility mask. Chimpanzee: UCSC alignment of panTro6 to hg19. All compared on GRCh37 by this project; gene positions moved to GRCh38. Split dates are published estimates with wide margins. Prototype: text has not been reviewed by experts.'
+    : m === 'kin' ? 'Archaic genomes: MPI-EVA (Prüfer et al. 2014, 2017; Meyer et al. 2012). Living people: 1000 Genomes Project phase 3 (2,504 people) and its strict accessibility mask. Chimpanzee: UCSC alignment of panTro6 to hg19. All compared on GRCh37 by this project; gene positions moved to GRCh38. What each looks-linked letter does: the studies named under it. Split dates are published estimates with wide margins. Prototype: text has not been reviewed by experts.'
     : m === 'read' ? 'Genomes, gene lists and proteins: NCBI RefSeq. The genes were found and published by NCBI; this site reads their letters and checks the proteins. Matched genes: reciprocal best hits between the proteins of two genomes, computed by this project (Smith-Waterman alignment, BLOSUM62). Prototype: text has not been reviewed by experts.'
+    : m === 'run' ? 'The letters read here: the human reference genome (NCBI RefSeq, GRCh38) and the Altai Neandertal and Denisovan genomes (MPI-EVA; Pr\u00fcfer et al. 2014, 2017; Meyer et al. 2012), their letters moved onto GRCh38 by this project. Gene positions and pieces: NCBI RefSeq. The genetic code: NCBI translation tables. The protein is worked out in the browser, not stored. Prototype: text has not been reviewed by experts.'
     : m === 'change' ? 'The letters at the first step: the human HBB gene (NCBI RefSeq, GRCh38); the changed letter is made up. Families and pieces are sketches and a simulation, labelled as such. Differences between genomes: measured by this project from MPI-EVA archaic genomes, 1000 Genomes phase 3 and the UCSC chimpanzee alignment. New letters per child: published family studies. Split dates: published estimates. Prototype: text has not been reviewed by experts.'
     : m === 'compare' ? 'Genomes and gene annotations: NCBI RefSeq. Matched genes: reciprocal best hits between the proteins of the two genomes, computed by this project (Smith-Waterman alignment, BLOSUM62). Cells are simplified models; sizes are typical textbook values. Prototype: text and models have not been reviewed by experts.'
     : m === 'home' ? 'Data: NCBI RefSeq reference genomes, Protein Data Bank structures 2HHB and 2HBS, and MPI-EVA archaic genomes. Prototype: text and examples have not been reviewed by experts.'
@@ -50,14 +52,17 @@ const CHAPTERS: Chapter[] = [
   { route: 'change', title: 'How DNA changes', steps: 5,
     text: 'Why no two people have the same DNA: the new letters every child carries, one copy from each parent, shuffled every generation. And why counting differences tells how long ago two groups parted.',
     note: 'The ideas behind every comparison that follows.' },
+  { route: 'run', title: 'Run it yourself', steps: 1,
+    text: 'Not a picture of what a cell does, but the thing itself, run here on the page. A real gene is read three letters at a time into the protein it spells, in you and in two ancient genomes, and where an ancient genome was never read you get a gap rather than a guess.',
+    note: 'Everything here is worked out as you watch, not looked up.' },
   { route: 'compare', title: 'Compare two', steps: 4,
     text: 'Any two living things side by side: a bacterium, yeast, a plant, four insects, a spider, a bonobo and you. Compare their cells, their chromosomes, the genes they share, and one protein building block by building block.',
     note: 'Best after "How DNA changes".' },
   { route: 'relatives', title: 'Meet the relatives', steps: 16,
     text: 'Neandertals and Denisovans: how DNA is read from their bones, how we know they were human, why they may have vanished, how close their DNA is to yours, and which genes were different.',
     note: 'Best after "How DNA changes".' },
-  { route: 'kin', title: 'Three kinds of human', steps: 5,
-    text: 'You, a Neandertal and a Denisovan, letter by letter. Which changes all three share, which only one of them has, how alike they are, and where the Neandertal DNA in living people sits.',
+  { route: 'kin', title: 'Three kinds of human', steps: 6,
+    text: 'You, a Neandertal and a Denisovan, letter by letter. Which changes all three share, which only one of them has, how alike they are, where the Neandertal DNA in living people sits, and what her DNA says about how she looked.',
     note: 'Best after "Meet the relatives".' },
   { route: 'genomes', title: 'Real genomes', steps: null,
     text: null,
@@ -204,7 +209,7 @@ async function route(): Promise<void> {
   leave?.(); leave = null;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('#chapters a')) {
     const first = parts[0];
-    const on = a.dataset['route'] === (first === 'genomes' || (first && !['cell', 'read', 'change', 'relatives', 'kin', 'compare'].includes(first)) ? 'genomes' : first);
+    const on = a.dataset['route'] === (first === 'genomes' || (first && !['cell', 'read', 'run', 'change', 'relatives', 'kin', 'compare'].includes(first)) ? 'genomes' : first);
     a.toggleAttribute('aria-current', on); if (on) a.setAttribute('aria-current', 'page');
   }
   view.classList.add('loading');
@@ -217,6 +222,7 @@ async function route(): Promise<void> {
     else if (first === 'genomes') await showOrganisms();
     else if (first === 'read') { setCrumbs([], false); setSource('read'); search.hidden = true; leave = showRead(view, q); }
     else if (first === 'change') { setCrumbs([], false); setSource('change'); search.hidden = true; leave = showChange(view, q); }
+    else if (first === 'run') { setCrumbs([], false); setSource('run'); search.hidden = true; leave = showRun(view, q); }
     else if (first === 'kin') { setCrumbs([], false); setSource('kin'); search.hidden = true; leave = showKin(view, q); }
     else if (first === 'compare') { setCrumbs([], false); setSource('compare'); search.hidden = true; leave = showCompare(view, q); }
     else if (first === 'relatives') { setCrumbs([], false); setSource('relatives'); search.hidden = true; leave = showRelatives(view, new URLSearchParams(query)); }

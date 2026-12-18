@@ -29,7 +29,9 @@ start() {
 # Altai Neandertal, then Denisova, then the GRCh37 human reference they are measured against.
 start fetch_neandertal.sh fetch_archaic.nas.log ./scripts/fetch_neandertal.sh Altai Denisova
 # Ranis and Zlatý kůň early modern humans (ENA study PRJEB78725).
-start fetch_ena_study.sh fetch_ena_PRJEB78725.nas.log ./scripts/fetch_ena_study.sh PRJEB78725
+start "fetch_ena_study.sh PRJEB78725" fetch_ena_PRJEB78725.nas.log ./scripts/fetch_ena_study.sh PRJEB78725
+# Thorin, a late Neandertal from Grotte Mandrin, France (ENA study PRJEB73284, 7 GB).
+start "fetch_ena_study.sh PRJEB73284" fetch_ena_PRJEB73284.nas.log ./scripts/fetch_ena_study.sh PRJEB73284
 # Chimpanzee alignment and present-day genomes (1000 Genomes), for the relatives chapter.
 start fetch_relatives.sh fetch_relatives.nas.log ./scripts/fetch_relatives.sh
 # CellGemma, Google DeepMind's open cell-response model (15.6 GB), to explore for the cell chapter.

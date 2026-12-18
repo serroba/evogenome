@@ -428,6 +428,27 @@ function three(d: string): void {
   for (const sub of ['archaic', 'human']) fs.rmSync(path.join(d, 'build', 'v0', sub), { recursive: true });   // inputs
 }
 
+// ----- a few letters linked to looks (evo build traits), on chromosome 1 -----
+
+/** One site found by its id near a wrong position (110 for 100), whose trait letter is the other one; one without
+ * an id, given exactly, where the Denisovan's call is unsure and 1000 Genomes has no row. */
+function traits(d: string): void {
+  const people = 'AF=0.25;EAS_AF=0.1;AMR_AF=0.2;AFR_AF=0.3;EUR_AF=0.4;SAS_AF=0.5;VT=SNP';
+  writeVcf(path.join(d, 'raw', '1000genomes', 'phase3', 'ALL.chr1.phase3_shapeit2_mvncall_integrated_v5a.20130502.genotypes.vcf.gz'),
+    [`1\t100\trs1\tA\tG\t100\tPASS\t${people}\tGT\t0|1`]);
+  writeVcf(path.join(d, 'raw', 'mpi-eva', 'VCF', 'Altai', 'chr1_mq25_mapab100.vcf.gz'), [row(100, 'A', 'G', '1/1:20:60'), row(200, 'C')]);
+  writeVcf(path.join(d, 'raw', 'mpi-eva', 'VCF', 'Denisova', 'chr1_mq25_mapab100.vcf.gz'), [row(100, 'A'), row(200, 'C', 'T', '0/1:8:20')]);
+  const chimp = path.join(d, 'build', 'v0', 'three', 'chimp', '1.bin');
+  put(chimp, Buffer.from('A'.repeat(300)));
+  const sites = path.join(d, 'sites.json');
+  put(sites, JSON.stringify([
+    { id: 'x', gene: 'G1', rsid: 'rs1', chrom: '1', pos: 110, letter: 'A' },
+    { id: 'y', gene: 'G2', rsid: null, chrom: '1', pos: 200, letter: 'T', reference: 'C' },
+  ]));
+  evo(d, 'build', 'traits', '--sites', sites);
+  fs.rmSync(chimp);
+}
+
 // ----- the archaic genomes letter by letter on GRCh38 (evo build archaic-letters) -----
 
 /** A .calls file (rust/evo/src/calls.rs) of chromosome 1: runs of [kind, count] for kinds 0, 1 and 4, and
@@ -449,8 +470,9 @@ function archaicLetters(d: string): void {
   put(path.join(d, 'build', 'v0', 'calls', 'Altai', '1.calls'), callsFile([[0, 2], [1, 2], [3, 3], [1, CHR1.length - 5]]));
   put(path.join(d, 'build', 'v0', 'calls', 'Denisova', '1.calls'), callsFile([[1, 11], [2, 0], [1, CHR1.length - 12]]));
   evo(d, 'build', 'archaic-letters', '--chroms', '1');
+  evo(d, 'build', 'reading', 'GENEA');   // the same gene's letters in all three, for the browser to read itself
 }
-const ARCHAIC_LETTERS = (rel: string): boolean => ['', 'v0', 'v0/archaic', 'v0/compare'].includes(rel) || rel.startsWith('v0/archaic/letters')
+const ARCHAIC_LETTERS = (rel: string): boolean => ['', 'v0', 'v0/archaic', 'v0/compare'].includes(rel) || rel.startsWith('v0/archaic/letters') || rel.startsWith('v0/reading')
   || /^v0\/compare\/(human__(neandertal|denisovan)|neandertal__denisovan)\.json$/.test(rel);
 
 /** Runs `step` in a folder of its own and copies what it built into `out`. */
@@ -466,7 +488,7 @@ export function inFolder(out: string, step: (d: string) => void, keep: (rel: str
 
 /** Every step's output under `out`/build/v0, then the two-bit letters the site reads (`evo build letters`). */
 export function buildFixtures(out: string): void {
-  for (const step of [genome, archaicGenes, relatives, synteny, structures, matches, three]) inFolder(out, step);
+  for (const step of [genome, archaicGenes, relatives, synteny, structures, matches, three, traits]) inFolder(out, step);
   inFolder(out, archaicLetters, ARCHAIC_LETTERS);
   evo(out, 'build', 'letters');
 }

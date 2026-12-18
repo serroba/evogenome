@@ -328,3 +328,30 @@ canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2
 .readsvg.bone .base { font-family: var(--mono); font-size: 13px; font-weight: 700; fill: var(--ink); }
 .readsvg.bone .base.worn { fill: var(--T); }
 .readsvg.bone .piece { fill: color-mix(in srgb, var(--stain) 10%, transparent); stroke: color-mix(in srgb, var(--stain) 45%, transparent); }
+
+/* Three kinds of human, step 6: letters linked to looks (looks.ts) */
+.stepnav.below { margin: 4px 0 12px; }
+.traits { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 20px; }
+.trait h3 { margin: 0 0 6px; }
+.trait p { margin: 0 0 8px; }
+.trait .letters { display: flex; gap: 16px; flex-wrap: wrap; }
+.trait .letters .who { display: inline-flex; gap: 4px; align-items: center; }
+.trait .letters .who b { margin-right: 4px; font-weight: 600; }
+.trait .bars { list-style: none; margin: 0 0 8px; padding: 0; font-size: 14px; }
+.trait .bars li { display: grid; grid-template-columns: 8.5em 1fr 4.5em; gap: 8px; align-items: center; }
+.trait .bars .bar { height: 8px; background: #e7ece9; border-radius: 4px; overflow: hidden; }
+.trait .bars .bar span { display: block; height: 100%; background: var(--ink); }
+.trait .bars .num { text-align: right; color: var(--muted); }
+
+/* "Run it yourself" (run.ts, simulating.ts): a gene read into its protein here on the page */
+.readrun { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 4px; }
+.codonnow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.codonnow .tiles { display: inline-flex; gap: 2px; }
+.codonnow .arrow { color: var(--muted); font-size: 18px; }
+.codonnow .rna { font: 700 15px/28px var(--mono); color: var(--ink); letter-spacing: 1px; }
+.codonnow .lab { color: var(--muted); font-size: 13px; min-width: 7.5em; }
+.chain { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; min-height: 26px; }
+.chain .rest { color: var(--muted); font-size: 12px; margin-left: 6px; }
+.readcompare { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.readcompare h3 { font-size: 15px; margin: 0 0 6px; }
+.readcompare .cmprow { margin: 2px 0; }
