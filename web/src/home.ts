@@ -1,6 +1,6 @@
 import { skullStory } from './skull-story.ts';
 import { mountClock } from './dna-clock.ts';
-import { el, link, publicPreview, put, recall } from './ui.ts';
+import { asset, el, link, publicPreview, put, recall } from './ui.ts';
 
 // The navigation and the chapter index use the same titles. Saved places stay on this device.
 export const chapters = [
@@ -53,7 +53,7 @@ function chapterIndex(): HTMLElement {
 
 function story(href: string, image: string, label: string, question: string): HTMLElement {
   return el('a', { class: 'discovery', href },
-    el('span', { class: 'discovery-art' }, el('img', { src: image, alt: '', loading: 'lazy' })),
+    el('span', { class: 'discovery-art' }, el('img', { src: asset(image), alt: '', loading: 'lazy' })),
     el('span', { class: 'discovery-copy' }, el('span', { class: 'discovery-label' }, label),
       el('strong', {}, question)), el('span', { class: 'discovery-arrow', 'aria-hidden': 'true' }, '→'));
 }
@@ -68,10 +68,10 @@ export function showHome(view: HTMLElement, q: URLSearchParams, skulls: boolean)
         story('#/change?step=4&gen=80', 'pieces.svg', 'A second clock', 'How can a piece of DNA date an encounter?'),
         story('#/denny', 'cave.svg', 'Denny’s story', 'What happens when two branches meet again?')),
       el('nav', { class: 'evidence', 'aria-label': 'Supporting exhibits' },
-        el('a', { href: '#/cell?path=explore' }, el('img', { src: 'cell.svg', alt: '' }), 'Find DNA inside a cell'),
+        el('a', { href: '#/cell?path=explore' }, el('img', { src: asset('cell.svg'), alt: '' }), 'Find DNA inside a cell'),
         skulls ? el('a', { href: '#/' }, 'Try the molecular clock →') :
-          el('a', { href: '#/skulls' }, el('img', { src: 'fossils/cro-magnon.webp', alt: '' }), 'Compare two skulls'),
-        el('a', { href: '#/humans?view=anatomy&model=faces' }, el('img', { src: 'neandertal.jpg', alt: '', loading: 'lazy' }), 'Explore imagined faces')),
+          el('a', { href: '#/skulls' }, el('img', { src: asset('fossils/cro-magnon.webp'), alt: '' }), 'Compare two skulls'),
+        el('a', { href: '#/humans?view=anatomy&model=faces' }, el('img', { src: asset('neandertal.jpg'), alt: '', loading: 'lazy' }), 'Explore imagined faces')),
       chapterIndex())));
   if (skulls) { put(exhibit, skullStory(q)); return null; }
   return mountClock(exhibit, q);

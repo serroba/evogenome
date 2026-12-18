@@ -44,27 +44,35 @@ const media = [
 export function build(web: string, out: string, commit: string, assets: readonly string[] = media): string[] {
   if (!/^[0-9a-f]{7,40}$/.test(commit)) throw new Error(`not a commit hash: ${commit}`);
   const short = commit.slice(0, 12);
-  const folder = 'js-' + short;
+  // Cloudflare Pages copies index.html, style.css and js/ from gh-pages.
+  // Keep every dependency under that directory, versioned with the entry point.
+  const folder = 'js/' + short;
   const page = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
-  const styles = Array.from(page.matchAll(/href="([\w-]+\.css)"/g), m => m[1] ?? '');
+  const styles: string[] = [];
   const index = page.replace('<html ', '<html data-preview ')
     .replace('<head>', '<head>\n<meta name="evogenome-commit" content="' + short + '">')
-    .replaceAll('.css"', '.css?v=' + short + '"')
+    .replace(/<link rel="stylesheet" href="([\w-]+\.css)">/g, (_, name: string) => {
+      styles.push(name);
+      return styles.length === 1 ? '<link rel="stylesheet" href="style.css?v=' + short + '">' : '';
+    })
     .replace('src="js/app.js"', 'src="' + folder + '/app.js"');
-  if (!index.includes('data-preview') || !index.includes('evogenome-commit') || !index.includes(folder + '/app.js')) {
+  if (styles.length === 0 || !index.includes('data-preview') || !index.includes('evogenome-commit') || !index.includes(folder + '/app.js')) {
     throw new Error('web/index.html is missing the preview entry point or stamp');
   }
   const modules = closure(path.join(web, 'js'), 'app.js');
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(path.join(out, folder), { recursive: true });
-  const written = ['.nojekyll', 'index.html'];
+  const written = ['.nojekyll', 'index.html', 'style.css'];
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
   fs.writeFileSync(path.join(out, 'index.html'), index);
-  for (const file of [...styles, ...assets]) {
+  const css = styles.map(file => fs.readFileSync(path.join(web, file), 'utf8')).join('\n')
+    .replace(/url\((['"]?)([\w.-]+\.svg)\1\)/g, 'url("' + folder + '/$2")');
+  fs.writeFileSync(path.join(out, 'style.css'), css);
+  for (const file of assets) {
     const bytes = fs.readFileSync(path.join(web, file));
     // Lossless transfer keeps both original meshes below the publisher's 5 MiB limit.
     const compress = file.endsWith('.bin');
-    const name = compress ? file + '.gz' : file;
+    const name = folder + '/' + file + (compress ? '.gz' : '');
     fs.mkdirSync(path.dirname(path.join(out, name)), { recursive: true });
     fs.writeFileSync(path.join(out, name), compress ? gzipSync(bytes) : bytes);
     written.push(name);

@@ -134,7 +134,7 @@ async function snapshot(): Promise<void> {
   if (out === undefined || out === '') return;
   fs.mkdirSync(out, { recursive: true });
   const result = (cov['result'] as { url: string }[])
-    .filter((s) => s.url.startsWith(`${base}/js/`) || s.url.startsWith(`${base}/preview/js-`))
+    .filter((s) => s.url.startsWith(`${base}/js/`) || s.url.startsWith(`${base}/preview/js/`))
     .map((s) => ({ ...s, url: pathToFileURL(path.join(WEB, 'js', path.basename(new URL(s.url).pathname))).href }));
   assert.ok(result.length > 0, 'Chrome returned no coverage for the app');
   fs.writeFileSync(path.join(out, `coverage-browser-${String(part)}-${String(process.pid)}-${String(++snapshotNumber)}.json`), JSON.stringify({ result }));
@@ -1047,23 +1047,26 @@ test('without WebGL2, each 3D view says what it needs and offers a way on', asyn
   }
 });
 
-test('the packaged public preview works under a subpath without a genome store', async () => {
+test('the packaged public preview works under a subpath with only the files Cloudflare Pages copies', async () => {
+  const site = path.join(dir, 'site');
+  build(WEB, site, 'abcdef123456');
   const out = path.join(dir, 'preview');
-  build(WEB, out, 'abcdef123456');
-  for (const file of ['.nojekyll', 'fossils/cro-magnon.bin.gz', 'proteins/sources.txt', 'dna-clock.css']) {
-    assert.ok(fs.existsSync(path.join(out, file)), file);
-  }
+  fs.mkdirSync(out);
+  for (const file of ['index.html', 'style.css', 'js']) fs.cpSync(path.join(site, file), path.join(out, file), { recursive: true });
   for (const file of ['src', 'data']) assert.ok(!fs.existsSync(path.join(out, file)));
   await snapshot();
   try {
     await page.send('Page.navigate', { url: base + '/preview/#/' });
     await ready();
     assert.ok(await shows(/How does DNA tell time/));
+    assert.equal(await page.run('getComputedStyle(document.querySelector(".clock-figure")).display'), 'flex');
+    await page.run('Promise.all([...document.images].map(i => i.decode()))');
     assert.equal(await page.run('document.querySelectorAll("#chapters a").length'), 7);
     assert.equal(await page.run('document.querySelector(".starters")'), null);
     await go('#/change?step=5');
     await waitForElement('[data-clock-source=illustration]');
-    await go('#/humans');
+    await go('#/humans?view=anatomy&model=faces');
+    await page.run('Promise.all([...document.querySelectorAll(".portraits img")].map(i => i.decode()))');
     assert.equal(await page.run('document.querySelector(".human-evidence")'), null);
     await go('#/skulls');
     await waitForElement('.skull-story[data-scans=ready]', 15000);
@@ -1071,7 +1074,7 @@ test('the packaged public preview works under a subpath without a genome store',
     assert.ok(await shows(/Explore a cell/));
     await go('#/genomes');
     assert.ok(await shows(/needs the full genome collection/));
-    assert.deepEqual(await page.run('performance.getEntriesByType("resource").filter(r => r.name.includes("/data/")).map(r => r.name)'), []);
+    assert.deepEqual(await page.run('performance.getEntriesByType("resource").filter(r => r.name.includes("/data/") || r.responseStatus >= 400).map(r => r.name)'), []);
     assert.deepEqual(take(), []);
   } finally {
     await snapshot();

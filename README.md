@@ -152,6 +152,8 @@ binary's SHA-256, and the git commit when built from a checkout). See `rust/evo/
 
 The public site includes seven chapters that run without a genome store. The build marks the shared
 `web/index.html` as a preview, versions the JavaScript directory and includes only the listed media.
+Cloudflare Pages copies `index.html`, `style.css` and `js/` from that branch. The build combines the styles
+and puts modules and media under `js/<commit>/`. CI runs the public preview with exactly these files.
 The two fossil meshes are compressed losslessly to stay below the file size limit. The site is published by
 [`publish`](.github/workflows/publish.yml), which runs by itself after `check` passes on a push to `main`, so
 merging a pull request is all it takes. You can also run it manually from `main`.
