@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="340" viewBox="0 0 760 340">
+ <defs>
+  <radialGradient id="o"><stop stop-color="#246d74"/><stop offset="1" stop-color="#0d3038"/></radialGradient>
+  <radialGradient id="green" cx=".32" cy=".27" r=".72"><stop stop-color="#e2fff3"/><stop offset=".45" stop-color="#85efd1"/><stop offset="1" stop-color="#1d9e93"/></radialGradient>
+  <radialGradient id="yellow" cx=".32" cy=".27" r=".72"><stop stop-color="#fff7cd"/><stop offset=".5" stop-color="#ffc168"/><stop offset="1" stop-color="#be6539"/></radialGradient>
+  <circle id="a" r="19" fill="url(#green)"/><circle id="b" r="19" fill="url(#yellow)"/>
+  <pattern id="dots" width="38" height="38" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.5" fill="#ffe5a5" opacity=".35"/></pattern>
+  <g id="pair"><use href="#a"/><use href="#b" x="48"/></g>
+  <g id="group"><use href="#pair"/><use href="#pair" x="96"/></g>
+  <g id="path"><path d="M0 0h55l-14-14m14 14-14 14" stroke="#9ad5ca" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" fill="none"/></g>
+ </defs>
+ <path fill="url(#o)" d="M0 0h760v340H0Z"/><path fill="url(#dots)" d="M0 0h760v340H0Z"/>
+ <g transform="translate(380 170) rotate(-11) translate(-380 -170)">
+  <g transform="translate(58 98)"><use href="#group"/><use href="#group" y="48"/><use href="#group" y="96"/><use href="#group" y="144"/></g>
+  <use href="#path" x="231" y="170"/>
+  <g transform="translate(308 98)"><use href="#pair"/><use href="#a" x="96"/><use href="#a" x="144"/>
+   <use href="#group" y="48"/><use href="#a" y="96"/><use href="#a" x="48" y="96"/><use href="#pair" x="96" y="96"/>
+   <use href="#b" y="144"/><use href="#a" x="48" y="144"/><use href="#a" x="96" y="144"/><use href="#a" x="144" y="144"/></g>
+  <use href="#path" x="476" y="170"/>
+  <g transform="translate(558 98)">
+   <g id="mint"><use href="#a"/><use href="#a" x="48"/><use href="#a" x="96"/><use href="#a" x="144"/></g>
+   <use href="#mint" y="48"/><use href="#mint" y="96"/><use href="#mint" y="144"/>
+  </g>
+ </g>
+</svg>

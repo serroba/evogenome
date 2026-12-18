@@ -1,0 +1,163 @@
+import { traitView } from "./trait-view.js";
+import { migrations } from "./migrations.js";
+import { el, fmt, publicPreview, put } from "./ui.js";
+import { PARTED } from "./kinship.js";
+import { skulls3D } from "./skulls.js";
+const names = { human: 'Homo sapiens', neandertal: 'Neandertals', denisovan: 'Denisovans' };
+const colour = { human: '#81e6ca', neandertal: '#ffbf69', denisovan: '#c9adff' };
+const split = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4031459/';
+const xiahe = 'https://www.nature.com/articles/s41586-019-1139-x';
+const skulls = 'https://humanorigins.si.edu/education/how-do-we-know/how-do-we-know-these-are-different-species';
+const moments = [
+    { age: PARTED.us, x: 24, y: 93, title: 'Our branch splits away', text: 'One population gave rise to our lineage. The other would later divide into Neandertals and Denisovans.', step: 7, source: split },
+    { age: PARTED.nean_deni, x: 96, y: 133, title: 'Two sister lineages', text: 'Neandertals and Denisovans began to separate. They share a more recent common ancestor with each other than either does with us.', step: 6, source: split },
+    { age: 120000, x: 168, y: 101, title: 'A toe bone in Siberia', text: 'DNA preserved in a toe bone from Denisova Cave allows us to read the genome of an individual Neandertal woman.', step: 5, source: split },
+    { age: 90000, x: 218, y: 133, title: 'A daughter of both groups', text: 'Denny had a Neandertal mother and a Denisovan father. The short bridge between branches represents her parents.', step: 4, source: 'https://pubmed.ncbi.nlm.nih.gov/30135579/' },
+    { age: 45000, x: 266, y: 40, title: 'An encounter recorded in DNA', text: 'Early Homo sapiens in Europe already carried long stretches of Neandertal DNA inherited from ancestors who met a few thousand years earlier.', step: 3, source: 'https://doi.org/10.1038/s41586-024-08420-x' },
+    { age: 0, x: 318, y: 40, title: 'One surviving lineage', text: 'Everyone living today belongs to Homo sapiens. Some people also carry stretches of DNA inherited from Neandertals or Denisovans.', step: 1, source: split },
+];
+function svg(tag, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs))
+        node.setAttribute(k, String(v));
+    return node;
+}
+function marker(x, y, label, action) {
+    return el('button', { type: 'button', class: 'atlas-pin', 'aria-label': label, title: label,
+        style: `left:${x / 340 * 100}%;top:${y / 194 * 100}%`, onclick: action });
+}
+function timeline(a, b, q, save) {
+    const graphic = svg('svg', { viewBox: '0 0 340 194', 'aria-hidden': 'true' });
+    const chart = el('div', { class: 'atlas-chart' }, graphic);
+    const caption = el('div', { class: 'atlas-caption', 'aria-live': 'polite' });
+    const stamp = el('strong');
+    const rail = el('input', { type: 'range', min: 0, max: moments.length - 1, step: 1, 'aria-label': 'Time in human evolution' });
+    const path = (d, stroke, width = 4) => {
+        graphic.append(svg('path', { d, stroke, 'stroke-width': width, 'stroke-linecap': 'round', fill: 'none' }));
+    };
+    for (const m of moments)
+        path(`M${m.x} 0V194`, '#34534e', 0.65);
+    path('M0 93H24C57 93 57 133 96 133', '#bdd3c9');
+    const branch = (id, d, x, y) => {
+        const ink = id === a || id === b ? colour[id] : '#99aea9';
+        path(d, ink, id === a || id === b ? 5 : 2);
+        const label = svg('text', { x, y, fill: ink, 'font-size': 13, 'font-weight': 600 });
+        label.textContent = names[id];
+        graphic.append(label);
+    };
+    branch('human', 'M24 93C59 93 48 40 95 40H318', 86, 26);
+    branch('neandertal', 'M96 133C126 133 115 101 154 101H278', 154, 87);
+    branch('denisovan', 'M96 133C126 133 115 165 154 165H278', 154, 186);
+    path('M218 101V165', '#f6ebd4', 2);
+    const cursor = svg('path', { stroke: '#edf7ea', 'stroke-dasharray': '3 4', opacity: 0.65 });
+    graphic.append(cursor);
+    const buttons = moments.map((m, i) => marker(m.x, m.y, m.title, () => { select(i); }));
+    chart.append(...buttons);
+    function select(i) {
+        const m = moments[i];
+        if (!m)
+            return;
+        const age = m.age === 0 ? 'Today' : fmt(m.age) + ' years ago';
+        stamp.textContent = age;
+        rail.value = String(i);
+        rail.setAttribute('aria-valuetext', age);
+        cursor.setAttribute('d', `M${m.x} 0V194`);
+        buttons.forEach((button, j) => { button.setAttribute('aria-pressed', String(i === j)); });
+        put(caption, el('h2', {}, m.title), el('p', {}, m.text), publicPreview ? el('a', { href: '#/change?step=4&gen=80' }, 'Date an encounter through DNA →')
+            : el('a', { href: '#/relatives?step=' + String(m.step) }, 'Visit in 3D →'), m.step === 4 ? el('a', { href: '#/denny' }, 'Discover Denny’s story →') : null, el('a', { href: m.source }, 'Study'));
+        q.set('age', String(m.age));
+        save();
+    }
+    rail.oninput = () => { select(rail.valueAsNumber); };
+    const start = moments.findIndex(m => String(m.age) === q.get('age'));
+    select(start < 0 ? (a === 'neandertal' ? 3 : 0) : start);
+    return el('div', { class: 'atlas-panel' }, el('div', { class: 'atlas-night' }, stamp, chart, rail, el('div', { class: 'atlas-scale' }, '650,000 years ago', el('span', {}, 'Today'))), caption, el('p', { class: 'fine' }, 'Tap a dot or drag through six events. Dates are approximate. Spacing and branch ends are schematic.'));
+}
+const sites = [
+    { id: 'human', lon: -8.7, lat: 31.9, name: 'Jebel Irhoud', place: 'Morocco', date: 'About 315,000 years ago', text: 'Heated stone tools helped date the early Homo sapiens fossils found alongside them.', url: 'https://www.nature.com/articles/nature22335' },
+    { id: 'neandertal', lon: 0.9, lat: 45, name: 'La Ferrassie', place: 'France', date: '70,000–50,000 years ago', text: 'An unusually complete Neandertal skull preserves the shape of the brow and braincase.', url: 'https://humanorigins.si.edu/evidence/human-fossils/fossils/la-ferrassie' },
+    { id: 'denisovan', lon: 102.6, lat: 35.5, name: 'Xiahe', place: 'Tibetan Plateau', date: 'At least 160,000 years ago', text: 'Researchers used ancient proteins in a jawbone to identify a Denisovan far from Siberia.', url: xiahe },
+    { id: 'both', lon: 84.7, lat: 51.4, name: 'Denisova Cave', place: 'Siberia', date: 'About 90,000 years ago', text: 'Denny’s bone fragment links both lineages at one site. Her DNA revealed a Neandertal mother and a Denisovan father.', url: 'https://pubmed.ncbi.nlm.nih.gov/30135579/' },
+];
+function fossils(a, b, q, save) {
+    const chart = el('div', { class: 'atlas-chart atlas-map' });
+    const caption = el('div', { class: 'atlas-caption', 'aria-live': 'polite' });
+    const list = sites.filter(s => s.id === a || s.id === b || s.id === 'both');
+    const pins = list.map(s => {
+        const button = marker(50 + s.lon * 2.45, 184 - s.lat * 2.45, s.name, () => { select(s); });
+        button.style.color = s.id === 'both' ? 'white' : colour[s.id];
+        const label = el('span', {}, s.name);
+        label.style.left = s.lon < 50 ? '32px' : 'auto';
+        label.style.right = s.lon < 50 ? 'auto' : '32px';
+        button.append(label);
+        return button;
+    });
+    function select(s) {
+        pins.forEach((pin, i) => { pin.setAttribute('aria-pressed', String(list[i] === s)); });
+        put(caption, el('h2', {}, s.name + ' · ' + s.place), el('strong', {}, s.date), el('p', {}, s.text), s.id === 'both' ? el('a', { href: '#/denny' }, 'Explore the cave finds →') : null, el('a', { href: s.url }, 'Fossil evidence ↗'));
+        q.set('site', s.name);
+        save();
+    }
+    chart.append(...pins);
+    select(list.find(s => s.name === q.get('site')) ?? list[0] ?? sites[3]);
+    return el('div', { class: 'atlas-panel' }, el('div', { class: 'atlas-night' }, el('strong', {}, 'Fossil sites'), chart), caption, el('p', { class: 'fine' }, 'Tap a site to explore the find. Dots show discoveries, not population ranges. Modern coastlines from Natural Earth.'));
+}
+function drawings(a, b) {
+    const bone = (id) => {
+        const jaw = id === 'denisovan', modern = id === 'human';
+        const trait = modern ? 'High forehead' : jaw ? 'Large molars' : 'Low forehead';
+        return el('div', {}, el('img', { src: id + '.svg', alt: names[id] + ' · ' + trait }), el('strong', {}, names[id]), el('span', {}, trait));
+    };
+    return el('div', { class: 'atlas-panel' }, el('div', { class: 'atlas-night atlas-bones' }, bone(a), bone(b)), el('div', { class: 'atlas-caption' }, el('h2', {}, b === 'denisovan' ? 'What can a jaw tell us?' : 'Follow the slope above the eyes'), el('p', {}, b === 'denisovan' ? 'The Xiahe jaw preserves large back teeth. This specimen tells us about chewing anatomy, but we cannot read the shape of its owner’s forehead from a jaw.'
+        : 'The forehead usually rises more vertically in Homo sapiens. In Neandertals it slopes back above a more prominent brow ridge. Individuals vary.'), el('a', { href: skulls }, 'Skull comparison ↗'), b === 'denisovan' ? el('a', { href: xiahe }, 'Xiahe jaw ↗') : null), el('p', { class: 'fine' }, 'Simplified drawings at different scales. Highlighted areas show the features to compare.'));
+}
+function anatomy(a, b, q, save) {
+    const modes = ['Skulls', 'Faces', 'Drawings'];
+    const switches = el('div', { class: 'orbit-tools anatomy-switch', role: 'group', 'aria-label': 'Anatomy view' });
+    const body = el('div');
+    const buttons = modes.map(mode => el('button', { type: 'button', onclick: () => { choose(mode); } }, mode));
+    const study = el('a', { href: 'https://pubmed.ncbi.nlm.nih.gov/40920634/' }, 'Harbin DNA ↗');
+    const morphology = el('a', { href: 'https://pubmed.ncbi.nlm.nih.gov/34557770/' }, 'Harbin skull ↗');
+    const namesRow = el('div', { class: 'globe-key' }, [a, b].map(id => el('strong', { style: 'color:' + colour[id] }, names[id])));
+    function choose(mode) {
+        q.set('model', mode.toLowerCase());
+        save();
+        buttons.forEach((button, i) => { button.setAttribute('aria-pressed', String(modes[i] === mode)); });
+        if (mode === 'Drawings') {
+            put(body, drawings(a, b));
+            return;
+        }
+        if (mode === 'Skulls') {
+            put(body, skulls3D(a, b, q.get('feature'), key => { q.set('feature', key); save(); }));
+            return;
+        }
+        const portraits = () => el('div', { class: 'portraits' }, [a, b].map(id => el('img', { src: id + '.jpg', alt: 'Imagined clay portrait · ' + names[id] })));
+        put(body, el('div', { class: 'atlas-panel' }, el('div', { class: 'atlas-night' }, namesRow, portraits(), el('div', { class: 'model-note' }, 'AI illustrations · imagined individuals')), el('div', { class: 'atlas-caption' }, el('h2', {}, 'Where the artist fills in gaps'), el('p', {}, 'Bone constrains the shape of a face. Hair, lips, ears and expression are artistic choices here. These portraits do not identify people from their DNA.'), b === 'denisovan' ? [morphology, study] : el('a', { href: skulls }, 'Skull evidence ↗')), el('p', { class: 'fine' }, (b === 'denisovan' ? 'The Denisovan face is especially uncertain. ' : '') + 'A portrait cannot represent a whole population.')));
+    }
+    switches.append(...buttons);
+    choose(modes.find(mode => mode.toLowerCase() === q.get('model')) ?? 'Skulls');
+    return el('section', {}, switches, body);
+}
+export function atlas(a, b, q, pairs) {
+    const tabs = el('div', { class: 'atlas-tabs', role: 'group', 'aria-label': 'Explore by' });
+    const panel = el('div');
+    function save() {
+        history.replaceState(null, '', '#/humans?' + q.toString());
+        for (const link of pairs.querySelectorAll('a')) {
+            const next = new URLSearchParams(q);
+            next.set('pair', link.dataset['pair'] ?? '');
+            link.href = '#/humans?' + next.toString();
+        }
+    }
+    const modes = ['Time', 'Fossils', 'Anatomy', 'Globe', 'Genes'];
+    const buttons = modes.map(mode => el('button', { type: 'button', onclick: () => { choose(mode); } }, mode));
+    function choose(mode) {
+        q.set('view', mode.toLowerCase());
+        buttons.forEach((button, i) => { button.setAttribute('aria-pressed', String(modes[i] === mode)); });
+        put(panel, mode === 'Genes' ? traitView(a, b, q, save) : mode === 'Fossils' ? fossils(a, b, q, save) : mode === 'Anatomy' ? anatomy(a, b, q, save) : mode === 'Globe' ? migrations(a, b, q, save) : timeline(a, b, q, save));
+        save();
+    }
+    tabs.append(...buttons);
+    choose(modes.find(mode => mode.toLowerCase() === q.get('view')) ?? 'Time');
+    return el('section', {}, tabs, panel);
+}

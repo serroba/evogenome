@@ -1,0 +1,94 @@
+/* Shared lesson space. Keep both copies visible while changing time and rate. */
+.molecular {
+  --foam: #a5edcf; --muted: #c4dcd5; --gold: #ffca65;
+  text-align: center; padding: clamp(18px, 3vh, 34px) 20px 12px;
+  background: radial-gradient(ellipse 48% 34% at 50% 45%,#1c4850,#12383a70 62%,transparent);
+}
+.molecular [hidden] { display: none; }
+.molecular button, .clock-next {
+  border-radius: 99px; background: transparent; border: 1px solid #94d7c966; color: inherit;
+  padding: 8px 16px; font: 600 15px/1.2 var(--sans); min-height: 44px;
+}
+.molecular :focus-visible { outline-color: var(--foam); }
+.molecular button:hover { background-color: #98dfbf1c; }
+.molecular h1 {
+  margin: 15px auto 10px; max-width: 19em; font: 400 clamp(34px, 5.1vw, 62px)/1 Georgia, serif;
+  letter-spacing: -.043em; text-wrap: balance; outline: none;
+}
+.clock-lead { margin: auto; max-width: 59ch; font-size: clamp(16px, 1.6vw, 19px); color: #deeee7; text-wrap: balance; }
+.clock-steps, .clock-actions, .clock-rate, .clock-info, .clock-notes div {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center;
+}
+.clock-steps { gap: clamp(5px, 2.6vw, 35px); }
+.clock-steps button {
+  color: var(--muted); border: 0; border-radius: 0; border-bottom: 2px solid transparent;
+  padding: 5px 2px; display: inline-flex; align-items: center; gap: 7px; font-size: 14px;
+}
+.clock-steps b { font: 500 12px/21px var(--sans); width: 23px; border-radius: 50%; border: 1px solid #ffffff55; }
+.clock-steps [aria-current] { color: var(--foam); border-bottom-color: currentColor; }
+.clock-steps [aria-current] b { background: var(--foam); color: #082825; }
+.clock-figure { margin: 10px auto 0; display: flex; max-width: 900px; align-items: stretch; gap: 15px; }
+.copy-key { display: flex; flex-direction: column; justify-content: space-around; font-weight: 600; color: var(--foam); font-size: 15px; }
+.copy-key span + span { color: #b5d6ff; }
+.clock-figure canvas { display: block; flex: 1; width: 0; height: clamp(162px, 24vw, 250px); cursor: crosshair; }
+.clock-info { gap: 0 16px; min-height: 42px; }
+.clock-model-label { color: var(--muted); font-size: 13px; }
+.clock-dots { font-size: 16px; font-weight: 600; }
+.clock-dots::before {
+  display: inline-block; vertical-align: 1px; width: 10px; height: 10px; margin-right: 8px; content: '';
+  border-radius: 100%; background: var(--gold); box-shadow: 0 0 10px #ffca6577;
+}
+.molecular .clock-inspect { border: 0; text-decoration: underline; text-underline-offset: 4px; font-weight: 500; color: var(--foam); padding: 6px; }
+.molecular .clock-inspect:disabled { visibility: hidden; }
+.clock-caption { color: #ffe1a3; font-size: 15px; margin-bottom: 8px; }
+.clock-scrub { display: grid; max-width: 740px; align-items: start; margin: 6px auto 20px; gap: 18px; grid-template-columns: 102px 1fr 168px; }
+.clock-scrub input { display: block; width: 100%; margin: 0; height: 44px; accent-color: var(--foam); cursor: ew-resize; }
+.clock-scrub output { font-size: 19px; line-height: 44px; text-align: right; color: var(--foam); font-weight: 600; font-variant-numeric: tabular-nums; }
+.clock-scale { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: -5px; }
+.clock-rate { margin: 8px 0 15px; gap: 7px; }
+.clock-rate button { padding-inline: 14px; }
+.clock-rate button[aria-pressed=true], .molecular .clock-next { color: #082825; background: var(--foam); font-weight: 650; }
+.molecular .clock-next:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding-inline: 24px; text-decoration: none; }
+.molecular .clock-next:hover { background: #d6ffef; }
+.clock-result { max-width: 61ch; margin: 8px auto 16px; display: grid; gap: 3px; text-wrap: balance; }
+.clock-result strong { color: #ffe0a1; font: 400 clamp(23px, 2.4vw, 30px)/1.22 Georgia, serif; }
+.clock-result small { color: var(--muted); font-size: 14px; }
+.clock-notes { margin: 6px auto 0; text-align: left; max-width: 65ch; color: var(--muted); }
+.clock-notes summary { padding-block: 12px; margin: auto; width: fit-content; font-size: 14px; cursor: pointer; }
+.clock-notes a { color: var(--foam); }
+.evidence { display: flex; gap: 10px 24px; margin-top: 28px; flex-wrap: wrap; }
+.evidence a { flex: 1 1 215px; display: flex; align-items: center; gap: 14px; min-height: 50px; font-weight: 600; text-decoration: none; color: #18594f; }
+.evidence a:hover { text-decoration: underline; }
+.evidence img { width: 45px; height: 45px; object-fit: cover; border-radius: 50%; background: #10312e; }
+.evidence img[src$=webp] { object-position: top; }
+@media (max-width: 650px) {
+  .molecular { padding: 10px 14px 5px; }
+  .clock-steps { gap: 3vw; }
+  .clock-steps button { font-size: 13px; gap: 4px; }
+  .clock-steps b { font-size: 11px; width: 19px; line-height: 17px; }
+  .molecular h1 { margin-top: 16px; }
+  .clock-lead { line-height: 1.38; }
+  .clock-figure { gap: 8px; margin-top: 5px; }
+  .copy-key { font-size: 13px; }
+  .clock-dots { font-size: 14px; }
+  .clock-info { gap: 0 8px; }
+  .molecular .clock-inspect { font-size: 13px; padding-inline: 3px; }
+  .clock-scrub { grid-template-columns: 1fr auto; margin: 0 auto 14px; column-gap: 12px; row-gap: 0; }
+  .clock-scrub > div { grid-row: 2; grid-column: 1 / -1; }
+  .clock-scrub output { grid-column: 2; grid-row: 1; font-size: 17px; }
+  .clock-play { justify-self: start; }
+  .clock-rate { font-size: 14px; margin-block: 5px 12px; }
+  .clock-rate span:first-child { width: 100%; }
+  .clock-result { font-size: 15px; }
+  .molecular .clock-next { padding-inline: 17px; }
+  .clock-actions { gap: 7px; }
+}
+@media (max-width: 458px) {
+  .clock-info .clock-inspect { width: 100%; }
+}
+@media (max-width: 360px) {
+  .clock-steps b { display: none; }
+  .molecular h1 { font-size: 31px; }
+  .clock-info { gap: 0 5px; }
+  .clock-dots, .clock-model-label { font-size: 12px; }
+}

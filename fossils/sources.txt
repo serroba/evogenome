@@ -1,0 +1,93 @@
+THE HUMAN FAMILY   /   Local specimen sources and calibration
+
+The scale bar represents 50 mm in the comparison view. It does not indicate
+physical size on your screen. The same zoom applies to both sides. Compare
+overall proportions, not small differences or missing pieces. Each specimen
+represents one individual. The materials below have their own licences.
+
+CRO-MAGNON 1   /   Homo sapiens
+LA FERRASSIE 1   /   Neandertal
+
+Two separate structured-light scans of casts, not scans of the original
+bones. Service de biologie du comportement, Université de Liège (ULiège).
+The provider reports Artec Eva scanner precision of 0.5–1 mm. This figure
+does not include casting, landmark or alignment uncertainty.
+
+Homo sapiens (Cro-Magnon 1)
+https://sketchfab.com/3d-models/homo-sapiens-cro-magnon-1-08da3a757e5f4a1a9650fec387143ace
+Homo neanderthalensis (La Ferrassie 1)
+https://sketchfab.com/3d-models/homo-neanderthalensis-la-ferrassie-1-deee9c36d66548ef82a7ae32c25a707b
+Both meshes licensed CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Obtained via Allen Institute for AI, Objaverse 1.0, original GLBs
+https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-141/08da3a757e5f4a1a9650fec387143ace.glb
+SHA-256 0a0ec9f37a7251d1d62a5e02c53ecfee187517a1973c01426d377d52788733d6
+https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-102/deee9c36d66548ef82a7ae32c25a707b.glb
+SHA-256 db8ec455d0bd3f64431b16fdbf926450200b886227ab95f9bf5a83a5775b0cd8
+
+Changes for display
+Applied the source rotations, centred each bounding box and repacked the
+geometry without textures. All triangles retained (356,322 and 382,512).
+The binary files are little-endian. A uint32 vertex count precedes six
+int16 values per vertex (XYZ times 100 and normal XYZ times 32,000), then
+uint32 triangle indices. Shading is illustrative. No shape morphing.
+
+The home page also includes cro-magnon.webp and la-ferrassie.webp.
+They are still renders of the same cast scans under the same CC BY 4.0
+licence, displayed during loading and when live 3D is unavailable. Each
+contains two stacked 640-pixel square frames rendered in the explorer
+at 46 and 90 degrees of yaw, zero pitch and a 250 mm field of view.
+
+Calibration
+The viewer estimates the plane of symmetry by comparing the scan with its
+reflection. A point near the most prominent part of the brow on the midline
+(glabella) and the farthest point on the back of the midline braincase
+(opisthocranion) approximate maximum cranial length. The tip of the nose
+is not an endpoint. Scan units and bounding boxes alone cannot establish
+a specimen's length.
+
+The two points below are in the aligned sagittal plane (vertical, depth),
+before pitch or scaling, within two scan units of the estimated midline.
+Cro-Magnon 1     (2.86, 95.41) to (-15.48, -101.35)     197.614 units
+La Ferrassie 1  (23.47, 94.09) to (-15.02, -102.98)     200.795 units
+
+A single factor per specimen converts those spans to reference lengths.
+The same factor applies in all three dimensions. Both use an orthographic
+projection and an approximately 8-degree brow-to-occiput incline in profile.
+These are visual alignments, not a formal anatomical registration.
+
+Cro-Magnon 1   203 mm   GOL, CroM1 in the Narmada comparative measurements
+https://www.researchgate.net/publication/322570026_SIGNIFICANCE_OF_HUMAN_POST-CRANIAL_FOSSILS_FROM_NARMADA_WITH_REMARKS_ON_THE_SKULLCAP
+La Ferrassie   209 mm   Historical length, table 2.13 (La Ferrassie, France)
+https://www.ibri.org/Books/Pun_Evolution/Pun_Evolution.pdf#page=116
+The latter table identifies the locality only. We use this value as an
+estimate for the adult La Ferrassie 1. The maximum displayed transverse span
+is about 157 mm compared with the table's 158 mm. This is a cross-check,
+not a guarantee of accuracy. Do not infer biological differences of a few
+millimetres from the display.
+
+HARBIN   /   Denisovan
+
+Ni et al. (2021), Massive cranium from Harbin in northeastern China
+establishes a new Middle Pleistocene human lineage, The Innovation 2, 100130.
+Video S1, yaw movie, © 2021 The Author(s), CC BY-NC-ND 4.0
+https://creativecommons.org/licenses/by-nc-nd/4.0/
+https://doi.org/10.1016/j.xinn.2021.100130
+https://pmc-oa-opendata.s3.amazonaws.com/PMC8454562.1/mmc2.mp4
+SHA-256 a3f506572f91d5b9f8324ade9a3a3579368cf8298420910bccaf49836c52845f
+
+The original video is included unchanged for noncommercial use. It is
+excluded from the code licence. The browser seeks the nearest frame.
+There are 100 yaw intervals and a repeated endpoint. Front is approximately
+frame 25 and right profile is frame 50. No free tilt or surface measurements
+are possible from this recording.
+
+Supplementary table 2 reports a maximum cranial length of 221.3 mm and
+a breadth of 164.1 mm. The approximate profile distance from brow to rear
+is 405 pixels in the 510 x 394 recording. At this calibration the frontal
+silhouette spans about 168 mm. Perspective, framing and differences in
+landmark placement make the ruler approximate for this specimen.
+https://pmc-oa-opendata.s3.amazonaws.com/PMC8454562.1/mmc1.pdf
+Later DNA evidence linking the Harbin individual to Denisovans
+https://pubmed.ncbi.nlm.nih.gov/40920634/
