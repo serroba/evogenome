@@ -127,6 +127,8 @@ The genome datasets live outside the repository. Their sources and terms are lis
 The human family explorer (`#/humans`) also includes local teaching assets that work without the genome store.
 
 - The globe and fossil map use public-domain [Natural Earth land polygons](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/). Arrows illustrate possible directions of dispersal. They do not trace known journeys.
+- Anatomy → Skulls loads independent University of Liège scans of the Cro-Magnon 1 and La Ferrassie 1 casts (CC BY 4.0) and the original Harbin CT yaw video by Ni et al. (CC BY-NC-ND 4.0). These local assets are excluded from the code licence. The Harbin recording is for noncommercial use only. See [asset credits, calibration and uncertainties](web/fossils/sources.txt).
+- Under Other specimens, readers can load optional external viewers. Sketchfab hosts the [Mladeč 1 surface scan](https://sketchfab.com/models/509f150ada6d4e92962bba97d50fffe7) from the Natural History Museum Vienna and a [Guattari 1 CT model](https://sketchfab.com/models/793f3265779a4114803f698d8544ca79) uploaded by paleoGlasnost. [Ni et al. (2021)](https://pmc.ncbi.nlm.nih.gov/articles/PMC8454562/) supply Harbin CT rotations S1 and S2 through the NCBI archive. The additional viewers use their providers’ terms. These optional views require internet access. Third-party requests begin only on reader action.
 - The three clay-style portraits are AI-generated artistic interpretations. Hair, expression and soft tissue are speculative.
 
 Genome and protein data sources
@@ -139,6 +141,8 @@ Genome and protein data sources
 - Chimpanzee alignment: [UCSC Genome Browser](https://genome.ucsc.edu/) hg19 vs panTro6
 
 ## Licence
+
+The code is open source. The bundled [Harbin CT recording](web/fossils/harbin.mp4) is separately licensed under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/). For noncommercial redistribution, keep the original video unchanged and include [its credits and licence notice](web/fossils/sources.txt). For a commercial distribution, omit the video or obtain separate permission.
 
 Except for third-party assets listed above, the project is licensed under either of
 
