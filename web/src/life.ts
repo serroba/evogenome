@@ -60,7 +60,8 @@ function fork(slug: Relative, name: string): HTMLElement {
     el('div', { class: 'life-date', 'aria-live': 'polite' },
       el('span', {}, 'Last shared ancestor'), el('strong', {}, 'About ' + branch.when + ' years ago'),
       el('div', {}, 'One study estimates ', el('a', { href: branch.url }, branch.range + ' years ↗'))),
-    el('p', { class: 'life-story' }, branch.story), clock(branch));
+    el('p', { class: 'life-story' }, branch.story), clock(branch),
+    el('a', { class: 'tree-link', href: '#/tree?a=human&b=' + slug }, 'See this fork on the 3D tree →'));
 }
 
 function bases(row: string, peer: string): HTMLElement {

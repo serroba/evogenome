@@ -28,7 +28,7 @@
 }
 .chapters a:hover { background: var(--paper); }
 .chapters a[aria-current] { background: var(--ink); color: #fff; }
-@media (max-width: 965px) {
+@media (max-width: 1060px) {
   .top { --edge: 16px; }
   .shortcuts { display: none; }
   #atlas-menu { margin-left: auto; }

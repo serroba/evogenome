@@ -7,7 +7,7 @@ export const relatives = ['bonobo', 'fly', 'honeybee', 'monarch', 'fireant', 'ho
 export type Relative = typeof relatives[number];
 export const families = ['ATP5F1B', 'GAPDH', 'RPS3'] as const;
 export type Family = typeof families[number];
-const geneSchema = obj({ name: str, id: str, protein: str, transcript: str, chrom: str, code: int, dna: str });
+export const geneSchema = obj({ name: str, id: str, protein: str, transcript: str, chrom: str, code: int, dna: str });
 export type Example = Infer<typeof geneSchema>;
 export const lifeSchema = record(obj({ common: str, scientific: str, accession: str, length: int,
   chromosomes: arr(obj({ name: str, acc: str, length: int })), genes: record(geneSchema) }));
