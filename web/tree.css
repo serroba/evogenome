@@ -1,0 +1,217 @@
+.tree-discovery { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 30px; }
+.tree-discovery .life-ribbon { margin: 0; gap: 14px; }
+.tree-discovery .life-ribbon:last-child { background: #114452; }
+.tree-discovery .life-ribbon:last-child:hover { background: #175766; }
+.tree-discovery .life-ribbon strong { font-size: clamp(21px, 2.2vw, 28px); }
+.tree-discovery .life-ribbon svg { width: clamp(44px, 5vw, 70px); }
+.tree-link { display: inline-block; padding: 6px 12px 11px; font-weight: 600; }
+
+body:is([data-section=tree],[data-section=cells]) { background: #061f20; color: #f9f6e9; }
+body:is([data-section=tree],[data-section=cells]) .top { background: #082825; border-color: #b5ebd321; }
+body:is([data-section=tree],[data-section=cells]) :is(.wordmark svg, footer a, main a) { color: #a5edcf; }
+body:is([data-section=tree],[data-section=cells]) #atlas-menu { border-color: #a5edcf55; }
+body:is([data-section=tree],[data-section=cells]) .chapters { color: var(--ink); }
+body:is([data-section=tree],[data-section=cells]) :focus-visible { outline-color: #ffda83; }
+body:is([data-section=tree],[data-section=cells]) main { max-width: none; margin: 0; padding: 0; }
+body:is([data-section=tree],[data-section=cells]) footer { color: #b5ceca; border-color: #ffffff26; }
+.time-tree {
+  --gold: #ffda83;
+  --pale: #bbd6ce;
+  --edge: clamp(18px, 4vw, 42px);
+  background: radial-gradient(ellipse 50% 430px at 50% 342px, #164842 0%, #0c3532 45%, transparent 98%),
+    linear-gradient(#082825, #061e20 780px, #061f20);
+}
+.time-tree header { max-width: 1270px; margin: auto; display: flex; align-items: center; gap: 24px; padding: 14px var(--edge) 12px; }
+.time-tree h1, .tree-story h2, .tree-date { font: 400 clamp(36px, 3.5vw, 48px)/1.08 Georgia, serif; margin: 0; letter-spacing: -.04em; }
+.tree-prompt { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 42px; color: var(--pale); font-size: 17px; }
+.time-tree button { color: inherit; background: none; border: 0; padding: 0; }
+.time-tree .tree-clear { color: var(--gold); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; min-height: 42px; }
+.tree-scene { position: relative; max-width: 1220px; margin-inline: auto; }
+.tree-stage { position: relative; height: clamp(420px, 100svh - 367px, 585px); overflow: hidden; user-select: none; }
+.tree-stage canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.tree-stage:active canvas { cursor: grabbing; }
+.time-tree .tree-tip, .time-tree .tree-node { position: absolute; left: 0; top: 0; touch-action: manipulation; }
+.time-tree .tree-tip {
+  min-width: 44px; min-height: 44px; border-radius: 14px; line-height: 1.13; color: #fffdf1;
+  font-weight: 600; font-size: 13px; text-shadow: 0 1px 5px #001717, 0 1px 3px #001717;
+}
+.tree-tip .life-portrait { width: 42px; margin: 0 auto 1px; filter: drop-shadow(0 3px 4px #02141566); }
+.tree-tip span, .tree-tip b { display: block; max-width: 8.1em; text-wrap: balance; }
+.tree-tip b { display: none; }
+.tree-tip:is(:hover, [aria-pressed=true]) .life-portrait { filter: drop-shadow(0 0 9px #ffda8388); }
+.time-tree .tree-tip:is(:hover, [aria-pressed=true]) { color: var(--gold); }
+.tree-tip.muted:not(:hover, :focus) { opacity: .54; }
+.time-tree .tree-node { width: 42px; height: 42px; border-radius: 50%; z-index: 5; }
+.tree-node span {
+  display: none; position: absolute; bottom: 95%; left: 50%; transform: translateX(-50%);
+  font-size: 14px; font-weight: 600; white-space: nowrap; padding: 6px 10px;
+  border-radius: 8px; background: #022021f5; color: var(--gold); box-shadow: 0 2px 18px #04221f;
+}
+.tree-node:focus-visible span { display: block; }
+@media (hover: hover) {
+  .tree-node:hover span { display: block; }
+  .tree-node:hover { background: #ffd4861f; }
+}
+.tree-orbit { position: relative; padding: 2px 8px 9px; justify-content: center; display: flex; align-items: center; gap: 6px; color: #d2ece2; }
+.tree-orbit span { font-size: 14px; color: var(--pale); margin-right: 6px; }
+.tree-orbit button, .tree-transport button {
+  display: grid; place-items: center; min-width: 44px; height: 44px;
+  border-radius: 24px; border: 1px solid #bbe7d750; color: #d4f7e8; background: #082926b0;
+}
+.tree-orbit button:hover, .tree-transport button:enabled:hover { background: #165249; }
+.tree-console {
+  display: grid; grid-template-columns: minmax(260px,1fr) auto; grid-template-areas: "now controls" "rail rail";
+  align-items: center; max-width: 1270px; margin: 0 auto; padding: 0 var(--edge) 13px;
+}
+.tree-readout { grid-area: now; display: flex; align-items: center; gap: 20px; }
+.tree-date { font-size: clamp(28px, 3vw, 40px); color: var(--gold); font-variant-numeric: lining-nums; }
+.tree-count { color: #cae6d7; border-left: 1px solid #bcebdd55; padding-left: 19px; line-height: 1.25; }
+.tree-transport { grid-area: controls; display: flex; gap: 9px; align-items: center; }
+.tree-transport .tree-play { display: flex; justify-content: center; background: #a5edcf; color: #062e28; font-weight: 700; min-width: 148px; gap: 7px; }
+.tree-transport .tree-play:enabled:hover { background: #cdffe4; }
+.tree-play svg { fill: currentColor; width: 17px; }
+.tree-transport button:disabled { opacity: .35; cursor: default; }
+.tree-rail { grid-area: rail; margin-top: 5px; }
+.tree-track { position: relative; height: 42px; display: grid; align-items: center; }
+.tree-marks { position: absolute; left: 11px; right: 11px; display: flex; align-items: center; justify-content: space-between;
+  height: 3px; background: linear-gradient(to right, var(--gold) var(--progress), #49706a var(--progress)); }
+.tree-marks i { border-radius: 50%; width: 10px; height: 10px; background: #c4e1d3; border: 2px solid #557e72; }
+.tree-marks i:first-child { margin-left: -5px; }
+.tree-marks i:last-child { margin-right: -5px; }
+.tree-track input { position: relative; appearance: none; margin: 0; height: 100%; width: 100%; cursor: ew-resize; background: none; }
+.tree-track input::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; background: var(--gold); border: 3px solid #fff2ba; border-radius: 50%; box-shadow: 0 0 15px #ffda837d; }
+.tree-track input::-moz-range-thumb { width: 16px; height: 16px; background: var(--gold); border: 3px solid #fff2ba; border-radius: 50%; box-shadow: 0 0 15px #ffda837d; }
+.tree-scale { display: flex; color: var(--pale); justify-content: space-between; font-size: 14px; margin-top: -2px; }
+.tree-lesson, .tree-sources { max-width: 1270px; margin-inline: auto; padding: 20px var(--edge) 28px; }
+.tree-lesson { display: flex; align-items: center; gap: 24px; justify-content: space-between; border-top: 1px solid #d7fff12b; }
+.tree-story h2 { font-size: clamp(26px,2.2vw,33px); }
+.tree-story p, .tree-sources p { color: #d6e9dc; font-size: 17px; line-height: 1.5; margin: 9px 0; text-wrap: pretty; }
+.tree-story a { font-size: 14px; }
+.tree-story .tree-skip { color: #a5edcf; text-decoration: underline; text-underline-offset: 3px; min-height: 36px; }
+.tree-dna { flex-shrink: 0; font-weight: 600; max-width: 220px; }
+.tree-sources { padding-top: 0; }
+.tree-sources summary { color: #a5edcf; font-weight: 600; cursor: pointer; padding: 10px 0; }
+.tree-sources ol { list-style: none; padding: 0; }
+.tree-sources li { display: grid; grid-template-columns: 1.3fr 1fr 1fr; font-size: 15px; gap: 8px; padding: 11px 0; border-top: 1px solid #afdbc332; }
+.tree-workspace {
+  display: grid; grid-template-columns: minmax(0, 1.56fr) minmax(385px, 1fr); gap: 25px;
+  max-width: 1270px; margin-inline: auto; padding: 0 var(--edge) 12px;
+}
+.tree-left, .tree-protein { min-width: 0; }
+.tree-scene { border: 1px solid #49706a96; border-radius: 22px; background: radial-gradient(ellipse at 42% 44%, #113f3d, #072627 73%); }
+.tree-orbit button { width: 40px; height: 40px; }
+.tree-tip span { white-space: nowrap; max-width: none; }
+.tree-stage .tree-tip { width: max-content; }
+.tree-stage .tree-tip.muted:not(:hover,:focus) { opacity: .6; }
+.tree-walk, .tree-walk > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tree-walk { order: -1; padding-bottom: 10px; gap: 6px 14px; font-size: 14px; color: var(--pale); }
+.tree-left { display: flex; flex-direction: column; }
+.tree-walk span { margin-right: 4px; }
+.tree-walk button, .protein-actions button {
+  border-radius: 18px; border: 1px solid #a0e0ca55; min-height: 37px; padding: 6px 11px; color: #a5edcf; font-weight: 600;
+}
+.tree-walk button:hover, .protein-actions button:hover { background: #174642; }
+.tree-lesson { padding: 14px 0; display: block; }
+.tree-story p { font-size: 16px; }
+.tree-story a { display: block; margin: 2px 0 9px; }
+.tree-jump { display: none; }
+.tree-links { display: flex; align-items: center; margin-left: auto; gap: 16px; order: 1; font-weight: 600; }
+.tree-cells { padding: 10px 0; white-space: nowrap; }
+.tree-protein { padding: 15px 0 0; align-self: start; }
+.tree-protein h2 { font: 400 clamp(28px, 2.55vw, 37px)/1.08 Georgia, serif; letter-spacing: -.035em; margin: 0 0 9px; }
+.tree-protein p { color: #deede5; line-height: 1.45; margin: 8px 0 11px; }
+.tree-protein .protein-fact { color: var(--gold); font-weight: 600; text-wrap: pretty; }
+.protein-actions { display: flex; gap: 6px; font-size: 13px; flex-wrap: wrap; }
+.protein-actions button { padding: 4px 9px; }
+.protein-row, .protein-head {
+  display: grid; width: 100%; grid-template-columns: 39px 1fr 91px 24px 85px; align-items: center;
+  text-align: left; min-height: 40px; font-size: 14px;
+}
+.protein-head { color: var(--pale); font-size: 12px; text-transform: uppercase; letter-spacing: .09em; min-height: 30px; margin-top: 9px; }
+.protein-head span:first-child { grid-column: 1 / span 2; }
+.protein-head span:nth-child(2) { text-align: center; }
+.protein-head span:last-child { grid-column: 5; text-align: center; }
+.protein-rows .protein-row { border-radius: 0; border-top: 1px solid #b2e7d821; }
+.protein-row svg { width: 34px; }
+.protein-row > span { line-height: 1.12; font-weight: 500; }
+.protein-row code, .protein-blocks { display: flex; justify-content: center; gap: 6px; }
+.protein-row code { font: 600 15px var(--mono); letter-spacing: .06em; color: #b1dfd6; }
+.protein-row code b { color: #fcf9e9; }
+.protein-arrow { text-align: center; color: #a8d0c4; }
+.protein-blocks b { font-size: 14px; background: #95edd224; color: #cdfff2; border-radius: 7px; padding: 6px 4px; min-width: 38px; text-align: center; }
+.protein-blocks .universal { color: #ffde9d; background: #ffd48620; }
+.protein-row:hover { background: #a2edcd19; }
+.tree-protein summary { padding: 12px 0; cursor: pointer; font-weight: 600; color: #a5edcf; }
+.tree-protein details { margin: 9px 0; border-top: 1px solid #c0ecd844; }
+.protein-method, .protein-record { font-size: 14px; }
+.protein-strand { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 4px; margin-top: 12px; }
+.protein-strand button { padding: 9px 0; line-height: 1.35; background: #1e4946; }
+.protein-strand small { font: 12px var(--mono); }
+.protein-strand b { display: block; font-size: 18px; }
+.protein-strand button[aria-pressed=true] { background: var(--gold); color: #082825; }
+.protein-record input { display: block; margin: 6px 0; width: 100%; accent-color: var(--gold); height: 36px; }
+.protein-record code { display: block; overflow-wrap: anywhere; font: 13px/1.5 var(--mono); letter-spacing: .05em; margin: 10px 0 20px; }
+.protein-codon b, .protein-codon strong { color: var(--gold); }
+@media (max-width: 1160px) {
+  .time-tree { --edge: 20px; }
+  .tree-workspace { gap: 19px; }
+}
+@media (max-width: 1050px) {
+  .tree-tip span { display: none; }
+  .tree-tip b { display: block; font-weight: 600; }
+}
+@media (max-width: 940px) {
+  .tree-links { order: 0; font-size: 15px; }
+  .tree-discovery .life-ribbon > span { display: flex; }
+  .tree-readout { display: block; }
+  .tree-count { display: block; border: none; padding: 5px 0 0; font-size: 14px; }
+  .tree-sources li { display: flex; flex-wrap: wrap; gap: 3px 14px; }
+  .tree-workspace { display: block; max-width: 750px; }
+  .tree-console { max-width: 750px; }
+  .tree-stage { height: clamp(360px, 100svh - 428px, 570px); }
+  .time-tree header { flex-wrap: wrap; gap: 0; justify-content: space-between; max-width: 750px; padding-bottom: 0; }
+  .tree-prompt { width: 100%; justify-content: start; }
+  .time-tree .tree-jump { display: block; color: var(--gold); font-size: 15px; font-weight: 600; min-height: 42px; }
+}
+@media (max-width: 760px) {
+  .tree-discovery { grid-template-columns: 1fr; gap: 10px; }
+  .tree-console { grid-template-columns: 1fr; grid-template-areas: "now" "rail" "controls"; margin-top: 0; padding-top: 5px; }
+  .tree-readout { display: flex; justify-content: space-between; gap: 6px; }
+  .tree-transport { justify-content: center; gap: 14px; margin-top: 6px; }
+  .tree-dna { display: inline-block; max-width: none; }
+  .tree-rail { margin-top: 1px; }
+  .tree-orbit { margin: 0 auto; }
+  .tree-sources li a:first-child { width: 100%; }
+}
+@media (max-width: 620px) {
+  .tree-cells { text-transform: capitalize; }
+  .tree-cells span { display: none; }
+  .time-tree { --edge: 14px; }
+  .time-tree h1 { font-size: 33px; }
+  .time-tree header { padding-top: 11px; }
+  .tree-prompt { font-size: 15px; line-height: 1.25; gap: 6px; min-height: 38px; }
+  .tree-tip .life-portrait { width: 34px; }
+  .tree-tip b { font-size: 12px; }
+  .time-tree .tree-node { width: 31px; height: 31px; }
+  .tree-node span { font-size: 12px; }
+  .tree-date { font-size: clamp(20px,6vw,28px); }
+  .tree-count { font-size: 13px; padding-top: 2px; }
+  .tree-scale { font-size: 13px; }
+  .tree-orbit span { font-size: 12px; max-width: 78px; line-height: 1.12; }
+  .tree-orbit { gap: 4px; }
+  .tree-walk { min-height: 89px; font-size: 13px; gap: 5px; align-content: center; }
+  .tree-walk > div { gap: 4px; }
+  .tree-walk button { padding: 4px 9px; }
+  .tree-story p, .tree-sources p { font-size: 16px; }
+  .tree-scene { margin-inline: -8px; }
+  .protein-row, .protein-head { grid-template-columns: 34px 1fr 76px 18px 73px; font-size: 13px; }
+  .protein-row code { font-size: 14px; }
+  .protein-blocks b { min-width: 33px; font-size: 13px; }
+  .protein-row svg { width: 31px; }
+  .protein-head { font-size: 11px; }
+}
+@media (max-width: 383px) {
+  .tree-links { gap: 8px; }
+  .tree-orbit span { display: none; }
+  .tree-tip b { font-size: 11px; }
+}

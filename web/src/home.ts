@@ -6,6 +6,8 @@ import { asset, el, link, publicPreview, put, recall } from './ui.ts';
 // The navigation and the chapter index use the same titles. Saved places stay on this device.
 export const chapters = [
   { route: '', title: 'Molecular clock', prompt: 'Estimate time from differences in DNA.' },
+  { route: 'tree', title: 'Tree of life', prompt: 'Travel back through the shared history of twelve species in 3D.' },
+  { route: 'cells', title: 'Compare cells', prompt: 'Where do twelve species keep their DNA?' },
   { route: 'life', title: 'Compare species', prompt: 'See where nine species meet us on the family tree.' },
   { route: 'change', title: 'How DNA changes', prompt: 'Follow DNA from parents to children.' },
   { route: 'variation', title: 'Genetic drift', prompt: 'Watch a DNA variant spread or disappear by chance.' },
@@ -64,9 +66,13 @@ export function showHome(view: HTMLElement, q: URLSearchParams, skulls: boolean)
   const exhibit = el('div', { class: 'exhibit' });
   put(view, el('div', { class: 'home' }, exhibit,
     el('section', { class: 'discoveries', 'aria-labelledby': 'discover-title' },
-      el('a', { class: 'life-ribbon', href: '#/life' },
-        el('span', {}, ['bonobo', 'monarch', 'arabidopsis', 'honeybee'].map(portrait)),
-        el('strong', {}, 'Compare human DNA with nine species'), el('b', { 'aria-hidden': 'true' }, '→')),
+      el('div', { class: 'tree-discovery' },
+        el('a', { class: 'life-ribbon', href: '#/life' },
+          el('span', {}, ['bonobo', 'monarch'].map(portrait)),
+          el('strong', {}, 'Compare human DNA with nine species'), el('b', { 'aria-hidden': 'true' }, '→')),
+        el('a', { class: 'life-ribbon', href: '#/tree' },
+          el('span', {}, ['arabidopsis', 'honeybee'].map(portrait)),
+          el('strong', {}, 'Travel back through the 3D tree of life'), el('b', { 'aria-hidden': 'true' }, '→'))),
       el('h2', { id: 'discover-title' }, skulls ? 'What can DNA tell us?' : 'More clues in our DNA'),
       el('div', { class: 'stories' },
         story('#/variation', 'drift.svg', 'Genetic drift', 'Can a change spread by chance alone?'),
