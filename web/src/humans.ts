@@ -50,7 +50,7 @@ export function showHumans(view: HTMLElement, params: URLSearchParams): void {
         el('a', { href: '#/kin?step=4&group=' + pair.group }, 'Find shared letters on chromosomes'),
         el('a', { href: '#/kin?step=6' }, 'Explore clues to appearance'))),
     el('section', { class: 'human-story' }, el('h2', {}, pair.title), el('p', {}, pair.story),
-      el('div', { class: 'human-links' }, el('a', { href: '#/relatives?step=' + (sisters ? '3' : '2') }, 'See where the branches meet again'),
+      el('div', { class: 'human-links' }, el('a', { href: '#/relatives?step=' + (sisters ? '4' : '3') }, 'See where the branches meet again'),
         el('a', { href: pair.study }, pair.author)))));
   if (restoreFocus) nav.querySelector<HTMLAnchorElement>('a[aria-current]')?.focus({ preventScroll: true });
 

@@ -1,7 +1,8 @@
 // Meet the relatives: Neandertals and Denisovans, from the family tree down to single letters.
 // Measured numbers come from the archaic genomes themselves (build/v0/archaic). Published numbers are labelled as such.
 // Hand-written teaching text: NOT yet reviewed by a teacher or a biologist.
-import { guide, rich, plain } from './teach.ts';
+import { guide, rich, plain, guess as ask, recap, type Choice } from './teach.ts';
+import { svg, title as svgTitle } from './draw.ts';
 import { el, put, fmt, remember, hex, type Child } from './ui.ts';
 import * as data from './data.ts';
 import type { ArchaicGene, Coding } from './data.ts';
@@ -60,68 +61,108 @@ const STRANDS: readonly Strand[] = [
   { from: 'nean', fy: 92000, to: 'deni', ty: 88000, lift: 0.5, id: 'denny' },
 ];
 // Remains whose DNA has been read. `at` is a line id or 'denny' (the middle of that strand).
-interface Remains { at: LineId | 'denny'; years: number; text: string; stop: number }
+interface Remains { at: LineId | 'denny'; years: number; text: string; stops: readonly string[] }
 const REMAINS: readonly Remains[] = [
-  { at: 'sapiens', years: 45000, text: 'Ranis and Zlatý kůň', stop: 1 },
-  { at: 'denny', years: 90000, text: 'Denny', stop: 2 },
-  { at: 'nean', years: 120000, text: 'the Altai woman', stop: 3 },
-  { at: 'deni', years: 65000, text: 'the finger bone', stop: 3 },
-  { at: 'nean', years: 430000, text: 'Sima de los Huesos', stop: 4 },
+  { at: 'sapiens', years: 45000, text: 'Ranis and Zlatý kůň', stops: ['DNA from a bone', '45,000 years ago'] },
+  { at: 'denny', years: 90000, text: 'Denny', stops: ['90,000 years ago'] },
+  { at: 'nean', years: 120000, text: 'the Altai woman', stops: ['120,000 years ago'] },
+  { at: 'deni', years: 65000, text: 'the finger bone', stops: ['120,000 years ago'] },
+  { at: 'nean', years: 430000, text: 'Sima de los Huesos', stops: ['450,000 years ago'] },
 ];
 const RING = { x: -0.4, y: 0.6, r: 3.3 };
 
-interface StepText { name: string; sub: string; see: string; whyTitle?: string; why: string; try: string }
+interface Ask { question: string; choices: readonly Choice[] }
+interface StepText { name: string; sub: string; lead?: string; see: string; whyTitle?: string; why: string; try: string; deeper?: string; ask?: Ask }
 type TimeStep = StepText & { kind: 'time'; years: number };
-type Step = TimeStep | (StepText & { kind: 'side'; years: number }) | (StepText & { kind: 'count' | 'align' | 'fusion' | 'wall' | 'gene' | 'map' });
+type Step = TimeStep | (StepText & { kind: 'side' | 'bone'; years: number }) | (StepText & { kind: 'count' | 'align' | 'fusion' | 'wall' | 'gene' | 'map' });
 type Kind = Step['kind'];
 /** How far each kind of step rocks from side to side, in radians. */
-const SWAY: Record<Kind, number> = { gene: 0, fusion: 0, time: 0.12, side: 0.12, count: 0.12, align: 0.12, wall: 0.35, map: 0.35 };
+const SWAY: Record<Kind, number> = { gene: 0, fusion: 0, time: 0.12, bone: 0.12, side: 0.12, count: 0.12, align: 0.12, wall: 0.35, map: 0.35 };
 
 const STEPS: readonly Step[] = [
   { kind: 'time', years: 0, name: 'Today', sub: 'one kind of human',
-    see: 'You are standing in the present, looking back in time. Each tube is a population: parents passing their DNA to children, generation after generation. The further away, the longer ago. '
-      + 'Today there is only one tube of humans left, ours, holding every person alive. The orange tube is the chimpanzees, our closest living relatives.',
-    why: 'Every living person belongs to one species, Homo sapiens: we can all have children together, and any two of us differ at only about 1 DNA letter in 1,000. '
-      + 'For most of the human story, though, we were not alone. Each ring ahead marks a stop on the way back.',
-    try: 'Drag to look around, then fly back 45,000 years.' },
+    lead: 'Neandertals were real people, and some of their DNA is in you. How can anyone know that from bones tens of thousands of years old? And why are they gone?',
+    see: 'You are standing in the present, looking back in time. Each tube is a [[population]]: parents passing their DNA to children, generation after generation. The further away, the longer ago. '
+      + 'Today only one tube of humans is left, ours, holding everyone alive. The orange tube is the chimpanzees, our closest living relatives.',
+    why: 'Every living person belongs to one [[species]], Homo sapiens: we can all have children together, and any two of us differ at only about 1 DNA letter in 1,000. '
+      + 'For most of the human story, though, we were not alone. Each ring ahead is a stop on the way back.',
+    try: 'Drag to look around. Then, before flying back, see how DNA is read from a bone.' },
+  { kind: 'bone', years: 45000, name: 'DNA from a bone', sub: 'how it is read',
+    lead: 'Everything in this chapter starts with a few grams of bone or tooth, ground to powder.',
+    see: 'On our tube, 45,000 years back: bones from Ranis in Germany and Zlatý kůň in Czechia, whose DNA you meet next. Below, what DNA looks like once it is out of a bone that old: not a long thread but a heap of short pieces, with worn ends.',
+    whyTitle: 'How it is read',
+    why: 'After death, DNA breaks into ever smaller pieces, and some of its letters wear: a C near the end of a piece often reads as a T. Cold, dry caves slow this down. '
+      + 'The pieces are read as in "How a genome is read": each one is placed where it matches the [[reference genome]], and where several pieces overlap, the letter can be trusted. '
+      + 'The wear is useful too: it shows a piece is truly old, and not from someone who handled the bone.',
+    try: 'Guess first, then look at the pieces below.',
+    ask: { question: 'How long is a typical piece of DNA read from a 45,000-year-old bone?', choices: [
+      { label: 'About 50 letters', right: true, reply: 'Yes: usually a few dozen letters, sometimes fewer than 30. A chromosome is tens of millions of letters long, so a whole genome is put together from hundreds of millions of these pieces.' },
+      { label: 'About 5,000 letters', reply: 'DNA taken from a living person is that long or longer. Ancient DNA comes already broken: usually a few dozen letters.' },
+      { label: 'A whole chromosome', reply: 'Not even fresh DNA survives extraction that long. Ancient DNA is usually a few dozen letters a piece.' }] },
+    deeper: 'Most DNA in an old bone is not human at all, but from bacteria and fungi that lived in it after death; often well over 90%. Laboratories work in clean rooms, in full suits, and tag every piece they read, so that contamination can be measured. '
+      + 'Reading the same stretch many times over is called coverage: the Altai Neandertal later in this chapter was read about 50 times over; Thorin, a late Neandertal from France, about once (1.3 times), enough to compare him with others but not to be sure of every letter.' },
   { kind: 'time', years: 45000, name: '45,000 years ago', sub: 'we meet them',
     see: 'Two more tubes run beside ours: the Neandertals (purple) and the Denisovans (blue). Neither survives today: no Neandertal remains are younger than about 40,000 years. '
       + 'The strands that cross into our tube are interbreeding: their DNA flowing into our ancestors.',
-    why: 'The oldest modern human genomes from Europe, from Ranis in Germany and Zlatý kůň in Czechia, are about 45,000 years old, and already carry Neandertal DNA from mixing a few thousand years earlier (Sümer et al. 2024). '
-      + 'People whose ancestors left Africa still carry it: about 2% of their DNA. People in Papua New Guinea and Australia also carry a few percent of Denisovan DNA. '
+    why: 'The oldest modern human genomes from Europe, from Ranis and Zlatý kůň, already carry Neandertal DNA, from mixing a few thousand years before they lived. '
+      + 'Today people whose families come from outside Africa carry about 2% Neandertal DNA, and people in Papua New Guinea and Australia also a few percent Denisovan. '
       + 'That our ancestors had children with them, whose descendants are alive today, is one of the strongest signs that they were human too.',
-    try: 'Follow the strands from the purple and blue tubes into ours.' },
+    try: 'Follow the strands from the purple and blue tubes into ours.',
+    deeper: 'Ranis and Zlatý kůň: Sümer et al. 2024. Because their Neandertal ancestor lived only a few thousand years before them, their Neandertal pieces are long; yours are short, cut again in every generation since (How DNA changes, step 4). Neither group has descendants alive today.' },
   { kind: 'time', years: 90000, name: '90,000 years ago', sub: 'a child of both',
-    see: 'The short strand between the purple and the blue tube is one person: Denny, a girl who lived about 90,000 years ago. Her mother was a Neandertal and her father a Denisovan.',
-    why: 'She is known from a single fragment of bone from Denisova Cave in Siberia, too broken to tell what kind of human it came from. Its DNA told: for almost every chromosome, one copy is Neandertal and the other Denisovan, '
-      + 'which only happens in a first-generation child (Slon et al. 2018).',
-    try: 'Drag sideways to see the strand cross from one tube to the other.' },
+    lead: 'Guess first: what would the DNA of a child with a Neandertal mother and a Denisovan father look like?',
+    see: 'The short strand between the purple and the blue tube is one person: Denny, a girl who lived about 90,000 years ago.',
+    why: 'She is known from a single fragment of bone from Denisova Cave in Siberia, too broken to tell what kind of human it came from. Her DNA told: for almost every chromosome, one copy is Neandertal and the other Denisovan. '
+      + 'That only happens in a first-generation child: one copy from each parent, before any shuffling in later generations.',
+    try: 'Make your guess, then drag sideways to see the strand cross from one tube to the other.',
+    ask: { question: 'Her mother was a Neandertal and her father a Denisovan. What does her DNA look like?', choices: [
+      { label: 'Neandertal pieces scattered through', reply: 'That is what a grandchild would look like, after the copies are shuffled once more. A child gets one whole copy of every chromosome from each parent.' },
+      { label: 'One copy Neandertal, one Denisovan', right: true, reply: 'Yes, on almost every chromosome: one copy from her Neandertal mother, the other from her Denisovan father. That is how scientists knew she was their daughter, not a later descendant.' },
+      { label: 'Mostly like her mother', reply: 'Each parent gives one copy of every chromosome, so both count equally.' }] },
+    deeper: 'Slon et al. 2018. Her father\'s Denisovan family also carried some Neandertal DNA from further back: the two groups met more than once.' },
   { kind: 'time', years: 120000, name: '120,000 years ago', sub: 'the Altai woman',
     see: 'On the purple tube: the Neandertal woman whose genome you will read in this chapter. On the blue tube, a little nearer to today, the finger bone of a Denisovan girl.',
-    why: 'Both were found in Denisova Cave in the Altai Mountains of Siberia, where the cold helped their DNA survive. The finger bone, smaller than a fingernail, held so much DNA that a genome was read from it in 2010. '
+    why: 'Both were found in Denisova Cave in the Altai Mountains of Siberia, where the cold helped their DNA survive. The finger bone, smaller than a fingernail, held enough DNA to read a whole genome. '
       + 'It revealed the Denisovans: a group of humans no one had known from their bones.',
-    try: 'Next, fly back to where the purple and blue tubes meet.' },
+    try: 'Next, fly back to where the purple and blue tubes meet.',
+    deeper: 'The finger bone: Reich et al. 2010 and Meyer et al. 2012. The Altai Neandertal, read from a toe bone: Prüfer et al. 2014. Both genomes come from the Max Planck Institute for Evolutionary Anthropology in Leipzig.' },
   { kind: 'time', years: 450000, name: '450,000 years ago', sub: 'two groups part',
     see: 'Here the purple and blue tubes come together. Before this, Neandertals and Denisovans were one population.',
-    why: 'In Sima de los Huesos, a pit deep in a cave in Spain, lie the bones of people who lived about 430,000 years ago. Their DNA, among the oldest human DNA ever read, already puts them on the Neandertal side (Meyer et al. 2016). '
-      + 'So the two groups had parted by then: genome comparisons put the split at roughly 380,000 to 470,000 years ago (Prüfer et al. 2014).',
-    try: 'Find the Sima de los Huesos people just after the split.' },
+    why: 'In Sima de los Huesos, a pit deep in a cave in Spain, lie the bones of people who lived about 430,000 years ago. Their DNA, among the oldest human DNA ever read, already puts them on the Neandertal side. '
+      + 'So the two groups had parted by then.',
+    try: 'Find the Sima de los Huesos people just after the split.',
+    deeper: 'Sima de los Huesos: Meyer et al. 2016. Genome comparisons put the split at roughly 380,000 to 470,000 years ago (Prüfer et al. 2014).' },
   { kind: 'time', years: 650000, name: '650,000 years ago', sub: 'our line parts from theirs',
     see: 'Further back, their shared tube joins ours. Before this point, one population was the ancestor of the Neandertals, the Denisovans and us.',
-    why: 'So how do we know they were human? Neandertal skeletons have everything that defines the genus Homo: they walked upright, made tools, and had brains as large as ours. Denisovans are known mostly from their DNA. '
-      + 'And both genomes sit inside the human family: they differ from ours far less than a chimpanzee\'s does, and the tree drawn from the DNA splits them from our line only about 550,000 to 765,000 years ago (Prüfer et al. 2014). '
-      + 'The chimpanzees split off about ten times longer ago.',
-    try: 'Keep going: the chimpanzees are much further back.' },
+    whyTitle: 'Were they human?',
+    why: 'Three things say yes. They had children with our ancestors, whose descendants are alive today. Neandertals walked upright, made fine tools and had brains as large as ours. '
+      + 'And their DNA differs from ours far less than a chimpanzee\'s does: our lines parted only around 600,000 years ago, the chimpanzees about ten times longer ago.',
+    try: 'Keep going: the chimpanzees are much further back.',
+    deeper: 'Scientists group close species into a genus; ours is Homo, and Neandertals and Denisovans belong to it too. Whether they were separate species or groups within ours is argued over; their DNA shows they were close enough to have children with us. '
+      + 'Denisovans are known mostly from DNA and a few teeth and jaw bones. The split from our line: about 550,000 to 765,000 years ago (Prüfer et al. 2014).' },
   { kind: 'time', years: 6.5e6, name: '6.5 million years ago', sub: 'chimpanzees',
     see: 'At the far end, the chimpanzee tube joins ours. This shared ancestor lived about 6 to 7 million years ago, and was neither a chimpanzee nor a human.',
-    why: 'This date is a published estimate with wide margins, from fossils and from counting differences between genomes. Everything human, from walking upright to Neandertals, Denisovans and us, happened on our side of this split.',
-    try: 'Now turn the whole family sideways.' },
+    why: 'Everything human, from walking upright to Neandertals, Denisovans and us, happened on our side of this split.',
+    try: 'Now turn the whole family sideways.',
+    deeper: 'The date is a published estimate with wide margins, from fossils and from counting differences between genomes ("Differences as a clock", in How DNA changes).' },
   { kind: 'side', years: 0, name: 'The whole family', sub: 'seen from the side',
     see: 'The same tubes, turned sideways. Time now runs from long ago on the left to today on the right, and the whole family fits in one view.',
     why: 'Time is squeezed so that recent events fit: each ring to the left is further back than the last, and the jumps grow. Seen this way, the tubes become a family tree, worked out from genomes. '
       + 'The dates are published estimates with wide margins.',
     try: 'Drag to turn the tree back towards you, and watch it become tubes again.' },
+  { kind: 'side', years: 0, name: 'Why did they vanish?', sub: 'what DNA can tell',
+    lead: 'No Neandertal or Denisovan remains are younger than about 40,000 years. Why they vanished is still argued over. DNA cannot settle it, but it can test some of the ideas.',
+    see: 'The whole family again. The purple and blue tubes fade out around 40,000 years ago; ours goes on.',
+    whyTitle: 'The ideas, and what DNA says',
+    why: 'They were absorbed into us: partly. Their DNA lives on in billions of people, but as about 2% of each, and their way of life and their build did vanish. '
+      + 'They lived in small, cut-off groups: their genomes show it. The parents of the Altai woman were closely related, and other late Neandertals lived in groups so small that the two copies of their chromosomes match for long stretches. You will see this at the end of the chapter. '
+      + 'Competing with our ancestors, a colder climate, a way of life that turned inward: these are tested with bones, tools and ice more than with DNA.',
+    try: 'Keep the question in mind. Next, a test you can run yourself, on a bigger question.',
+    deeper: 'Traffic mostly one way: the earliest modern humans in Europe all carry Neandertal DNA, but the late Neandertals read so far carry little or none of ours. Older Neandertals, the Altai woman among them, do carry some DNA from modern humans who met them perhaps 100,000 years before. '
+      + 'Thorin, a man who lived in Grotte Mandrin in France between about 50,000 and 42,000 years ago, belonged to a group cut off from other Neandertals for tens of thousands of years (Slimak et al. 2024). '
+      + 'Eleven Neandertals from caves in Siberia lived in communities of perhaps 10 to 20 people (Skov et al. 2022).' },
   { kind: 'count', name: 'One pair short', sub: 'guess first',
+    lead: 'Before the Neandertals\' own letters, a bigger question the same tools can answer: do we really share an ancestor with chimpanzees? Here is a test you can run yourself.',
     see: 'Your chromosomes: 23 pairs, drawn to scale from the human [[reference genome]]. They are numbered roughly from longest to shortest, with the X last. Chimpanzees, gorillas and orangutans each have 24 pairs. The empty place on the right is their extra pair.',
     whyTitle: 'Make a guess',
     why: 'If chimpanzees and humans come from one ancestor, the number of pairs must have changed on one side. You do not have to believe that to test it. '
@@ -129,8 +170,9 @@ const STEPS: readonly Step[] = [
     try: 'Pick a guess, then go on to check it.' },
   { kind: 'align', name: 'Line them up', sub: 'chimpanzee DNA on ours',
     see: 'The same chromosomes, now coloured by which chimpanzee chromosome matches each stretch of a million letters. Grey means the chimpanzee chromosome with the same number. Chimpanzee chromosomes 2A and 2B have their own colours.',
-    why: 'The colours come from a published alignment of the whole chimpanzee genome to the human one (UCSC Genome Browser, hg19 to panTro6), in which a computer slid every stretch of chimpanzee DNA along ours to find where it fits best. Nothing was arranged by hand to fit a story. '
+    why: 'A computer slid every stretch of chimpanzee DNA along ours to find where it fits best, the way the short pieces from a bone are placed. Nothing was arranged by hand to fit a story. '
       + 'White gaps are stretches that could not be matched, mostly the repetitive middles and ends of chromosomes.',
+    deeper: 'The alignment is published by the UCSC Genome Browser: the chimpanzee genome panTro6 lined up on the human reference hg19.',
     try: 'Find the one chromosome with two colours. Where the colour changes is where a join would have to be.' },
   { kind: 'fusion', name: 'The join', sub: 'tips in the middle',
     see: 'The real letters of your chromosome 2, read from the human reference genome where the colour changed, about 113.6 million letters along. The top half comes before the join, the bottom half after it. '
@@ -184,6 +226,45 @@ const GUESSES: readonly { label: string; reply: string }[] = [
   { label: 'One split in two in the apes', reply: 'That also turns 23 into 24, and it predicts the same first thing: one of ours matching two of theirs. The tips tell the two apart: a join leaves old tips inside our chromosome; a split does not. Line them up, then look at the middle.' },
   { label: 'They were made separately', reply: 'Then there is no reason for our chromosomes to match a chimpanzee\'s piece for piece at all, and no reason for chromosome tips in the middle of one of ours. Line them up and see.' },
 ];
+/** Generations in a span of years, at about 25 years each, rounded to two figures. */
+export function generations(years: number): number {
+  const g = years / 25, unit = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, g))) - 1));
+  return Math.round(g / unit) * unit;
+}
+
+// A sketch for "DNA from a bone": the first 48 letters of HBB, and short pieces placed where they match.
+// [first letter, length]; a C at the start of a piece reads as T, a G at the end as A (the wear typical of old DNA).
+const BONE_REF = 'ATGGTGCACCTGACTCCTGAGGAGAAGTCTGCCGTTACTGCCCTGTGG';
+const BONE_PIECES: readonly (readonly [number, number])[] = [[0, 15], [6, 14], [12, 13], [18, 16], [28, 12], [33, 15], [2, 11], [21, 10], [38, 10]];
+/** The pieces laid out in rows so none overlap, with each one's letters and which of them are worn. */
+export function boneRows(ref: string, pieces: readonly (readonly [number, number])[]): { at: number; letters: string; worn: number[] }[][] {
+  const rows: { at: number; letters: string; worn: number[] }[][] = [], ends: number[] = [];
+  for (const [at, len] of [...pieces].sort((a, b) => a[0] - b[0])) {
+    let r = ends.findIndex((e) => e < at);
+    if (r < 0) { r = rows.length; rows.push([]); ends.push(-1); }
+    let letters = ref.slice(at, at + len); const worn: number[] = [];
+    if (letters.startsWith('C')) { letters = `T${letters.slice(1)}`; worn.push(0); }
+    if (letters.endsWith('G')) { letters = `${letters.slice(0, -1)}A`; worn.push(len - 1); }
+    rows[r]?.push({ at, letters, worn }); ends[r] = at + len;
+  }
+  return rows;
+}
+function boneFigure(): HTMLElement {
+  const W = 14, H = 20, rows = boneRows(BONE_REF, BONE_PIECES), top = 24, width = BONE_REF.length * W + 8;
+  const g = svg('svg', { viewBox: `0 0 ${width} ${top + (rows.length + 1) * H + 28}`, class: 'readsvg bone', role: 'img', 'aria-label': `${BONE_PIECES.length} short pieces of DNA, each placed under the stretch of the reference genome it matches. A few letters at their ends are worn.` });
+  const letter = (x: number, y: number, ch: string, cls: string): SVGElement => svg('text', { x: x * W + 4 + W / 2, y, class: cls, 'text-anchor': 'middle' }, ch);
+  g.append(svg('text', { x: 4, y: 12, class: 'lab' }, 'the reference genome: the first letters of HBB'));
+  for (let i = 0; i < BONE_REF.length; i++) g.append(letter(i, top + 12, BONE_REF.charAt(i), 'base'));
+  rows.forEach((row, r) => { for (const p of row) {
+    const y = top + (r + 1) * H + 12;
+    g.append(svg('rect', { x: p.at * W + 4, y: y - 13, width: p.letters.length * W, height: 17, rx: 3, class: 'piece' }));
+    for (let k = 0; k < p.letters.length; k++) g.append(letter(p.at + k, y, p.letters.charAt(k), p.worn.includes(k) ? 'base worn' : 'base'));
+  } });
+  g.append(svg('text', { x: 4, y: top + (rows.length + 1) * H + 20, class: 'lab muted' }, 'pieces read from a bone, each placed where it matches'));
+  g.prepend(svgTitle('Short pieces of ancient DNA lined up on the reference genome'));
+  return el('figure', { class: 'readfig bonefig' }, g, el('figcaption', { class: 'hint' }, 'A sketch, not real reads: the letters of HBB are real, the pieces are drawn by hand. Red: a worn letter, where a C now reads as T (or, at the other end, a G as A).'));
+}
+
 const CHROMS: readonly string[] = [...Array.from({ length: 22 }, (_, i) => String(i + 1)), 'X'];
 const JOIN = 113602928;     // GRCh38 chromosome 2: the first letter after the join (counting from 0); found by scanning for the facing repeats
 const CHR2_LENGTH = 242193529;
@@ -214,7 +295,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
   put(view,
     el('section', { class: 'intro tight' },
       el('h1', {}, 'Meet the relatives'),
-      el('p', {}, 'Neandertals and Denisovans were human too, and some of their DNA lives on in people today. How do we know, how close were they, and what was different?')),
+      el('p', {}, 'Neandertals and Denisovans were real people, and some of their DNA lives on in you. How can anyone read DNA from a bone tens of thousands of years old, how close were they to us, and why are they gone?')),
     el('div', { class: 'stage long' }, rail,
       el('div', { class: 'trackwrap' },
         el('div', { class: 'controls' }, where, nav),
@@ -314,7 +395,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
 
   function caption(s: Step): string {
     switch (s.kind) {
-      case 'time': return s.years !== 0 ? `${s.name}. Today is to the right; further back in time is to the left.` : 'Today, on the right. The further left, the longer ago.';
+      case 'time': case 'bone': return s.years !== 0 ? `${s.kind === 'bone' ? '45,000 years ago' : s.name}, about ${fmt(generations(s.years))} generations back. Today is to the right; further back is to the left.` : 'Today, on the right. The further left, the longer ago.';
       case 'side': return 'Long ago on the left, today on the right. Each ring is a stop on the way back.';
       case 'count': return 'One pair of rods per pair of chromosomes; height is length.';
       case 'align': return 'Colour shows which chimpanzee chromosome matches each million letters.';
@@ -329,7 +410,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
     const rowsShown = 2 + ((genes.get(geneNow().name)?.rows.length ?? 0) > 1 ? 1 : 0);
     const flat = { cz: 0, yaw: 0, front: 60 };
     switch (s.kind) {
-      case 'time': {
+      case 'time': case 'bone': {
         // Time stops: a three-quarter view from the side, past to the left, centred on the populations alive then.
         const alive = LINE_IDS.flatMap((id) => { const p = lineAt(id, s.years); return p ? [p] : []; });
         const mid = (j: 0 | 1): number => alive.reduce((t, q) => t + q[j], 0) / (alive.length > 0 ? alive.length : 1);
@@ -352,7 +433,8 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
     remember('relatives', i, STEPS.length, s.name);
     pin.style.top = `${(i / (STEPS.length - 1)) * 100}%`;
     canvas.setAttribute('aria-label', `3D model, step ${i + 1} of ${STEPS.length}: ${s.name}. ${plain(s.see)}`);
-    let extra: Child = null, why: string = s.why;
+    let extra: Child = s.ask ? ask(s.ask.question, s.ask.choices) : null, why: string = s.why;
+    if (s.kind === 'bone') extra = [extra, boneFigure()];
     if (s.kind === 'wall') {
       const counts = el('p', { class: 'hint', 'aria-live': 'polite' });
       const say = (): void => { const r = rate(who); counts.textContent = r ? `${WHO[who].label}: ${fmt(Math.round(r.v * 10))} of these 10,000 letters differ from yours (${r.v.toFixed(2)} per 1,000; ${r.how}).` : 'The measured numbers are still being prepared.'; };
@@ -418,12 +500,18 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
     put(panel,
       el('p', { class: 'count' }, `Step ${i + 1} of ${STEPS.length}`),
       el('h2', {}, s.kind === 'gene' ? geneNow().title : s.name),
-      guide({ see: s.see, why, whyTitle: s.whyTitle ?? (s.kind === 'time' ? 'How we know' : 'Why it is drawn this way'), try: [rich(s.try), extra] }),
+      guide({ lead: s.lead, see: s.see, why, whyTitle: s.whyTitle ?? (s.kind === 'time' ? 'How we know' : 'Why it is drawn this way'), try: [rich(s.try), extra], deeper: s.deeper }),
       i === STEPS.length - 1 ? el('div', { class: 'genecard onward' },
         el('h3', {}, 'Where the data comes from'),
         el('p', {}, 'Neandertal and Denisovan genotypes: Max Planck Institute for Evolutionary Anthropology (Prüfer et al. 2014 and 2017; Meyer et al. 2012), compared against the human reference genome GRCh37. '
-          + 'Dates and the 31,000 changes shared by all living people are from the published studies. Chimpanzee chromosomes: the UCSC Genome Browser alignment of the chimpanzee genome panTro6 to human hg19. Letters at the join: human reference genome GRCh38 (NCBI RefSeq). Coming next: genomes of present-day people, to show the Neandertal DNA inside living people.'),
-        el('p', {}, el('a', { class: 'go', href: '#/' }, 'Back to the start'), el('a', { href: '#/human/7/gene/FOXP2' }, 'Read FOXP2 yourself'))) : null);
+          + 'Dates and the 31,000 changes shared by all living people are from the published studies. Chimpanzee chromosomes: the UCSC Genome Browser alignment of the chimpanzee genome panTro6 to human hg19. Letters at the join: human reference genome GRCh38 (NCBI RefSeq). Prototype: the text has not been reviewed by a biologist.'),
+        el('p', {}, el('a', { href: '#/human/7/gene/FOXP2' }, 'Read FOXP2 yourself'))) : null,
+      i === STEPS.length - 1 ? recap('What to remember', [
+        'DNA from a bone comes in short, worn pieces, read and placed on a reference genome like any other.',
+        'Neandertals and Denisovans were human: they had children with our ancestors, and about 2% of the DNA of people whose families come from outside Africa is Neandertal.',
+        'Your chromosome 2 is two ape chromosomes joined end to end, with the old tips still in its middle.',
+        'Small groups leave a mark in DNA: the Altai woman\'s two copies of each chromosome are unusually alike, because her parents were closely related.',
+      ], [{ href: '#/kin', label: 'Next chapter: Three kinds of human' }, { href: '#/', label: 'All chapters' }]) : null);
     put(nav,
       before ? btn('Back', `Back to: ${before.name}`, () => { showStep(i - 1); }) : null,
       after ? btn(`Next: ${after.name}`, 'Next step', () => { showStep(i + 1); }, 'go') : null);
@@ -460,7 +548,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
   }
 
   function timeScene(out: Scene, labels: Label[], a: number, side: boolean): void {
-    const s = nth(STEPS, step), here = s.kind === 'time' ? s.years : null;
+    const s = nth(STEPS, step), here = s.kind === 'time' || s.kind === 'bone' ? s.years : null;
     const rod = (p: V3 | null, q: V3 | null, r: number, c: RGB): void => { if (p && q) out.rods.push(p[0], p[1], p[2], q[0], q[1], q[2], r, ...c); };
     // the tubes
     for (const id of LINE_IDS) {
@@ -509,7 +597,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
     for (const m of REMAINS) {
       const p = m.at === 'denny' ? (denny ? strandPath(denny, 9, 18) : null) : lineAt(m.at, m.years);
       if (!p) continue;
-      const cur = m.stop === step;
+      const cur = m.stops.includes(s.name);
       out.beads.push(p[0], p[1], p[2], 0, 0, 0, cur ? 0.26 + 0.06 * Math.sin(clock * 3) : 0.17, ...(m.at === 'denny' ? mixc(STAIN, DEN) : lineCol(m.at)));
       if (cur) labels.push([p, m.text, 'up']);
     }
@@ -685,7 +773,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
     const aspect = w / h, tan = Math.tan(FOV / 2), W = cam.W, dist = W / 2 / (tan * aspect);
     const out: Scene = { beads: [], rods: [] }, labels: Label[] = [], letters: Letter[] = [];
     switch (k) {
-      case 'time': case 'side': timeScene(out, labels, enter, k === 'side'); break;
+      case 'time': case 'bone': case 'side': timeScene(out, labels, enter, k === 'side'); break;
       case 'count': case 'align': chromScene(out, labels, enter, k === 'align'); break;
       case 'fusion': fusionScene(out, labels, letters); break;
       case 'wall': wallScene(out); break;
@@ -703,7 +791,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
       }
     };
     shift(out.rods, 2); shift(out.beads, 1);
-    gl3.draw({ ...out, proj: perspective(FOV, aspect, dist * 0.05, dist * 40), dist, fog: [1, 1, 1], rot, depth: k === 'time' ? W * 1.1 : W * 0.8, fogMax: k === 'time' ? 0.7 : 0.45, minR: (W / w) * 1.1, front: cam.front });
+    gl3.draw({ ...out, proj: perspective(FOV, aspect, dist * 0.05, dist * 40), dist, fog: [1, 1, 1], rot, depth: k === 'time' || k === 'bone' ? W * 1.1 : W * 0.8, fogMax: k === 'time' || k === 'bone' ? 0.7 : 0.45, minR: (W / w) * 1.1, front: cam.front });
 
     const g = ctx;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
