@@ -9,7 +9,7 @@
 //
 // Needs: Google Chrome or Chromium (set CHROME to its path if it is not found), the release binary of
 // rust/ and the built web/js (scripts/check does both first).
-import { test, before, after } from 'node:test';
+import { test as register, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -20,6 +20,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkFiles, walk } from './data-files.ts';
 import { handler } from '../../tools/serve.ts';
 import { buildShowcase } from '../contract/showcase.ts';
+
+// Each runner owns a separate Chrome profile and showcase. Assign new tests automatically.
+const shard = process.env['BROWSER_SHARD'] ?? '1/1';
+const [part = 0, total = 0] = shard.split('/').map(Number);
+if (!/^\d+\/\d+$/.test(shard) || part < 1 || part > total || !Number.isSafeInteger(total)) throw new Error('Expected BROWSER_SHARD=i/n with 1 <= i <= n');
+let index = 0;
+function test(name: string, body: () => void | Promise<void>): void {
+  if (index++ % total === part - 1) void register(name, body);
+}
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const WEB = path.join(ROOT, 'web');
@@ -111,12 +120,14 @@ before(async () => {
 /** Writes Chrome's coverage where c8 collects it. */
 async function snapshot(): Promise<void> {
   const cov = await page.send('Profiler.takePreciseCoverage');
-  const out = process.env['NODE_V8_COVERAGE'];
+  const out = process.env['BROWSER_COVERAGE_DIR'] ?? process.env['NODE_V8_COVERAGE'];
   if (out === undefined || out === '') return;
+  fs.mkdirSync(out, { recursive: true });
   const result = (cov['result'] as { url: string }[])
     .filter((s) => s.url.startsWith(`${base}/js/`))
     .map((s) => ({ ...s, url: pathToFileURL(path.join(WEB, new URL(s.url).pathname)).href }));
-  fs.writeFileSync(path.join(out, `coverage-browser-${String(process.pid)}.json`), JSON.stringify({ result }));
+  assert.ok(result.length > 0, 'Chrome returned no coverage for the app');
+  fs.writeFileSync(path.join(out, `coverage-browser-${String(part)}-${String(process.pid)}.json`), JSON.stringify({ result }));
 }
 
 after(async () => {
@@ -545,6 +556,7 @@ test('every step of Three kinds of human, turned and clicked', async () => {
 });
 
 test('coming back home offers to carry on where you left off', async () => {
+  await go('#/kin?step=5');
   await go('#/');
   assert.match(String(await page.run(`document.getElementById('view').textContent`)), /Carry on at step/);
   assert.deepEqual(take(), []);
