@@ -3,10 +3,10 @@
 // the pores in the nucleus, the nine triplets of a centriole, the two layers of fat in the cell's skin.
 // Shapes are simplified models and sizes are typical textbook values; there are far fewer of each part than in a real cell.
 // Hand-written teaching text: NOT yet reviewed by a teacher or a biologist.
-import { el, put, hex } from "./ui.js";
-import { createStage, perspective } from "./gl.js";
-import { CELL, NUCLEUS, FOCUS, buildModel, css, add, sub, mul, mix, cross, dot, len, unit, lerp, smooth, rng, nth, widthText, times } from "./journey.js";
-import { buildDetail } from "./mito.js";
+import { el, put, hex } from "./ui.js?v=2b8e2b06df56";
+import { createStage, perspective } from "./gl.js?v=2b8e2b06df56";
+import { CELL, NUCLEUS, FOCUS, buildModel, css, add, sub, mul, mix, cross, dot, len, unit, lerp, smooth, rng, nth, widthText, times } from "./journey.js?v=2b8e2b06df56";
+import { buildDetail } from "./mito.js?v=2b8e2b06df56";
 export const KINDS = ['nucleus', 'nucleolus', 'rer', 'ser', 'golgi', 'mito', 'lyso', 'perox', 'vesicle', 'centrosome', 'ribosome', 'membrane'];
 const PARTS = {
     nucleus: { name: 'The nucleus', short: 'Nucleus', fit: 2.7, detail: 14000, many: 'One in each cell.',
@@ -489,7 +489,7 @@ export function showExplore(view, params) {
             dirty = true;
         }
     });
-    put(view, el('section', { class: 'intro tight' }, el('h1', {}, 'Explore a cell'), el('p', {}, 'This is a model of a human cheek cell. Select a part, then click it again to zoom in or choose Max zoom to see a model of one of its molecules.')), el('div', { class: 'trackwrap' }, el('div', { class: 'controls' }, where, btn('+', 'Zoom in a little (+)', () => { zoomAt(null, -0.25); }), btn('−', 'Zoom out a little (-)', () => { zoomAt(null, 0.25); }), maxZoom, fitPart, btn('Whole cell', 'Fly out to the whole cell (Home)', () => { home(); })), el('div', { class: 'helixwrap journey explorewrap' }, canvas, over)), panel);
+    put(view, el('section', { class: 'intro tight' }, el('h1', {}, 'Explore a cell'), el('p', {}, 'The same cheek cell as in ', el('a', { href: '#/cell?stop=1' }, 'Inside a cell'), ', with more of its parts. Select a part, then click it again to zoom in or choose Max zoom to see a model of one of its molecules.')), el('div', { class: 'trackwrap' }, el('div', { class: 'controls' }, where, btn('+', 'Zoom in a little (+)', () => { zoomAt(null, -0.25); }), btn('−', 'Zoom out a little (-)', () => { zoomAt(null, 0.25); }), maxZoom, fitPart, btn('Whole cell', 'Fly out to the whole cell (Home)', () => { home(); })), el('div', { class: 'helixwrap journey explorewrap' }, canvas, over)), panel);
     let made = null;
     try {
         made = createStage(canvas);
@@ -499,7 +499,7 @@ export function showExplore(view, params) {
     }
     const flatCtx = over.getContext('2d');
     if (!made || !flatCtx) {
-        put(panel, el('p', { class: 'warn' }, 'This cell needs WebGL2, which this browser does not offer. You can still ', el('a', { href: 'https://github.com/serroba/evogenome' }, 'read about Evogenome'), '.'));
+        put(panel, el('p', { class: 'warn' }, 'This cell needs WebGL2, which this browser does not offer. You can still ', el('a', { href: '#/genomes' }, 'explore the real genomes'), '.'));
         return null;
     }
     const stage = made, g2 = flatCtx;
@@ -626,7 +626,7 @@ export function showExplore(view, params) {
         put(panel, el('h2', {}, p ? p.name : 'A whole cell, to explore'), p ? el('p', { class: 'count' }, p.many) : null, el('div', { class: 'guide' }, el('dl', {}, p
             ? [el('dt', {}, 'What it is'), el('dd', {}, p.what), el('dt', {}, 'What it does'), el('dd', {}, p.does), el('dt', {}, 'How big it is'), el('dd', {}, p.size)]
             : [el('dt', {}, 'How to explore'), el('dd', {}, 'Click any part of the cell, or choose one below, and the view flies to it. Scroll to zoom in towards the pointer, drag to turn the cell, and hold Shift while dragging to slide it. Close up, the part in the middle shows more detail.'),
-                el('dt', {}, 'Why it is drawn this way'), el('dd', {}, 'Every part shown is in a real cell, at about its real size. The shapes are simplified, and there are far fewer of each part than in life, so that you can see past them.')])), el('p', { class: 'partlist' }, el('span', {}, 'Fly to: '), KINDS.map((k) => el('button', { type: 'button', class: t?.kind === k ? 'chip on' : 'chip', title: t?.kind === k ? `Another ${PARTS[k].short.toLowerCase()}` : PARTS[k].name, onclick: () => { goKind(k); } }, PARTS[k].short))), el('p', { class: 'sidepath' }, t ? btn('Whole cell', 'Fly out to the whole cell', () => { home(); }) : null));
+                el('dt', {}, 'Why it is drawn this way'), el('dd', {}, 'Every part shown is in a real cell, at about its real size. The shapes are simplified, and there are far fewer of each part than in life, so that you can see past them.')])), el('p', { class: 'partlist' }, el('span', {}, 'Fly to: '), KINDS.map((k) => el('button', { type: 'button', class: t?.kind === k ? 'chip on' : 'chip', title: t?.kind === k ? `Another ${PARTS[k].short.toLowerCase()}` : PARTS[k].name, onclick: () => { goKind(k); } }, PARTS[k].short))), el('p', { class: 'sidepath' }, p?.deeper ? el('a', { class: 'go', href: p.deeper[0] }, p.deeper[1]) : null, t ? btn('Whole cell', 'Fly out to the whole cell', () => { home(); }) : el('a', { class: 'go', href: '#/cell?stop=1' }, 'Or take the guided zoom: from a cell to the letters of its DNA')));
     }
     showPanel();
     /** The part under a point of the picture, if any: the nearest one in front, and the smaller one when two are level. */
@@ -877,3 +877,4 @@ export function showExplore(view, params) {
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); stage.lose(); };
 }
+//# sourceMappingURL=explore.js.map

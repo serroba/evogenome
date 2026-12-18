@@ -3,11 +3,11 @@
 // The genes are real: the human mitochondrial genome in the reference (NCBI RefSeq NC_012920, chromosome MT).
 // The mitochondrion is the textbook shape, simplified to dots, discs and rods; sizes are typical values.
 // Hand-written teaching text: NOT yet reviewed by a teacher or a biologist.
-import { guide, plain, recap } from "./teach.js";
-import { el, put, hex } from "./ui.js";
-import { createStage, perspective } from "./gl.js";
-import * as data from "./data.js";
-import { CELL, FOCUS, NUCLEUS, buildModel, css, add, sub, mul, mix, cross, unit, lerp, smooth, rng, nth, widthText, times } from "./journey.js";
+import { guide, plain, recap } from "./teach.js?v=2b8e2b06df56";
+import { el, put, hex } from "./ui.js?v=2b8e2b06df56";
+import { createStage, perspective } from "./gl.js?v=2b8e2b06df56";
+import * as data from "./data.js?v=2b8e2b06df56";
+import { CELL, FOCUS, NUCLEUS, buildModel, css, add, sub, mul, mix, cross, unit, lerp, smooth, rng, nth, widthText, times } from "./journey.js?v=2b8e2b06df56";
 const STOPS = [
     { w: 110000, name: 'One cell', size: '0.06 mm across',
         see: 'The same cheek cell as on the main path. The yellow capsules scattered through it are its power stations, called mitochondria.',
@@ -393,3 +393,4 @@ export function showMito(view, params) {
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); stage.lose(); };
 }
+//# sourceMappingURL=mito.js.map

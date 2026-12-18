@@ -2,8 +2,8 @@
 // matters, what to try, and a folded "Go deeper"), words that show their meaning when tapped, a guess before the
 // answer, and the recap at the end of a chapter. Chapters write their text as plain strings; a word written
 // [[genome]] or [[genome|genomes]] becomes a tappable word from words.ts.
-import { el, put } from "./ui.js";
-import { WORDS } from "./words.js";
+import { el, put } from "./ui.js?v=2b8e2b06df56";
+import { WORDS } from "./words.js?v=2b8e2b06df56";
 // ---------- words that explain themselves ----------
 const MARK = /\[\[([a-z][a-z -]*)(?:\|([^\]]+))?\]\]/g;
 /** Splits text into plain runs and marked words. Unknown words are an error: the list must have every word used. */
@@ -94,3 +94,4 @@ export function guess(question, choices, picked = () => undefined) {
 export function recap(title, points, next) {
     return el('div', { class: 'genecard onward recap' }, el('h3', {}, title), points.length === 1 ? el('p', {}, rich(points[0])) : el('ul', {}, points.map((p) => el('li', {}, rich(p)))), el('p', {}, next.map((n, i) => el('a', { class: i === 0 ? 'go' : null, href: n.href }, n.label))));
 }
+//# sourceMappingURL=teach.js.map

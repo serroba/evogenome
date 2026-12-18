@@ -171,3 +171,4 @@ export function createStage(canvas) {
     }
     return { draw, lose: () => { gl.getExtension('WEBGL_lose_context')?.loseContext(); } };
 }
+//# sourceMappingURL=gl.js.map

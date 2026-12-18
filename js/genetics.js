@@ -117,3 +117,4 @@ export function align(a, b) {
     }
     return [ra.reverse().join(''), rb.reverse().join('')];
 }
+//# sourceMappingURL=genetics.js.map

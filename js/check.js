@@ -57,3 +57,4 @@ export function obj(fields) {
 export const nullable = (s) => (v, p) => (v === null ? null : s(v, p));
 /** Checks parsed JSON against a schema. `what` names the source in error messages. */
 export const parse = (schema, value, what) => schema(value, what);
+//# sourceMappingURL=check.js.map

@@ -17,8 +17,8 @@ function lowerBound(list, key) {
 }
 // The file an entry could start in: matches may begin at the end of the file before the first one that starts at or after it.
 const startFile = (firsts, key) => Math.max(0, lowerBound(firsts, key) - 1);
-import { parse } from "./check.js";
-import { searchIndexSchema as indexSchema, searchNameFileSchema as nameFileSchema, searchWordFileSchema as wordFileSchema } from "./schemas.js";
+import { parse } from "./check.js?v=2b8e2b06df56";
+import { searchIndexSchema as indexSchema, searchNameFileSchema as nameFileSchema, searchWordFileSchema as wordFileSchema } from "./schemas.js?v=2b8e2b06df56";
 const WORD_FILES = 3; // most word files read for one typed word; a short prefix such as "pr" can span many
 export function makeSearch(load) {
     // The same file comes back as the same checked array, so the same gene is the same object.
@@ -111,3 +111,4 @@ export function makeSearch(load) {
     }
     return { query, exact, byName, byWords };
 }
+//# sourceMappingURL=search.js.map

@@ -1,7 +1,7 @@
 // The shape of every JSON file the site reads from data/, one schema per kind of file.
 // They live together so tests/js/contract.test.ts can check what the pipeline writes against exactly
 // what the browser code expects (see tests/contract/fixtures.ts).
-import { arr, bool, int, nullable, num, obj, optional, record, str, tuple } from "./check.js";
+import { arr, bool, int, nullable, num, obj, optional, record, str, tuple } from "./check.js?v=2b8e2b06df56";
 // ----- provenance (rust/evo/src/provenance.rs): the exact input files and code a metadata file was built from -----
 export const provenanceSchema = obj({
     built_utc: str,
@@ -117,3 +117,4 @@ export const readingIndexSchema = obj({ genes: arr(str) });
 export const readingSchema = obj({
     reference: str, gene: readingGeneSchema, genomes: arr(readingGenomeSchema), provenance: provenanceSchema,
 });
+//# sourceMappingURL=schemas.js.map

@@ -50,3 +50,4 @@ export const WORDS = {
         more: 'Scientists call it an alignment.',
     },
 };
+//# sourceMappingURL=words.js.map

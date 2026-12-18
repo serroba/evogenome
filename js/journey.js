@@ -2,13 +2,13 @@
 // Everything is drawn by our own renderer. Sizes are typical textbook values; shapes are simplified models.
 // The letters at the bottom are real: the first 60 of the human gene HBB (GRCh38, chromosome 11, 5,226,961 to 5,227,021, reverse strand).
 // Hand-written teaching text: NOT yet reviewed by a teacher or a biologist.
-import { guide, guess, recap, plain } from "./teach.js";
-import { el, put, fmt, remember, hex } from "./ui.js";
-import { createStage, perspective } from "./gl.js";
-import { codonTable, AMINO } from "./genetics.js";
-import * as data from "./data.js";
-import {} from "./check.js";
-import { structureSchema } from "./schemas.js";
+import { guide, guess, recap, plain } from "./teach.js?v=2b8e2b06df56";
+import { el, put, fmt, remember, hex } from "./ui.js?v=2b8e2b06df56";
+import { createStage, perspective } from "./gl.js?v=2b8e2b06df56";
+import { codonTable, AMINO } from "./genetics.js?v=2b8e2b06df56";
+import * as data from "./data.js?v=2b8e2b06df56";
+import {} from "./check.js?v=2b8e2b06df56";
+import { structureSchema } from "./schemas.js?v=2b8e2b06df56";
 /** xs[i], or a loud error if i is out of range (only used where the index is known to be inside). */
 export function nth(xs, i) {
     const x = xs[i];
@@ -701,3 +701,4 @@ export function showJourney(view, params) {
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); stage.lose(); };
 }
+//# sourceMappingURL=journey.js.map

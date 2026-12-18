@@ -1,10 +1,10 @@
 // Data access. Everything is a static file; sequence is read with HTTP Range requests.
-import { revcomp, translate } from "./genetics.js";
-import { makeSearch } from "./search.js";
-import { arr, parse } from "./check.js";
-import { apply, headBytes, parseBlock, parseHead } from "./arc.js";
-import { archaicLettersSchema, archaicWindowsSchema, geneSchema, metaSchema, organismSchema, } from "./schemas.js";
-export * from "./schemas.js";
+import { revcomp, translate } from "./genetics.js?v=2b8e2b06df56";
+import { makeSearch } from "./search.js?v=2b8e2b06df56";
+import { arr, parse } from "./check.js?v=2b8e2b06df56";
+import { apply, headBytes, parseBlock, parseHead } from "./arc.js?v=2b8e2b06df56";
+import { archaicLettersSchema, archaicWindowsSchema, geneSchema, metaSchema, organismSchema, } from "./schemas.js?v=2b8e2b06df56";
+export * from "./schemas.js?v=2b8e2b06df56";
 const DATA = 'data';
 const jsonCache = new Map();
 /** Fetches and parses one JSON file of the data folder, once. Unchecked: pass the result through a schema. */
@@ -239,3 +239,4 @@ export function arcBlockNow(slug, chrom, p, ready) {
 }
 /** Per pair of the reference and the two archaic genomes, along each chromosome: letters both read, and letters that differ. */
 export const archaicWindows = () => json('archaic/letters/windows.json', archaicWindowsSchema);
+//# sourceMappingURL=data.js.map

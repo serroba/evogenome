@@ -56,3 +56,4 @@ export function byId(id, type = HTMLElement) {
         throw new Error(`The page has no #${id}`);
     return e;
 }
+//# sourceMappingURL=ui.js.map
