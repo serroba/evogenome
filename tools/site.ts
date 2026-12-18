@@ -41,11 +41,21 @@ const media = [
   'proteins/sequences.json', 'proteins/sources.txt',
 ];
 
+/** Security headers for every page, in Cloudflare Pages' `_headers` format (GitHub Pages ignores the file).
+ * Everything the site loads comes from itself; style attributes set from code need 'unsafe-inline' for styles only. */
+export const HEADERS = `/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'; font-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  X-Frame-Options: DENY
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Referrer-Policy: strict-origin-when-cross-origin
+`;
+
 /** Writes the site for `commit` into `out` (emptied first) from the `web` folder; returns the files written. */
 export function build(web: string, out: string, commit: string, assets: readonly string[] = media): string[] {
   if (!/^[0-9a-f]{7,40}$/.test(commit)) throw new Error(`not a commit hash: ${commit}`);
   const short = commit.slice(0, 12);
-  // Cloudflare Pages copies index.html, style.css and js/ from gh-pages.
+  // Cloudflare Pages copies index.html, style.css, js/ and _headers from gh-pages.
   // Keep every dependency under that directory, versioned with the entry point.
   const folder = 'js/' + short;
   const page = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
@@ -63,8 +73,9 @@ export function build(web: string, out: string, commit: string, assets: readonly
   const modules = closure(path.join(web, 'js'), 'app.js');
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(path.join(out, folder), { recursive: true });
-  const written = ['.nojekyll', 'index.html', 'style.css'];
+  const written = ['.nojekyll', '_headers', 'index.html', 'style.css'];
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
+  fs.writeFileSync(path.join(out, '_headers'), HEADERS);
   fs.writeFileSync(path.join(out, 'index.html'), index);
   const css = styles.map(file => fs.readFileSync(path.join(web, file), 'utf8')).join('\n')
     .replace(/url\((['"]?)([\w.-]+\.svg)\1\)/g, 'url("' + folder + '/$2")');
