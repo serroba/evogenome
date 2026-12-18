@@ -161,11 +161,93 @@ async function go(hash: string): Promise<void> {
 function take(): string[] { return problems.splice(0); }
 
 // ---------- input ----------
+test('human family fits a phone and explains missing genome counts', async () => {
+  await page.send('Network.enable');
+  await page.send('Network.setBlockedURLs', { urls: ['*three/genome.json*'] });
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 800, deviceScaleFactor: 1, mobile: true });
+  try {
+    await go('#/humans');
+    assert.ok(await shows(/genome counts are unavailable/));
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+    assert.deepEqual(take(), []);
+  } finally {
+    await page.send('Network.setBlockedURLs', { urls: [] });
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
+});
+
+test('human family switches pairs and opens the matching gene comparison', async () => {
+  await go('#/humans?pair=unknown');
+  for (const [i, pair] of ['human&b=neandertal', 'human&b=denisovan', 'neandertal&b=denisovan'].entries()) {
+    await page.run(`document.querySelectorAll('.human-pairs a')[${String(i)}].click()`);
+    await ready();
+    assert.ok(await shows(/comparable positions/));
+    assert.equal(await page.run('document.querySelectorAll(".human-rate").length'), 2);
+    assert.equal(await page.run('document.querySelector(".human-links a").hash'), '#/compare?step=3&a=' + pair);
+  }
+  assert.ok(await shows(/Denny/));
+  await page.run('history.back()');
+  await ready();
+  assert.ok(await shows(/Papua New Guinea/));
+  await page.run('document.querySelector(".human-links a").click()');
+  await ready();
+  assert.ok(await shows(/protein-coding genes compared/));
+  assert.deepEqual(take(), []);
+});
+
+test('human family timeline, fossil pins and anatomy keep the selected pair', async () => {
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 1, mobile: true });
+  try {
+    await go('#/humans?pair=neandertal_denisovan&age=450000');
+    assert.ok(await shows(/Two sister lineages/));
+    await page.run('document.querySelector(".atlas-night input").focus()');
+    await key('ArrowRight');
+    assert.ok(await shows(/A toe bone/));
+    await page.run('document.querySelectorAll(".atlas-pin")[3].click()');
+    assert.equal(await page.run('document.querySelector(".atlas-caption a").hash'), '#/relatives?step=3');
+    await page.run('document.querySelectorAll(".atlas-tabs button")[1].click()');
+    await page.run('document.querySelector(".atlas-map [title=Xiahe]").click()');
+    assert.ok(await shows(/Tibetan Plateau/));
+    await page.run('document.querySelectorAll(".human-pairs a")[1].click()');
+    await ready();
+    assert.ok(await shows(/Tibetan Plateau/));
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+    await page.run('document.querySelectorAll(".atlas-tabs button")[2].click()');
+    await page.run('Promise.all([...document.querySelectorAll(".portraits img")].map(i => i.decode()))');
+    assert.equal(await page.run('document.querySelectorAll(".portraits img").length'), 2);
+    await page.run('document.querySelectorAll(".anatomy-switch button")[1].click()');
+    assert.ok(await shows(/Large molars/));
+    await ready();
+    assert.equal(await page.run('Array.from(document.querySelectorAll(".atlas-bones img")).every(i => i.naturalWidth > 0)'), true);
+    await page.run('document.querySelectorAll(".atlas-tabs button")[3].click()');
+    await ready();
+    assert.ok(await shows(/Across Eurasia/));
+    const globe = 'document.querySelector(".globe canvas")';
+    const initial = await page.run(globe + '.toDataURL().slice(-1800)');
+    await page.run(globe + '.focus()');
+    await key('ArrowRight');
+    await ready();
+    assert.notEqual(await page.run(globe + '.toDataURL().slice(-1800)'), initial);
+    await page.run('document.querySelector(".globe button").click()');
+    await page.run('document.querySelector(".globe input").focus()');
+    await key('ArrowLeft');
+    assert.ok(await shows(/Separate journeys/));
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+    await page.run('document.querySelector(".atlas-tabs button").click()');
+    assert.ok(await shows(/90,000 years ago/));
+    await page.run('document.querySelector("#atlas-menu").click()');
+    assert.equal(await page.run('document.querySelector("#chapters").offsetHeight > 0'), true);
+    assert.deepEqual(take(), []);
+  } finally {
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
+});
+
 // Keys and typing go through Chrome's own input pipeline. Pointer, wheel and key events on the 3D canvases are
 // dispatched in the page instead: Chrome holds real input until it can draw a frame, and its software GPU cannot
 // keep up with the animated scenes in a headless test. The app's handlers run the same either way.
 async function key(k: string): Promise<void> {
-  const code: Record<string, number> = { Enter: 13, Escape: 27 };
+  const code: Record<string, number> = { Enter: 13, Escape: 27, ArrowRight: 39, ArrowLeft: 37 };
   for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: k, windowsVirtualKeyCode: code[k] ?? 0 });
 }
 /** Every canvas in the view: hover, drag across it, scroll, ctrl-scroll, click along its middle, double-click, and the keys. */
