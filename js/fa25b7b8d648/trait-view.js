@@ -1,5 +1,5 @@
 import { ancientProteins } from "./ancient-proteins.js";
-import { el, put, fmt } from "./ui.js";
+import { asset, el, put, fmt } from "./ui.js";
 import { sites, version } from "./trait-sites.js";
 import { molecule } from "./trait-model.js";
 const labels = { human: 'Homo sapiens', neandertal: 'Neandertal', denisovan: 'Denisovan' };
@@ -12,7 +12,7 @@ function sample(id, s, portrait) {
             ? 'G variant'
             : ((100 * s.count) / 5008).toFixed(1) + '% ' + s.letter
         : call.split('').join(' · ');
-    return el('div', { class: 'trait-sample ' + id }, el('strong', {}, labels[id]), portrait ? el('img', { src: id + '.jpg', alt: 'Imagined portrait' }) : null, el('small', {}, modern ? '2,504 people' : id === 'neandertal' ? 'Altai · toe bone' : 'Denisova 3 · finger'), el('b', {}, value), el('span', {}, modern ? (s.count === null ? 'Frequency unknown' : 'of DNA copies') : version(s, call.charAt(0)).name));
+    return el('div', { class: 'trait-sample ' + id }, el('strong', {}, labels[id]), portrait ? el('img', { src: asset(id + '.jpg'), alt: 'Imagined portrait' }) : null, el('small', {}, modern ? '2,504 people' : id === 'neandertal' ? 'Altai · toe bone' : 'Denisova 3 · finger'), el('b', {}, value), el('span', {}, modern ? (s.count === null ? 'Frequency unknown' : 'of DNA copies') : version(s, call.charAt(0)).name));
 }
 function cell(s, go) {
     const neuron = s.gene === 'SCN9A', brush = s.gene === 'LCT', taste = s.gene === 'TAS2R38';
@@ -169,7 +169,7 @@ export function traitView(a, b, q, save) {
             ? 'No population frequency supplied for this variant.'
             : String(site.count) + ' of 5,008 copies carry ' + site.letter + ' in 1000 Genomes phase 3.'), site.gene === 'SCN9A'
             ? el('p', {}, 'M932L in the study corresponds to M943L in this longer protein sequence. The two other changes studied were V991L and D1908G.')
-            : null, el('div', { class: 'human-links' }, el('a', { href: 'https://pubmed.ncbi.nlm.nih.gov/' + site.study + '/' }, 'Trait study'), el('a', { href: 'https://www.uniprot.org/uniprotkb/' + site.accession + '/entry' }, 'UniProt'), el('a', { href: 'proteins/sources.txt' }, 'Data and methods'))));
+            : null, el('div', { class: 'human-links' }, el('a', { href: 'https://pubmed.ncbi.nlm.nih.gov/' + site.study + '/' }, 'Trait study'), el('a', { href: 'https://www.uniprot.org/uniprotkb/' + site.accession + '/entry' }, 'UniProt'), el('a', { href: asset('proteins/sources.txt') }, 'Data and methods'))));
     }
     select.onchange = () => {
         site = sites.find((s) => s.gene === select.value) ?? site;

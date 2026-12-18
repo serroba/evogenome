@@ -1,6 +1,6 @@
 import { traitView } from "./trait-view.js";
 import { migrations } from "./migrations.js";
-import { el, fmt, publicPreview, put } from "./ui.js";
+import { asset, el, fmt, publicPreview, put } from "./ui.js";
 import { PARTED } from "./kinship.js";
 import { skulls3D } from "./skulls.js";
 const names = { human: 'Homo sapiens', neandertal: 'Neandertals', denisovan: 'Denisovans' };
@@ -106,7 +106,7 @@ function drawings(a, b) {
     const bone = (id) => {
         const jaw = id === 'denisovan', modern = id === 'human';
         const trait = modern ? 'High forehead' : jaw ? 'Large molars' : 'Low forehead';
-        return el('div', {}, el('img', { src: id + '.svg', alt: names[id] + ' · ' + trait }), el('strong', {}, names[id]), el('span', {}, trait));
+        return el('div', {}, el('img', { src: asset(id + '.svg'), alt: names[id] + ' · ' + trait }), el('strong', {}, names[id]), el('span', {}, trait));
     };
     return el('div', { class: 'atlas-panel' }, el('div', { class: 'atlas-night atlas-bones' }, bone(a), bone(b)), el('div', { class: 'atlas-caption' }, el('h2', {}, b === 'denisovan' ? 'What can a jaw tell us?' : 'Follow the slope above the eyes'), el('p', {}, b === 'denisovan' ? 'The Xiahe jaw preserves large back teeth. This specimen tells us about chewing anatomy, but we cannot read the shape of its owner’s forehead from a jaw.'
         : 'The forehead usually rises more vertically in Homo sapiens. In Neandertals it slopes back above a more prominent brow ridge. Individuals vary.'), el('a', { href: skulls }, 'Skull comparison ↗'), b === 'denisovan' ? el('a', { href: xiahe }, 'Xiahe jaw ↗') : null), el('p', { class: 'fine' }, 'Simplified drawings at different scales. Highlighted areas show the features to compare.'));
@@ -131,7 +131,7 @@ function anatomy(a, b, q, save) {
             put(body, skulls3D(a, b, q.get('feature'), key => { q.set('feature', key); save(); }));
             return;
         }
-        const portraits = () => el('div', { class: 'portraits' }, [a, b].map(id => el('img', { src: id + '.jpg', alt: 'Imagined clay portrait · ' + names[id] })));
+        const portraits = () => el('div', { class: 'portraits' }, [a, b].map(id => el('img', { src: asset(id + '.jpg'), alt: 'Imagined clay portrait · ' + names[id] })));
         put(body, el('div', { class: 'atlas-panel' }, el('div', { class: 'atlas-night' }, namesRow, portraits(), el('div', { class: 'model-note' }, 'AI illustrations · imagined individuals')), el('div', { class: 'atlas-caption' }, el('h2', {}, 'Where the artist fills in gaps'), el('p', {}, 'Bone constrains the shape of a face. Hair, lips, ears and expression are artistic choices here. These portraits do not identify people from their DNA.'), b === 'denisovan' ? [morphology, study] : el('a', { href: skulls }, 'Skull evidence ↗')), el('p', { class: 'fine' }, (b === 'denisovan' ? 'The Denisovan face is especially uncertain. ' : '') + 'A portrait cannot represent a whole population.')));
     }
     switches.append(...buttons);

@@ -1,5 +1,9 @@
 /** The public static build ships without the separate genome store. */
 export const publicPreview = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-preview');
+/** Public media travels alongside the versioned modules. The full explorer serves it at the site root. */
+export function asset(file) {
+    return publicPreview ? new URL(file, import.meta.url).href : file;
+}
 const flat = (kids) => kids.flatMap((k) => (k == null || k === false ? [] : typeof k === 'string' || k instanceof Node ? [k] : flat(k)));
 export function el(tag, attrs = {}, ...kids) {
     const e = document.createElement(tag);

@@ -1,4 +1,4 @@
-import { el, put } from "./ui.js";
+import { asset, el, put } from "./ui.js";
 import { AMINO } from "./genetics.js";
 import { version } from "./trait-sites.js";
 // A depth-sorted alpha-carbon trace. Never connect across an unresolved loop.
@@ -109,7 +109,7 @@ export function molecule(s, base) {
     const structure = el('div'), chain = el('div', {}, 'Loading protein…');
     if (s.pdb) {
         const id = s.pdb;
-        void fetch('proteins/' + id + '.json')
+        void fetch(asset('proteins/' + id + '.json'))
             .then(async (r) => {
             const atoms = (await r.json());
             put(structure, backbone(atoms, s), el('p', { class: 'fine' }, 'Human reference structure · ', el('a', { href: 'https://www.rcsb.org/structure/' + id }, 'PDB ' + id), '. Gaps are unresolved regions. The dot stays visible through the fold.'));
@@ -118,7 +118,7 @@ export function molecule(s, base) {
             put(structure, '3D structure unavailable.');
         });
     }
-    void fetch('proteins/sequences.json')
+    void fetch(asset('proteins/sequences.json'))
         .then(async (r) => {
         const reference = (await r.json())[s.accession];
         if (!reference)

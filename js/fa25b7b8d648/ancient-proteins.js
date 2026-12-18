@@ -1,5 +1,5 @@
 import { AMINO, codonTable } from "./genetics.js";
-import { el, put } from "./ui.js";
+import { asset, el, put } from "./ui.js";
 // Both inputs are in transcript order and include a terminal stop slot.
 // Keep every partly unread codon unknown, including the initiation site.
 export function compareCoding(a, b) {
@@ -270,13 +270,13 @@ function viewer(data, trace, s) {
         data.transcript +
         ' · ' +
         (shared < left.length ? '? means an incomplete codon. ' : '') +
-        'Human template ', el('a', { href: 'https://www.rcsb.org/structure/' + String(s.pdb) }, String(s.pdb)), '. ', el('a', { href: 'proteins/sources.txt' }, 'Reconstruction methods')));
+        'Human template ', el('a', { href: 'https://www.rcsb.org/structure/' + String(s.pdb) }, String(s.pdb)), '. ', el('a', { href: asset('proteins/sources.txt') }, 'Reconstruction methods')));
 }
 export function ancientProteins(s) {
     const slot = el('div', {}, 'Loading ancient sequences…');
     void Promise.all([
-        fetch('proteins/' + s.gene + '.json').then(async (r) => (await r.json())),
-        fetch('proteins/' + String(s.pdb) + '.json').then(async (r) => (await r.json())),
+        fetch(asset('proteins/' + s.gene + '.json')).then(async (r) => (await r.json())),
+        fetch(asset('proteins/' + String(s.pdb) + '.json')).then(async (r) => (await r.json())),
     ])
         .then(([data, trace]) => {
         put(slot, viewer(data, trace, s));

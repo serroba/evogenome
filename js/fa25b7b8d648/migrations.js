@@ -1,5 +1,5 @@
 // Orthographic projection. Texture sampling and evidence markers use inverse transforms.
-import { el, put, fmt } from "./ui.js";
+import { asset, el, put, fmt } from "./ui.js";
 const cave = [84.7, 51.4];
 const ink = { human: '#78ffe2', neandertal: '#ffc063', denisovan: '#deb4ff' };
 const labels = { human: 'Homo sapiens', neandertal: 'Neandertals', denisovan: 'Denisovans' };
@@ -59,7 +59,7 @@ function globe(label, overlay) {
         refresh();
     };
     image.onerror = () => { canvas.replaceWith(el('p', {}, 'The coastline map could not load.')); };
-    image.src = 'earth.svg';
+    image.src = asset('earth.svg');
     function turn(dx, dy) {
         lon = (lon + dx + 360) % 360;
         lat = Math.max(-85, Math.min(85, lat + dy));

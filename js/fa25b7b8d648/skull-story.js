@@ -1,6 +1,6 @@
 // An observation game using the same two casts and camera as Human family.
 import { cast, samples } from "./fossil-view.js";
-import { el, put } from "./ui.js";
+import { asset, el, put } from "./ui.js";
 const people = ['human', 'neandertal'];
 const names = [samples.human.label, samples.neandertal.label];
 // Guide curves just outside the visible edges in the 90° profile, in the
@@ -60,7 +60,7 @@ export function skullStory(params) {
     }
     const models = people.map(id => {
         const s = samples[id], guide = outline(), layer = el('div', { class: 'skull-layer' });
-        pair.append(el('figure', {}, el('div', { class: 'skull-model' }, el('img', { src: 'fossils/' + s.file + '.webp', alt: s.name + ' cast scan', draggable: 'false' }), layer, guide), el('figcaption', {}, s.label, id === 'human' ? ' (us)' : '', el('small', {}, s.name))));
+        pair.append(el('figure', {}, el('div', { class: 'skull-model' }, el('img', { src: asset('fossils/' + s.file + '.webp'), alt: s.name + ' cast scan', draggable: 'false' }), layer, guide), el('figcaption', {}, s.label, id === 'human' ? ' (us)' : '', el('small', {}, s.name))));
         cast(id, layer, render => {
             if (render)
                 views.set(id, render);
@@ -155,5 +155,5 @@ export function skullStory(params) {
     return story;
 }
 function credits() {
-    return el('details', { class: 'skull-credits' }, el('summary', {}, 'About these two people and the scans'), el('p', {}, 'Cro-Magnon 1 belonged to our species, Homo sapiens. Both people lived in what is now France. Each skull shows one individual. The glowing lines are guides to the shapes of these casts.'), el('p', {}, 'Scans of ', el('a', { href: samples.human.url }, samples.human.name), ' and ', el('a', { href: samples.neandertal.url }, samples.neandertal.name), ' by the University of Liège, Service de biologie du comportement (', el('a', { href: 'https://creativecommons.org/licenses/by/4.0/' }, 'CC BY 4.0'), '), repacked, aligned and scaled for comparison. ', el('a', { href: 'fossils/sources.txt' }, 'Methods and sources')), el('p', {}, 'Read about ', el('a', { href: 'https://humanorigins.si.edu/evidence/human-fossils/species/homo-neanderthalensis' }, 'Neandertal brows'), ' and ', el('a', { href: 'https://pubmed.ncbi.nlm.nih.gov/17097133/' }, 'the occipital bun'), '.'));
+    return el('details', { class: 'skull-credits' }, el('summary', {}, 'About these two people and the scans'), el('p', {}, 'Cro-Magnon 1 belonged to our species, Homo sapiens. Both people lived in what is now France. Each skull shows one individual. The glowing lines are guides to the shapes of these casts.'), el('p', {}, 'Scans of ', el('a', { href: samples.human.url }, samples.human.name), ' and ', el('a', { href: samples.neandertal.url }, samples.neandertal.name), ' by the University of Liège, Service de biologie du comportement (', el('a', { href: 'https://creativecommons.org/licenses/by/4.0/' }, 'CC BY 4.0'), '), repacked, aligned and scaled for comparison. ', el('a', { href: asset('fossils/sources.txt') }, 'Methods and sources')), el('p', {}, 'Read about ', el('a', { href: 'https://humanorigins.si.edu/evidence/human-fossils/species/homo-neanderthalensis' }, 'Neandertal brows'), ' and ', el('a', { href: 'https://pubmed.ncbi.nlm.nih.gov/17097133/' }, 'the occipital bun'), '.'));
 }
