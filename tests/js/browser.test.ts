@@ -1061,8 +1061,32 @@ test('the packaged public preview works under a subpath with only the files Clou
     assert.ok(await shows(/How does DNA tell time/));
     assert.equal(await page.run('getComputedStyle(document.querySelector(".clock-figure")).display'), 'flex');
     await page.run('Promise.all([...document.images].map(i => i.decode()))');
-    assert.equal(await page.run('document.querySelectorAll("#chapters a").length'), 7);
+    assert.equal(await page.run('document.querySelectorAll("#chapters a").length'), 8);
     assert.equal(await page.run('document.querySelector(".starters")'), null);
+    await page.run('document.querySelector(".life-ribbon").click()');
+    await waitForElement('.life-total');
+    assert.ok(await shows(/9 differences in 1,587 letters/));
+    assert.equal(await page.run('document.querySelectorAll(".life-picker button").length'), 9);
+    await page.run('document.querySelector(".life-jump").click()');
+    assert.equal(await page.run('location.hash.includes("group=")'), true);
+    await page.run('document.querySelector("[data-species=yeast]").click()');
+    assert.ok(await shows(/1.08 billion years ago/));
+    await page.run('document.querySelector(".life-clock summary").click()');
+    await page.run('(() => { const r = document.querySelector(".life-example input"); r.value = 8; r.dispatchEvent(new Event("input")); })()');
+    assert.ok(await shows(/16 million years ago/));
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 1, mobile: true });
+    try {
+      await go('#/life?species=honeybee&gene=RPS3&group=78');
+      await waitForElement('.life-note');
+      assert.ok(await shows(/A gap here/));
+      assert.equal(await page.run('document.querySelector(".life-mobile select").value'), 'honeybee');
+      await page.run('document.querySelector(".life-mobile button:last-child").click()');
+      await page.run('document.querySelector("[data-family=GAPDH]").click()');
+      assert.equal(await page.run('location.hash'), '#/life?species=monarch&gene=GAPDH');
+      assert.ok(await shows(/302 differences in 990 letters/));
+      assert.equal(await page.run('document.documentElement.scrollWidth'), 320);
+      assert.equal(await page.run('document.querySelector(".life-record:last-child a").href'), 'https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_018135715.1/');
+    } finally { await page.send('Emulation.clearDeviceMetricsOverride'); }
     await go('#/change?step=5');
     await waitForElement('[data-clock-source=illustration]');
     await go('#/humans?view=anatomy&model=faces');
@@ -1073,6 +1097,12 @@ test('the packaged public preview works under a subpath with only the files Clou
     await go('#/cell');
     assert.ok(await shows(/Explore a cell/));
     await go('#/genomes');
+    await waitForElement('.life-total');
+    assert.equal(await page.run('location.hash'), '#/life');
+    await go('#/compare?a=human&b=ecoli');
+    await waitForElement('.life-total');
+    assert.ok(await shows(/4.2 billion years ago/));
+    await go('#/human/11/gene/HBB');
     assert.ok(await shows(/needs the full genome collection/));
     assert.deepEqual(await page.run('performance.getEntriesByType("resource").filter(r => r.name.includes("/data/") || r.responseStatus >= 400).map(r => r.name)'), []);
     assert.deepEqual(take(), []);

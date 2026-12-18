@@ -1,4 +1,6 @@
 import { chapters, showHome } from './home.ts';
+import { showLife } from './life.ts';
+import { relatives } from './life-model.ts';
 import { showVariation } from './variation.ts';
 import { showDenny } from './denny.ts';
 import { showHumans } from './humans.ts';
@@ -30,7 +32,7 @@ function setCrumbs(parts: [string, string | null][], includeGenomes = true): voi
     href ? el('a', { href }, text) : el('span', { 'aria-current': 'page' }, text),
   ]));
 }
-function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read' | 'run' | 'change' | 'home' | 'denny' | 'variation' | 'skulls' | null): void {
+function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read' | 'run' | 'change' | 'home' | 'denny' | 'variation' | 'skulls' | 'life' | null): void {
   put(source, publicPreview ? [el('a', { href: 'https://github.com/serroba/evogenome' }, 'Public preview'), ' · '] : null,
     publicPreview && m === 'journey' ? 'The cheek cell and its molecules are simplified models. This prototype has not been reviewed by experts.'
     : m
@@ -41,6 +43,7 @@ function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read
     : m === 'run' ? 'The letters read here: the human reference genome (NCBI RefSeq, GRCh38) and the Altai Neandertal and Denisovan genomes (MPI-EVA; Pr\u00fcfer et al. 2014, 2017; Meyer et al. 2012), their letters moved onto GRCh38 by this project. Gene positions and pieces: NCBI RefSeq. The genetic code: NCBI translation tables. The protein is worked out in the browser, not stored. Prototype: text has not been reviewed by experts.'
     : m === 'change' ? 'Letters and counts are labeled as measured or illustrative. Family diagrams are sketches, and the inherited pieces are simulated. Each step explains the evidence.'
     : m === 'compare' ? 'Genomes and gene annotations: NCBI RefSeq. Matched genes: reciprocal best hits between the proteins of the two genomes, computed by this project (Smith-Waterman alignment, BLOSUM62). Cells are simplified models; sizes are typical textbook values. Prototype: text and models have not been reviewed by experts.'
+    : m === 'life' ? 'DNA from NCBI RefSeq. The comparison uses three matched genes per species. Published dates and their sources are shown above.'
     : m === 'home' ? 'Evogenome explores how genomes evolve over time. The clock is a teaching simulation. Its assumptions and sources are above.'
     : m === 'variation' ? 'A simulation of chance in inheritance. Real populations can also change through mutation, migration and natural selection.'
     : m === 'skulls' ? 'The 3D skulls are scans of fossil casts. Shape alone cannot tell us when two groups separated.'
@@ -173,6 +176,13 @@ async function route(): Promise<void> {
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
   leave?.(); leave = null;
   const [first, second, third, fourth] = parts;
+  if (publicPreview && first && !second) {
+    const species = relatives.find(id => id === first || (first === 'compare' && [q.get('a'), q.get('b')].includes(id)));
+    if (species || first === 'compare' || first === 'genomes') {
+      location.replace('#/life' + (species ? '?species=' + species : ''));
+      return;
+    }
+  }
   if (publicPreview && first && !chapters.some(c => c.route === first)) {
     setCrumbs([], false);
     put(source, el('a', { href: 'https://github.com/serroba/evogenome' }, 'About the full explorer'));
@@ -198,6 +208,7 @@ async function route(): Promise<void> {
       setCrumbs([], false); setSource(section === 'skulls' ? 'skulls' : 'home'); search.hidden = true;
       leave = showHome(view, q, section === 'skulls');
     }
+    else if (first === 'life') { setCrumbs([], false); setSource('life'); search.hidden = true; leave = showLife(view, q); }
     else if (first === 'variation') { setCrumbs([], false); setSource('variation'); search.hidden = true; showVariation(view); }
     else if (first === 'denny') { setCrumbs([], false); setSource('denny'); search.hidden = true; showDenny(view, q); }
     else if (first === 'cell') {
