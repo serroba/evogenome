@@ -183,6 +183,7 @@ test('human family switches pairs and opens the matching gene comparison', async
     await ready();
     assert.ok(await shows(/comparable positions/));
     assert.equal(await page.run('document.querySelectorAll(".human-rate").length'), 2);
+    assert.equal(await page.run(`document.querySelector('.human-links a[href^="#/relatives?step="]')?.hash`), '#/relatives?step=' + (i === 2 ? '4' : '3'));
     assert.equal(await page.run('document.querySelector(".human-links a").hash'), '#/compare?step=3&a=' + pair);
   }
   assert.ok(await shows(/Denny/));
@@ -258,7 +259,7 @@ test('human family timeline, fossil pins and anatomy keep the selected pair', as
     await key('ArrowRight');
     assert.ok(await shows(/A toe bone/));
     await page.run('document.querySelectorAll(".atlas-pin")[3].click()');
-    assert.equal(await page.run('document.querySelector(".atlas-caption a").hash'), '#/relatives?step=3');
+    assert.equal(await page.run('document.querySelector(".atlas-caption a").hash'), '#/relatives?step=4');
     await page.run('document.querySelectorAll(".atlas-tabs button")[1].click()');
     await page.run('document.querySelector(".atlas-map [title=Xiahe]").click()');
     assert.ok(await shows(/Tibetan Plateau/));

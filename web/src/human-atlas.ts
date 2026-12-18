@@ -12,11 +12,11 @@ const split = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4031459/';
 const xiahe = 'https://www.nature.com/articles/s41586-019-1139-x';
 const skulls = 'https://humanorigins.si.edu/education/how-do-we-know/how-do-we-know-these-are-different-species';
 const moments = [
-  { age: PARTED.us, x: 24, y: 93, title: 'Our branch splits away', text: 'One population gave rise to our lineage. The other would later divide into Neandertals and Denisovans.', step: 6, source: split },
-  { age: PARTED.nean_deni, x: 96, y: 133, title: 'Two sister lineages', text: 'Neandertals and Denisovans began to separate. They share a more recent common ancestor with each other than either does with us.', step: 5, source: split },
-  { age: 120000, x: 168, y: 101, title: 'A toe bone in Siberia', text: 'DNA preserved in a toe bone from Denisova Cave allows us to read the genome of an individual Neandertal woman.', step: 4, source: split },
-  { age: 90000, x: 218, y: 133, title: 'A daughter of both groups', text: 'Denny had a Neandertal mother and a Denisovan father. The short bridge between branches represents her parents.', step: 3, source: 'https://pubmed.ncbi.nlm.nih.gov/30135579/' },
-  { age: 45000, x: 266, y: 40, title: 'An encounter recorded in DNA', text: 'Early Homo sapiens in Europe already carried long stretches of Neandertal DNA inherited from ancestors who met a few thousand years earlier.', step: 2, source: 'https://doi.org/10.1038/s41586-024-08420-x' },
+  { age: PARTED.us, x: 24, y: 93, title: 'Our branch splits away', text: 'One population gave rise to our lineage. The other would later divide into Neandertals and Denisovans.', step: 7, source: split },
+  { age: PARTED.nean_deni, x: 96, y: 133, title: 'Two sister lineages', text: 'Neandertals and Denisovans began to separate. They share a more recent common ancestor with each other than either does with us.', step: 6, source: split },
+  { age: 120000, x: 168, y: 101, title: 'A toe bone in Siberia', text: 'DNA preserved in a toe bone from Denisova Cave allows us to read the genome of an individual Neandertal woman.', step: 5, source: split },
+  { age: 90000, x: 218, y: 133, title: 'A daughter of both groups', text: 'Denny had a Neandertal mother and a Denisovan father. The short bridge between branches represents her parents.', step: 4, source: 'https://pubmed.ncbi.nlm.nih.gov/30135579/' },
+  { age: 45000, x: 266, y: 40, title: 'An encounter recorded in DNA', text: 'Early Homo sapiens in Europe already carried long stretches of Neandertal DNA inherited from ancestors who met a few thousand years earlier.', step: 3, source: 'https://doi.org/10.1038/s41586-024-08420-x' },
   { age: 0, x: 318, y: 40, title: 'One surviving lineage', text: 'Everyone living today belongs to Homo sapiens. Some people also carry stretches of DNA inherited from Neandertals or Denisovans.', step: 1, source: split },
 ] as const;
 
