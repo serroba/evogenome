@@ -1,9 +1,11 @@
 import { skullStory } from "./skull-story.js";
 import { mountClock } from "./dna-clock.js";
+import { portrait } from "./life.js";
 import { asset, el, link, publicPreview, put, recall } from "./ui.js";
 // The navigation and the chapter index use the same titles. Saved places stay on this device.
 export const chapters = [
     { route: '', title: 'Molecular clock', prompt: 'Estimate time from differences in DNA.' },
+    { route: 'life', title: 'Compare species', prompt: 'See where nine species meet us on the family tree.' },
     { route: 'change', title: 'How DNA changes', prompt: 'Follow DNA from parents to children.' },
     { route: 'variation', title: 'Genetic drift', prompt: 'Watch a DNA variant spread or disappear by chance.' },
     { route: 'cell', title: 'Inside a cell', prompt: 'Explore the parts of a cheek cell in 3D.' },
@@ -46,7 +48,7 @@ function story(href, image, label, question) {
 }
 export function showHome(view, q, skulls) {
     const exhibit = el('div', { class: 'exhibit' });
-    put(view, el('div', { class: 'home' }, exhibit, el('section', { class: 'discoveries', 'aria-labelledby': 'discover-title' }, el('h2', { id: 'discover-title' }, skulls ? 'What can DNA tell us?' : 'More clues in our DNA'), el('div', { class: 'stories' }, story('#/variation', 'drift.svg', 'Genetic drift', 'Can a change spread by chance alone?'), story('#/change?step=4&gen=80', 'pieces.svg', 'A second clock', 'How can a piece of DNA date an encounter?'), story('#/denny', 'cave.svg', 'Denny’s story', 'What happens when two branches meet again?')), el('nav', { class: 'evidence', 'aria-label': 'Supporting exhibits' }, el('a', { href: '#/cell?path=explore' }, el('img', { src: asset('cell.svg'), alt: '' }), 'Find DNA inside a cell'), skulls ? el('a', { href: '#/' }, 'Try the molecular clock →') :
+    put(view, el('div', { class: 'home' }, exhibit, el('section', { class: 'discoveries', 'aria-labelledby': 'discover-title' }, el('a', { class: 'life-ribbon', href: '#/life' }, el('span', {}, ['bonobo', 'monarch', 'arabidopsis', 'honeybee'].map(portrait)), el('strong', {}, 'Compare human DNA with nine species'), el('b', { 'aria-hidden': 'true' }, '→')), el('h2', { id: 'discover-title' }, skulls ? 'What can DNA tell us?' : 'More clues in our DNA'), el('div', { class: 'stories' }, story('#/variation', 'drift.svg', 'Genetic drift', 'Can a change spread by chance alone?'), story('#/change?step=4&gen=80', 'pieces.svg', 'A second clock', 'How can a piece of DNA date an encounter?'), story('#/denny', 'cave.svg', 'Denny’s story', 'What happens when two branches meet again?')), el('nav', { class: 'evidence', 'aria-label': 'Supporting exhibits' }, el('a', { href: '#/cell?path=explore' }, el('img', { src: asset('cell.svg'), alt: '' }), 'Find DNA inside a cell'), skulls ? el('a', { href: '#/' }, 'Try the molecular clock →') :
         el('a', { href: '#/skulls' }, el('img', { src: asset('fossils/cro-magnon.webp'), alt: '' }), 'Compare two skulls'), el('a', { href: '#/humans?view=anatomy&model=faces' }, el('img', { src: asset('neandertal.jpg'), alt: '', loading: 'lazy' }), 'Explore imagined faces')), chapterIndex())));
     if (skulls) {
         put(exhibit, skullStory(q));

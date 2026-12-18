@@ -1,4 +1,6 @@
 import { chapters, showHome } from "./home.js";
+import { showLife } from "./life.js";
+import { relatives } from "./life-model.js";
 import { showVariation } from "./variation.js";
 import { showDenny } from "./denny.js";
 import { showHumans } from "./humans.js";
@@ -37,12 +39,13 @@ function setSource(m) {
                         : m === 'run' ? 'The letters read here: the human reference genome (NCBI RefSeq, GRCh38) and the Altai Neandertal and Denisovan genomes (MPI-EVA; Pr\u00fcfer et al. 2014, 2017; Meyer et al. 2012), their letters moved onto GRCh38 by this project. Gene positions and pieces: NCBI RefSeq. The genetic code: NCBI translation tables. The protein is worked out in the browser, not stored. Prototype: text has not been reviewed by experts.'
                             : m === 'change' ? 'Letters and counts are labeled as measured or illustrative. Family diagrams are sketches, and the inherited pieces are simulated. Each step explains the evidence.'
                                 : m === 'compare' ? 'Genomes and gene annotations: NCBI RefSeq. Matched genes: reciprocal best hits between the proteins of the two genomes, computed by this project (Smith-Waterman alignment, BLOSUM62). Cells are simplified models; sizes are typical textbook values. Prototype: text and models have not been reviewed by experts.'
-                                    : m === 'home' ? 'Evogenome explores how genomes evolve over time. The clock is a teaching simulation. Its assumptions and sources are above.'
-                                        : m === 'variation' ? 'A simulation of chance in inheritance. Real populations can also change through mutation, migration and natural selection.'
-                                            : m === 'skulls' ? 'The 3D skulls are scans of fossil casts. Shape alone cannot tell us when two groups separated.'
-                                                : m === 'denny' ? 'The bone sketches and cave landscape are illustrations. The studies linked in this story explain what scientists learned from the finds.'
-                                                    : m ? `Data: ${m.source}, ${m.scientific}, assembly ${m.assembly} (${m.accession}). Prototype: text and examples have not been reviewed by experts.`
-                                                        : 'Data: NCBI RefSeq reference genomes. Prototype: text and examples have not been reviewed by experts.');
+                                    : m === 'life' ? 'DNA from NCBI RefSeq. The comparison uses three matched genes per species. Published dates and their sources are shown above.'
+                                        : m === 'home' ? 'Evogenome explores how genomes evolve over time. The clock is a teaching simulation. Its assumptions and sources are above.'
+                                            : m === 'variation' ? 'A simulation of chance in inheritance. Real populations can also change through mutation, migration and natural selection.'
+                                                : m === 'skulls' ? 'The 3D skulls are scans of fossil casts. Shape alone cannot tell us when two groups separated.'
+                                                    : m === 'denny' ? 'The bone sketches and cave landscape are illustrations. The studies linked in this story explain what scientists learned from the finds.'
+                                                        : m ? `Data: ${m.source}, ${m.scientific}, assembly ${m.assembly} (${m.accession}). Prototype: text and examples have not been reviewed by experts.`
+                                                            : 'Data: NCBI RefSeq reference genomes. Prototype: text and examples have not been reviewed by experts.');
 }
 // ---------- organisms ----------
 async function showOrganisms() {
@@ -156,6 +159,13 @@ async function route() {
     leave?.();
     leave = null;
     const [first, second, third, fourth] = parts;
+    if (publicPreview && first && !second) {
+        const species = relatives.find(id => id === first || (first === 'compare' && [q.get('a'), q.get('b')].includes(id)));
+        if (species || first === 'compare' || first === 'genomes') {
+            location.replace('#/life' + (species ? '?species=' + species : ''));
+            return;
+        }
+    }
     if (publicPreview && first && !chapters.some(c => c.route === first)) {
         setCrumbs([], false);
         put(source, el('a', { href: 'https://github.com/serroba/evogenome' }, 'About the full explorer'));
@@ -185,6 +195,12 @@ async function route() {
             setSource(section === 'skulls' ? 'skulls' : 'home');
             search.hidden = true;
             leave = showHome(view, q, section === 'skulls');
+        }
+        else if (first === 'life') {
+            setCrumbs([], false);
+            setSource('life');
+            search.hidden = true;
+            leave = showLife(view, q);
         }
         else if (first === 'variation') {
             setCrumbs([], false);
