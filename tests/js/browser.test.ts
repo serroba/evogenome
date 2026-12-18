@@ -576,6 +576,30 @@ test('the side path into a power station: every step, turned and zoomed', async 
   assert.deepEqual(take(), []);
 });
 
+test('every cell part can reach the same maximum zoom and return to its own view', async () => {
+  await go('#/cell?path=explore&at=mito&n=1');
+  const labels = await page.run(`(async () => {
+    const labels = [];
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    const control = text => [...document.querySelectorAll('.controls button')].find(b => b.textContent.startsWith(text));
+    for (let i = 0; i < 12; i++) {
+      document.querySelectorAll('.partlist button')[i].click();
+      control('Max zoom').click();
+      await frame();
+      control('+').click();
+      await frame();
+      labels.push(document.querySelector('.where').textContent);
+    }
+    control('Fit part').click();
+    return labels;
+  })()`) as string[];
+  assert.equal(new Set(labels).size, 12);
+  for (const label of labels) assert.match(label, /simplified model · 5\.6 nm wide$/);
+  assert.match(labels[5] ?? '', /Mitochondrial DNA/);
+  await go('#/cell?path=explore');
+  assert.deepEqual(take(), []);
+});
+
 test('a cell to explore: clicked, zoomed, slid, and every kind of part visited close up', async () => {
   await go('#/cell?stop=1');
   await page.run(`document.querySelector('.sidepath a:not(.go)').click()`);   // from the guided path's first step
