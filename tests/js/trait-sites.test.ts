@@ -37,3 +37,30 @@ test('trait windows encode the correct substitutions and leave switches untransl
     }
   }
 });
+
+import { compareCoding } from '../../web/src/ancient-proteins.ts';
+
+test('ancient coding DNA distinguishes observed substitutions from unread positions', () => {
+  for (const [gene, shared, changes] of [
+    ['SCN9A', 1464, ['R598H', 'L943M', 'L1002V']],
+    ['MC1R', 317, ['I265V']],
+  ] as const) {
+    const data = asset(gene) as { Altai: string; Denisova: string; side: { site: number } };
+    const site = sites.find((s) => s.gene === gene);
+    assert.ok(site?.pdb);
+    const { differences, left, right, shared: count } = compareCoding(data.Altai, data.Denisova);
+    assert.equal(count, shared);
+    assert.equal(left.length, sequences[site.accession]?.length);
+    assert.deepEqual(
+      differences.map((n) => left.charAt(n - 1) + String(n) + right.charAt(n - 1)),
+      changes,
+    );
+    const trace = asset(site.pdb) as number[][];
+    assert.deepEqual(
+      differences.filter((n) => trace.some((a) => a[0] === n)),
+      [data.side.site],
+    );
+  }
+  assert.deepEqual(compareCoding('NNNATGTAA', 'ATGATGTAA').differences, []);
+  assert.throws(() => compareCoding('ATG', 'ATGATG'));
+});

@@ -46,3 +46,42 @@ Only resolved alpha carbons in the receptor/channel are retained, as
 No alternate folds or ancient structures were inferred. The sequence
 slider and structure marker are independent. The marker identifies the
 studied site, including when it is behind another part of the molecule.
+
+Ancient protein comparison
+==========================
+
+SCN9A.json and MC1R.json store coding bases, not precomputed substitutions.
+Use the two MPI-EVA VCFs above with the UCSC hg19 ncbiRefSeq annotation
+(https://genome.ucsc.edu/cgi-bin/hgTables), transcript NM_001365536.1
+on chr2 minus strand and NM_002386.4 on chr16 plus strand. Intersect
+each exon with [cdsStart,cdsEnd) and concatenate in genomic order. For
+each position keep only an identical A/C/G/T call on both chromosomes
+with genotype quality >= 30. Mark absent, uncertain and mixed calls N.
+Reverse complement the chr2 result. Each file includes the final three
+stop slots, which are excluded from the displayed translation.
+
+The browser translates complete triplets on this fixed reference reading
+frame. It omits any partially unread codon from the comparison. This
+does not recover haplotypes, indels, alternative splicing, expression,
+post-translational changes or the exact proteins present in ancient tissue.
+
+Results in Altai / Denisova 3 order, numbered from 1 in these transcripts
+SCN9A  1464 of 1988 jointly readable   R598H, L943M, L1002V
+MC1R    317 of 317 jointly readable    I265V
+The MC1R difference at 265 is distinct from the Arg307Gly pigmentation
+example in the trait view. No appearance is inferred from position 265.
+
+The two views share an experimental human template. 6J8J chain A lacks
+coordinates at 598 and 1002, so those sites are sequence-only. Gaps in
+the trace indicate missing structure. Grey shows unavailable DNA calls.
+
+The close-ups use the N, CA, C and O coordinates at the mapped position.
+The Denisovan amino acid matches the deposited residue at each site.
+For a schematic Altai side chain, align an example of the matching
+amino acid from the same chain by its CA origin, CA-to-N axis and
+N-CA-C plane. Choose the example with the closest beta and first gamma
+carbon positions after alignment. Donors are 6J8J A Leu371 at Met943
+and 7F4D R Ile98 at Val265. Side-chain heavy atoms only. Colours identify
+the sample, with blue nitrogen, red oxygen and yellow sulfur. No energy
+minimisation or ancient fold prediction was performed. Neither view is
+an experimentally determined structure from an ancient individual.
