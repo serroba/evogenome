@@ -446,3 +446,45 @@ canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2
   .atlas-tabs button { font-size: 14px; }
   .orbit-tools button { font-size: 13px; padding: 9px 7px; }
 }
+
+.trait-view { margin: 14px auto; max-width: 690px; }
+.trait-view select { width: 100%; background: #fff; padding: 12px; font: 600 17px var(--sans); border: 1px solid #99aca3; border-radius: 9px; color: var(--ink); }
+.trait-levels { display: grid; grid-template-columns: repeat(4, 1fr); margin: 9px 0; gap: 4px; }
+.trait-levels button { padding: 9px 0; font-size: 15px; min-height: 43px; }
+.trait-levels button[aria-pressed=true], .trait-next { background: #173d35; color: white; font-weight: 600; }
+.trait-pair, .letter-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.trait-sample { display: flex; flex-direction: column; text-align: center; background: #102622; color: white; border-radius: 12px; padding: 11px 4px; gap: 3px; }
+.trait-sample img { width: 100%; aspect-ratio: 0.8; object-fit: contain; border-radius: 8px; margin: 4px 0; }
+.trait-sample.human strong { color: #81e6ca; }
+.trait-sample.neandertal strong { color: #ffbf69; }
+.trait-sample.denisovan strong { color: #c9adff; }
+.trait-sample b { font: 600 22px var(--mono); }
+.trait-sample span, .trait-sample small { font-size: 13px; color: #d7e5df; }
+.trait-body { margin-top: 10px; padding: 17px; background: white; border-radius: 12px; }
+.trait-next { width: 100%; padding: 12px; margin: 5px 0 12px; }
+.trait-body summary { font-size: 14px; cursor: pointer; }
+.trait-cell, .protein-stage, .dna-window { position: relative; background: radial-gradient(ellipse at center,#1b423f,#081a1b); color: white; border-radius: 10px; text-align: center; overflow: hidden; }
+.trait-cell svg, .protein-stage canvas { display: block; width: 100%; }
+.trait-cell button { position: absolute; left: 3%; top: 72%; background: #49345e; color: white; border-color: #dec3ff; }
+.protein-stage canvas { touch-action: none; cursor: grab; }
+.protein-stage .orbit-tools { justify-content: center; }
+.protein-stage small { display: block; padding: 6px 0 10px; }
+.protein-chain { padding: 10px; margin-bottom: 12px; background: var(--paper); border-radius: 8px; font-size: 14px; }
+.protein-chain button { padding: 5px; font-size: 13px; margin-left: 7px; }
+.trait-body input { width: 100%; margin: 4px 0; height: 32px; accent-color: #226b59; }
+.aa-row { margin-top: 7px; display: grid; grid-template-columns: repeat(11,1fr); text-align: center; font: 600 17px/2 var(--mono); }
+.aa-row .current, .dna-window mark { background: #ffcd78; color: #12221f; border-radius: 4px; }
+.dna-window { font-family: var(--mono); padding: 22px 0; }
+.dna-window mark { padding: 4px 2px; }
+.letter-pair { margin: 9px 0; }
+.letter-pair > * { display: grid; justify-items: center; padding: 8px; background: #eaf4f0; border-radius: 8px; text-align: center; font-size: 14px; }
+.letter-pair b { font: 700 21px var(--mono); color: #14614b; }
+.letter-pair code { font: 16px/1.6 var(--mono); }
+@media (max-width: 380px) {
+  .atlas-tabs { gap: 1px; }
+  .atlas-tabs button { font-size: 13px; padding-inline: 1px; }
+  .trait-sample small { font-size: 11px; }
+}
+.trait-cell .cell-protein { left: auto; right: 3%; top: 8%; background: #13473e; border-color: #a1edce; }
+.letter-pair button[aria-pressed=true] { border: 2px solid #176451; background: #d3f6e9; }
+.trait-body > output { display: block; font-weight: 600; font-size: 15px; }
