@@ -125,17 +125,19 @@ before(async () => {
   await ready();
 });
 
-/** Writes Chrome's coverage where c8 collects it. */
+// Chrome drops the previous document's counters on a reload or full navigation.
+// Save each document separately so c8 merges all of them, including the public build.
+let snapshotNumber = 0;
 async function snapshot(): Promise<void> {
   const cov = await page.send('Profiler.takePreciseCoverage');
   const out = process.env['BROWSER_COVERAGE_DIR'] ?? process.env['NODE_V8_COVERAGE'];
   if (out === undefined || out === '') return;
   fs.mkdirSync(out, { recursive: true });
   const result = (cov['result'] as { url: string }[])
-    .filter((s) => s.url.startsWith(`${base}/js/`))
-    .map((s) => ({ ...s, url: pathToFileURL(path.join(WEB, new URL(s.url).pathname)).href }));
+    .filter((s) => s.url.startsWith(`${base}/js/`) || s.url.startsWith(`${base}/preview/js-`))
+    .map((s) => ({ ...s, url: pathToFileURL(path.join(WEB, 'js', path.basename(new URL(s.url).pathname))).href }));
   assert.ok(result.length > 0, 'Chrome returned no coverage for the app');
-  fs.writeFileSync(path.join(out, `coverage-browser-${String(part)}-${String(process.pid)}.json`), JSON.stringify({ result }));
+  fs.writeFileSync(path.join(out, `coverage-browser-${String(part)}-${String(process.pid)}-${String(++snapshotNumber)}.json`), JSON.stringify({ result }));
 }
 
 after(async () => {
@@ -461,8 +463,9 @@ test('the home page and the list of genomes', async () => {
   assert.deepEqual(take(), []);
 });
 
-async function waitForElement(selector: string): Promise<void> {
-  for (let i = 0; i < 160; i++) {
+async function waitForElement(selector: string, timeoutMs = 4000): Promise<void> {
+  const deadline = performance.now() + timeoutMs;
+  while (performance.now() < deadline) {
     if (await page.run(`document.querySelector(${JSON.stringify(selector)}) !== null`) === true) return;
     await sleep(25);
   }
@@ -524,6 +527,7 @@ test('the clock lesson labels examples if genome counts are missing', async () =
   await page.send('Network.enable');
   await page.send('Network.setBlockedURLs', { urls: ['*data/*'] });
   try {
+    await snapshot();
     await page.send('Page.reload', { ignoreCache: true });
     await ready();
     await go('#/change?step=5');
@@ -567,7 +571,8 @@ test('the skull story turns both scans, reveals three clues and leads into the a
       }
       await page.run('document.querySelector(".skull-answers button").click()');
       assert.ok(await shows(reveal));
-      await waitForElement('.skull-pair.in-profile');
+      // Headless Chrome renders both meshes in software. Wait for the actual end pose.
+      await waitForElement('.skull-pair.in-profile', 15000);
       assert.equal(await page.run(slider + '.value'), '90');
       assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
     }
@@ -1049,6 +1054,7 @@ test('the packaged public preview works under a subpath without a genome store',
     assert.ok(fs.existsSync(path.join(out, file)), file);
   }
   for (const file of ['src', 'data']) assert.ok(!fs.existsSync(path.join(out, file)));
+  await snapshot();
   try {
     await page.send('Page.navigate', { url: base + '/preview/#/' });
     await ready();
@@ -1066,6 +1072,7 @@ test('the packaged public preview works under a subpath without a genome store',
     assert.deepEqual(await page.run('performance.getEntriesByType("resource").filter(r => r.name.includes("/data/")).map(r => r.name)'), []);
     assert.deepEqual(take(), []);
   } finally {
+    await snapshot();
     await page.send('Page.navigate', { url: base + '/#/' });
     await ready();
   }
