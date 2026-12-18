@@ -1,0 +1,85 @@
+name: publish
+
+# Publishes the public site after `check` passes on main, then checks the live site serves it.
+#
+# gh-pages is the site: GitHub Pages serves that branch at serroba.github.io/evogenome, and evogenome.bio
+# (Cloudflare) serves the same branch. So publishing needs only this repository's own token: no Cloudflare login or
+# secret. tools/site.ts builds the page (the cell preview) and stamps the commit into it; the last step waits until
+# both addresses answer with that commit.
+on:
+  workflow_run:
+    workflows: [check]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publish at a time; a newer commit waiting replaces an older one waiting, but never stops one mid-push.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Only a check that passed on a push to main (not a pull request run), or a manual run from main.
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write   # push to gh-pages
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      # Same pinned actions as check.yml (checkout v7.0.1, setup-node v7.2.0).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build the site
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          node --experimental-strip-types --no-warnings=ExperimentalWarning tools/site.ts "$RUNNER_TEMP/site" "$COMMIT"
+      - name: Nothing but the site goes out
+        run: |
+          cd "$RUNNER_TEMP/site"
+          # no genome data, no file over 5 MB, no private address
+          if find . -type f \( -size +5M -o -name '*.map' -o -name '*.seq*' -o -name '*.bam' -o -name '*.vcf*' -o -name '*.arc' \) | grep .; then
+            echo 'Unexpected file in the site.'; exit 1
+          fi
+          if grep -rIlE 'home\.arpa|192\.168\.' .; then echo 'Private address in the site.'; exit 1; fi
+      - name: Push to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/site"
+          git init -q -b gh-pages
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch -q --depth=1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          git reset -q --soft FETCH_HEAD   # keep gh-pages history; this commit replaces every file
+          git add -A
+          if git diff --cached --quiet; then echo 'The site is unchanged.'; exit 0; fi
+          git commit -q -m "Publish the site from ${COMMIT:0:12}"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:gh-pages
+      - name: The live site serves this commit
+        run: |
+          want="${COMMIT:0:12}"
+          for url in https://serroba.github.io/evogenome/ https://evogenome.bio/; do
+            for i in $(seq 1 40); do
+              got=$(curl -fsSL --max-time 20 -H 'Cache-Control: no-cache' "$url?publish=$want" \
+                | sed -n 's/.*name="evogenome-commit" content="\([0-9a-f]*\)".*/\1/p' | head -1) || true
+              if [ "$got" = "$want" ]; then echo "ok $url serves $want"; continue 2; fi
+              echo "   $url serves ${got:-no commit} (try $i of 40)"; sleep 15
+            done
+            echo "::error::$url did not serve $want within 10 minutes"; exit 1
+          done
