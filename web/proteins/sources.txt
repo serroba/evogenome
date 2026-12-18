@@ -1,0 +1,48 @@
+Human family – Genes
+====================
+
+A small, offline teaching panel. Coordinates are one-based GRCh37 on the
+forward genomic strand. Each DNA window contains the site and 16 reference
+bases either side from Ensembl GRCh37 (sequence/region/human). Only the
+centre is compared. Flanks are not ancient haplotypes. For reverse-strand
+genes the coding triplet is read from the reverse complement.
+
+Gene       chr:position    variant        Altai DP/GQ    Denisova 3 DP/GQ   Phase 3 copies
+SCN9A        2:167133540   rs12478318     GG 37/147      TT 36/143          G  167
+TAS2R38      7:141673345   rs713598       GG 37/107      GG 27/116          G 2528
+MC1R        16:89986585    Arg307Gly      AA 31/135      AA 25/116          G unknown
+HERC2       15:28365618    rs12913832     AA 62/230      AA 35/107          G  888
+SLC24A5     15:48426484    rs1426654      GG 45/165      GG 21/98           G 2816
+SLC45A2      5:33951693    rs16891982     CC 47/177      CC 38/149          G 1377
+LCT switch   2:136608646   rs4988235      GG 31/129      GG 22/90           A  808
+
+The ancient calls are diploid GT, read depth DP and genotype quality GQ
+from the Altai and Denisova VCFs at MPI-EVA, checked at each position.
+https://cdna.eva.mpg.de/neandertal/Vindija/VCF/
+Use {Altai,Denisova}/chr{chromosome}_mq25_mapab100.vcf.gz with its Tabix index.
+Prüfer et al. https://doi.org/10.1038/nature12886
+Meyer et al. https://doi.org/10.1126/science.1224344
+
+The living sample uses 1000 Genomes phase 3, population ALL, 5,008 copies
+from 2,504 people via Ensembl variation/human/{rsid}?pops=1. These are
+sample frequencies, not trait prevalence or estimates for all humans.
+https://www.internationalgenome.org/  https://rest.ensembl.org/
+MC1R Arg307Gly is an example from other Neandertals. No modern frequency
+was inferred from its absence in the two ancient genomes.
+
+Human protein sequences from UniProtKB, UniProt Consortium, CC BY 4.0.
+Canonical FASTA headers and line breaks removed. Sequence versions
+Q15858 v3, P59533 v3, Q01726 v2, Q04671 v1, Q71RS6 v1, Q9UMX9 v2, P09848 v3.
+https://www.uniprot.org/  https://creativecommons.org/licenses/by/4.0/
+SCN9A M932L in the paper maps to M943L in Q15858 (…GQAMCLI…).
+The reference protein sequence is independent of the selected allele.
+HERC2 regulates OCA2 here. The lactase switch lies in MCM6.
+
+Experimental human structures from the Protein Data Bank, CC0.
+6J8J, chain A, Nav1.7 https://doi.org/10.2210/pdb6J8J/pdb
+7F4D, chain R, MC1R https://doi.org/10.2210/pdb7F4D/pdb
+Only resolved alpha carbons in the receptor/channel are retained, as
+[residue number, x, y, z] in angstroms rounded to two decimal places.
+No alternate folds or ancient structures were inferred. The sequence
+slider and structure marker are independent. The marker identifies the
+studied site, including when it is behind another part of the molecule.

@@ -313,6 +313,47 @@ test('human family timeline, fossil pins and anatomy keep the selected pair', as
   }
 });
 
+test('human family follows a trait from ancient samples to a protein offline', async () => {
+  await page.send('Network.enable');
+  await page.send('Network.setBlockedURLs', { urls: ['https://*'] });
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 820, deviceScaleFactor: 2, mobile: true });
+  const click = async (selector: string): Promise<void> => {
+    await page.run(`document.querySelector("${selector}").click()`);
+  };
+  try {
+    await go('#/humans?view=genes&pair=neandertal_denisovan');
+    assert.deepEqual(await page.run('Array.from(document.querySelectorAll(".trait-sample b"), n=>n.textContent)'), ['G · G','T · T']);
+    await click('.trait-next');
+    await click('.trait-cell button');
+    await click('.letter-pair button:last-child');
+    assert.ok(await shows(/G → CTG → leucine/));
+    assert.equal(await page.run('document.querySelector(".dna-window mark").textContent'), 'G');
+    await click('.trait-next');
+    assert.ok(await shows(/Zoom to site/));
+    await click('.protein-stage button:nth-child(2)');
+    assert.ok(await shows(/Full view/));
+    await click('.human-pairs a');
+    await ready();
+    assert.ok(await shows(/943 of 1988 · leucine/));
+    await click('.letter-pair button:first-child');
+    assert.ok(await shows(/943 of 1988 · methionine/));
+    assert.ok(await shows(/3.3% G/));
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+    for (const gene of ['HERC2','LCT','TAS2R38','MC1R','SLC24A5','SLC45A2']) {
+      await page.run(`(() => { const s = document.querySelector('.trait-view select'); s.value='${gene}'; s.dispatchEvent(new Event('change')); })()`);
+      await click('.trait-levels button:nth-child(3)');
+      if (gene==='HERC2'||gene==='LCT') assert.equal(await page.run('document.querySelector(".letter-pair code")'),null);
+      await click('.trait-next');
+      assert.ok(await shows(/Human reference sequence/));
+      assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+    }
+    assert.deepEqual(take(), []);
+  } finally {
+    await page.send('Network.setBlockedURLs', { urls: [] });
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
+});
+
 // Keys and typing go through Chrome's own input pipeline. Pointer, wheel and key events on the 3D canvases are
 // dispatched in the page instead: Chrome holds real input until it can draw a frame, and its software GPU cannot
 // keep up with the animated scenes in a headless test. The app's handlers run the same either way.

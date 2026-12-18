@@ -1,3 +1,4 @@
+import { traitView } from './trait-view.ts';
 import { migrations } from './migrations.ts';
 import { el, fmt, put } from './ui.ts';
 import { PARTED } from './kinship.ts';
@@ -162,12 +163,12 @@ export function atlas(a: Human, b: Human, q: URLSearchParams, pairs: HTMLElement
       link.href = '#/humans?' + next.toString();
     }
   }
-  const modes = ['Time', 'Fossils', 'Anatomy', 'Globe'];
+  const modes = ['Time', 'Fossils', 'Anatomy', 'Globe', 'Genes'];
   const buttons = modes.map(mode => el('button', { type: 'button', onclick: () => { choose(mode); } }, mode));
   function choose(mode: string): void {
     q.set('view', mode.toLowerCase());
     buttons.forEach((button, i) => { button.setAttribute('aria-pressed', String(modes[i] === mode)); });
-    put(panel, mode === 'Fossils' ? fossils(a, b, q, save) : mode === 'Anatomy' ? anatomy(a, b, q, save) : mode === 'Globe' ? migrations(a,b,q,save) : timeline(a, b, q, save));
+    put(panel, mode === 'Genes' ? traitView(a,b,q,save) : mode === 'Fossils' ? fossils(a, b, q, save) : mode === 'Anatomy' ? anatomy(a, b, q, save) : mode === 'Globe' ? migrations(a,b,q,save) : timeline(a, b, q, save));
     save();
   }
   tabs.append(...buttons);
