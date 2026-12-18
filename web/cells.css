@@ -1,0 +1,75 @@
+.cell-lab {
+  --gold: #ffdb8b;
+  --pale: #bed6cf;
+  --rule: #a9e7da40;
+  max-width: 1110px;
+  padding: 28px clamp(12px, 4vw, 50px) 46px;
+  margin: auto;
+  text-align: center;
+}
+.cell-lab header { max-width: 730px; margin: auto; }
+.cell-lab h1, .cell-lab h2 { margin: 0; letter-spacing: -.035em; font: 400 clamp(30px, 4vw, 49px)/1.12 Georgia, serif; }
+.cell-lab h2 { font-size: clamp(21px, 2.4vw, 29px); }
+.cell-kicker { color: #a5edcf; text-transform: uppercase; font-size: 13px; font-weight: 700; letter-spacing: .18em; margin-bottom: 6px; }
+.cell-lab header p { margin: 8px 0 18px; font-size: 18px; color: var(--pale); text-wrap: balance; }
+.cell-tabs, .cell-presets { display: flex; justify-content: center; gap: 8px; }
+.cell-lab button { font-weight: 600; color: inherit; background: transparent; border-radius: 24px; border-color: var(--rule); min-height: 44px; padding-inline: 20px; }
+.cell-lab button:hover { border-color: var(--gold); }
+.cell-lab button[aria-pressed=true] { color: #152d2b; background: var(--gold); }
+.cell-instructions, .cell-lab .cell-instructions button { color: var(--pale); font-size: 15px; }
+.cell-instructions { display: flex; justify-content: center; gap: 12px; align-items: center; margin: 2px 0 6px; }
+.cell-lab .cell-instructions button { color: #a5edcf; text-decoration: underline; text-underline-offset: 3px; padding-inline: 0; border: none; white-space: nowrap; }
+.cell-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.cell-side {
+  display: grid; grid-row: span 7; grid-template-rows: subgrid; row-gap: 0; min-width: 0;
+  background: radial-gradient(ellipse at 50% 42%, #12514e 0%, #0b3332 48%, #0a2c2b 85%);
+  padding: 14px 20px 18px; border-radius: 23px; border: 1px solid var(--rule);
+}
+.cell-choose { display: flex; justify-content: center; align-items: center; gap: 10px; min-width: 0; }
+.cell-art { width: 54px; }
+.cell-art svg { display: block; width: 100%; height: auto; }
+.cell-lab select { font: 600 20px var(--sans); color: #fffdf1; background: #082828; color-scheme: dark; width: min(72%, 250px); border: 1px solid #a9e7da66; padding: 6px 9px; border-radius: 10px; min-height: 44px; }
+.cell-type { display: flex; gap: 8px; justify-content: center; margin: 10px 0 0; align-items: baseline; color: var(--pale); }
+.cell-kind { color: #a5edcf; }
+.cell-type span::before { content: '·'; padding-right: 8px; }
+.cell-example { font-size: 15px; color: var(--pale); }
+.cell-side canvas { display: block; width: 100%; height: auto; aspect-ratio: 326 / 274; max-height: 312px; touch-action: none; cursor: grab; }
+.cell-side canvas:active { cursor: grabbing; }
+.cell-lab .cell-observation h2 { color: var(--gold); }
+.cell-explanation, .cell-detail { margin: 6px auto 0; max-width: 39ch; text-wrap: pretty; }
+.cell-protein { font-weight: 600; padding: 12px 0; }
+.cell-detail { font-size: 15px; color: var(--pale); margin: 0 auto; padding-top: 12px; border-top: 1px solid var(--rule); }
+.cell-scale { font-size: 14px; color: var(--pale); margin: 12px auto 0; text-wrap: balance; }
+.cell-follow { display: flex; gap: 20px; justify-content: center; margin: 18px 0 28px; font-weight: 600; }
+.cell-presets { flex-wrap: wrap; }
+.cell-presets h2 { width: 100%; margin-bottom: 6px; }
+.cell-guide, .cell-notes { max-width: 700px; margin: 20px auto; color: var(--pale); text-wrap: pretty; }
+.cell-notes summary { cursor: pointer; color: #a5edcf; font-weight: 600; }
+.cell-notes a { display: inline-block; padding: 7px; }
+@media (max-width: 680px) {
+  .cell-lab { padding: 16px 10px 28px; }
+  .cell-lab h1 { text-wrap: balance; font-size: 29px; }
+  .cell-lab header p { margin: 6px 0 12px; font-size: 15px; line-height: 1.35; }
+  .cell-tabs { gap: 4px; }
+  .cell-lab button { padding: 4px 9px; font-size: 14px; }
+  .cell-instructions, .cell-lab .cell-instructions button { font-size: 13px; margin: 0; }
+  .cell-instructions { gap: 8px; line-height: 1.25; }
+  .cell-pair { gap: 7px; }
+  .cell-side { padding: 10px 8px 12px; border-radius: 16px; font-size: 14px; line-height: 1.4; }
+  .cell-art { display: none; }
+  .cell-lab select { width: 100%; min-width: 0; font-size: 16px; padding: 3px; }
+  .cell-type { display: block; margin-top: 6px; }
+  .cell-type span { display: block; }
+  .cell-type span::before { display: none; }
+  .cell-example, .cell-detail { font-size: 13px; }
+  .cell-side canvas { width: calc(100% + 16px); margin-inline: -8px; }
+  .cell-explanation, .cell-detail { text-align: left; }
+  .cell-observation h2 { font-size: 20px; text-wrap: balance; }
+  .cell-follow { gap: 8px; font-size: 14px; }
+  .cell-follow a { width: 50%; text-wrap: balance; }
+}
+@media (max-width: 365px) {
+  .cell-lab select { font-size: 15px; padding: 1px; }
+  .cell-lab button { font-size: 13px; padding-inline: 6px; }
+  .cell-tabs { gap: 2px; }
+}

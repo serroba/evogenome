@@ -58,8 +58,9 @@ export function showTree(view: HTMLElement, q: URLSearchParams): () => void {
   const next = control('Next stop', 'M9 5l7 7-7 7', () => { go(Math.floor(step) + 1); });
   const play = el('button', { type: 'button', class: 'tree-play', onclick: toggle });
   const dna = el('a', { class: 'tree-dna', href: '#/life' }, 'Compare DNA →');
+  const cells = el('a', { class: 'tree-cells', href: '#/cells' }, el('span', {}, 'Compare '), 'cells →');
   const walk = el('nav', { class: 'tree-walk', 'aria-label': 'Follow a branch' });
-  const proteins = proteinPanel(id => { follow(id); }, () => { go(0); });
+  const proteins = proteinPanel(id => { follow(id); }, () => { go(0); }, q.get('view') === 'protein');
   const orbit = el('div', { class: 'tree-orbit' }, el('span', {}, 'Drag to turn or tilt'),
     control('Rotate left', 'M4 11a8 8 0 1 1 3 7M4 5v6h6', () => { turn(-1); }),
     control('Reset view', 'M12 3v4m0 10v4M3 12h4m10 0h4M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0', resetView),
@@ -72,7 +73,8 @@ export function showTree(view: HTMLElement, q: URLSearchParams): () => void {
     el('div', { class: 'tree-scale' }, el('span', {}, 'Today'), el('span', {}, '4.2 billion years ago')));
   put(view, el('article', { class: 'time-tree' },
     el('header', {}, el('h1', {}, 'Tree of life'),
-      el('button', { class: 'tree-jump', type: 'button', onclick: () => { proteins.root.scrollIntoView(); } }, 'Shared protein ↓'),
+      el('div', { class: 'tree-links' },
+        el('button', { class: 'tree-jump', type: 'button', onclick: () => { proteins.root.scrollIntoView(); } }, 'Protein ↓'), cells),
       el('div', { class: 'tree-prompt' }, prompt, clear)),
     el('div', { class: 'tree-console' }, el('div', { class: 'tree-readout' }, date, count),
       el('div', { class: 'tree-transport' }, prev, play, next), rail),
@@ -118,6 +120,11 @@ export function showTree(view: HTMLElement, q: URLSearchParams): () => void {
     lastStory = key;
     const fork = forks[stop - 1];
     const [a,b] = picked;
+    // At a fork, compare a living representative from each branch.
+    const examples = fork && !a ? childrenOf(stop).map(child => descendants(child)[0]) : [];
+    const left = a ?? examples[0] ?? 'human';
+    const right = b ?? examples[1] ?? (left === 'ecoli' || left === 'archaeon' ? 'human' : 'ecoli');
+    cells.href = '#/cells?a=' + left + '&b=' + right;
     prompt.textContent = a ? b ? names[a] + ' + ' + names[b] : names[a] + ' · Choose a second species'
       : travelling ? 'Follow the lights back to the next fork.'
       : fork?.title ?? 'Tap a fork to explore it, or choose two species.';

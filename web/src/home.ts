@@ -7,6 +7,7 @@ import { asset, el, link, publicPreview, put, recall } from './ui.ts';
 export const chapters = [
   { route: '', title: 'Molecular clock', prompt: 'Estimate time from differences in DNA.' },
   { route: 'tree', title: 'Tree of life', prompt: 'Travel back through the shared history of twelve species in 3D.' },
+  { route: 'cells', title: 'Compare cells', prompt: 'Where do twelve species keep their DNA?' },
   { route: 'life', title: 'Compare species', prompt: 'See where nine species meet us on the family tree.' },
   { route: 'change', title: 'How DNA changes', prompt: 'Follow DNA from parents to children.' },
   { route: 'variation', title: 'Genetic drift', prompt: 'Watch a DNA variant spread or disappear by chance.' },

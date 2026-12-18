@@ -45,7 +45,7 @@ export interface ProteinPanel {
   show: (ids: readonly Species[]) => void;
   dispose: () => void;
 }
-export function proteinPanel(pick: (id: Species) => void, reset: () => void): ProteinPanel {
+export function proteinPanel(pick: (id: Species) => void, reset: () => void, startHere = false): ProteinPanel {
   const root = el('section', { class: 'tree-protein', id: 'proteins', 'aria-label': 'Shared protein' });
   let data: SharedProtein | undefined, alive = true, group: readonly Species[] = species;
   // Positions 180 and 181 in human uS3 have adjacent matches in all twelve.
@@ -112,6 +112,7 @@ export function proteinPanel(pick: (id: Species) => void, reset: () => void): Pr
         el('p', {}, 'Gly and Val stand for glycine and valine. The opening pair is at positions 180 and 181 in the human protein. Tap a species to see its own sequence and source.'),
         el('p', {}, 'The pine example comes from a chloroplast, the part of a plant cell that captures sunlight. Chloroplasts descended from bacteria, so this gene has its own history. Dates on the tree come from separate studies.')));
     show(group);
+    if (startHere) root.scrollIntoView();
   }).catch(() => {
     if (alive) put(root, el('p', {}, 'The protein references could not load. The tree is still available.'));
   });

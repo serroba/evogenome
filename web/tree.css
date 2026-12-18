@@ -6,14 +6,14 @@
 .tree-discovery .life-ribbon svg { width: clamp(44px, 5vw, 70px); }
 .tree-link { display: inline-block; padding: 6px 12px 11px; font-weight: 600; }
 
-body[data-section=tree] { background: #061f20; color: #f9f6e9; }
-body[data-section=tree] .top { background: #082825; border-color: #b5ebd321; }
-body[data-section=tree] :is(.wordmark svg, footer a, main a) { color: #a5edcf; }
-body[data-section=tree] #atlas-menu { border-color: #a5edcf55; }
-body[data-section=tree] .chapters { color: var(--ink); }
-body[data-section=tree] :focus-visible { outline-color: #ffda83; }
-body[data-section=tree] main { max-width: none; margin: 0; padding: 0; }
-body[data-section=tree] footer { color: #b5ceca; border-color: #ffffff26; }
+body:is([data-section=tree],[data-section=cells]) { background: #061f20; color: #f9f6e9; }
+body:is([data-section=tree],[data-section=cells]) .top { background: #082825; border-color: #b5ebd321; }
+body:is([data-section=tree],[data-section=cells]) :is(.wordmark svg, footer a, main a) { color: #a5edcf; }
+body:is([data-section=tree],[data-section=cells]) #atlas-menu { border-color: #a5edcf55; }
+body:is([data-section=tree],[data-section=cells]) .chapters { color: var(--ink); }
+body:is([data-section=tree],[data-section=cells]) :focus-visible { outline-color: #ffda83; }
+body:is([data-section=tree],[data-section=cells]) main { max-width: none; margin: 0; padding: 0; }
+body:is([data-section=tree],[data-section=cells]) footer { color: #b5ceca; border-color: #ffffff26; }
 .time-tree {
   --gold: #ffda83;
   --pale: #bbd6ce;
@@ -115,6 +115,8 @@ body[data-section=tree] footer { color: #b5ceca; border-color: #ffffff26; }
 .tree-story p { font-size: 16px; }
 .tree-story a { display: block; margin: 2px 0 9px; }
 .tree-jump { display: none; }
+.tree-links { display: flex; align-items: center; margin-left: auto; gap: 16px; order: 1; font-weight: 600; }
+.tree-cells { padding: 10px 0; white-space: nowrap; }
 .tree-protein { padding: 15px 0 0; align-self: start; }
 .tree-protein h2 { font: 400 clamp(28px, 2.55vw, 37px)/1.08 Georgia, serif; letter-spacing: -.035em; margin: 0 0 9px; }
 .tree-protein p { color: #deede5; line-height: 1.45; margin: 8px 0 11px; }
@@ -159,6 +161,7 @@ body[data-section=tree] footer { color: #b5ceca; border-color: #ffffff26; }
   .tree-tip b { display: block; font-weight: 600; }
 }
 @media (max-width: 940px) {
+  .tree-links { order: 0; font-size: 15px; }
   .tree-discovery .life-ribbon > span { display: flex; }
   .tree-readout { display: block; }
   .tree-count { display: block; border: none; padding: 5px 0 0; font-size: 14px; }
@@ -181,6 +184,8 @@ body[data-section=tree] footer { color: #b5ceca; border-color: #ffffff26; }
   .tree-sources li a:first-child { width: 100%; }
 }
 @media (max-width: 620px) {
+  .tree-cells { text-transform: capitalize; }
+  .tree-cells span { display: none; }
   .time-tree { --edge: 14px; }
   .time-tree h1 { font-size: 33px; }
   .time-tree header { padding-top: 11px; }
@@ -206,6 +211,7 @@ body[data-section=tree] footer { color: #b5ceca; border-color: #ffffff26; }
   .protein-head { font-size: 11px; }
 }
 @media (max-width: 383px) {
+  .tree-links { gap: 8px; }
   .tree-orbit span { display: none; }
   .tree-tip b { font-size: 11px; }
 }

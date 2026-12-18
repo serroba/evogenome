@@ -18,6 +18,7 @@ range requests.
 
 - **Tree of life** at `#/tree` traces 12 living species in 3D. Drag to rotate or tilt, pinch to zoom and tap two species to see their paths meet. Try `#/tree?a=fireant&b=honeybee`. Choose a fork and follow its older parent or either younger branch. **Travel back** moves a plane through the tree, with each of the 11 forks given equal space. Each fork links to [a published estimate](web/src/tree-model.ts) and range. Branch lengths are illustrative.
 - **One protein we all share** follows the same part of the ribosome in all 12 references. Tap a species to read its uS3 protein one building block at a time, inspect the DNA behind each block and open the NCBI records. **Show all 12** returns to the comparison. The opening example shows eight DNA spellings for the same pair of amino acids.
+- **Compare cells** at `#/cells?a=human&b=ecoli` shows one representative cell per species. Drag either model to rotate both. Tap DNA, ribosomes, energy or the boundary to explore differences. The tree carries the selected pair into this view. The illustrations are simplified and enlarged separately.
 - **Compare species** at [#/life](https://evogenome.bio/#/life) pairs human DNA with a bonobo, fruit fly, honey bee, monarch butterfly, fire ant, house spider, baker’s yeast, thale cress or *E. coli*. [Try the monarch’s sugar-processing gene](https://evogenome.bio/#/life?species=monarch&gene=GAPDH). Tap a group of three letters to see what it spells, then change genes and see how the count changes. The dates and ranges come from [published studies](web/src/lineages.ts). A separate example lets you change the calibration of a molecular clock.
 - The **molecular clock** on the home page follows two simulated copies of a million DNA letters. Scrub through generations, change the assumed rate, then rerun the same time span. The simple clock dates shared DNA ancestry. It cannot directly date a population split. The model rounds a [measured human mutation rate](https://www.nature.com/articles/nature11396) to one change per 100 million letters per generation and assumes 25 years per generation to illustrate the conversion to years.
 - **Genetic drift** at `#/variation` follows one existing DNA variant over 40 generations in small and large groups. **How DNA changes** at `#/change` connects inheritance, a second clock based on the lengths of inherited stretches, and the differences measured between genomes. Illustrations are labeled when the genome store is missing.
@@ -54,7 +55,7 @@ everything else, gzip and Zarr included, is written here from the specifications
 ## Running it
 
 To try the local stories, run `npm ci`, `npm run build` and `npm run serve -- --preview`. Open
-[the explorer](http://127.0.0.1:8737/). Preview mode serves the nine standalone chapters without the genome store.
+[the explorer](http://127.0.0.1:8737/). Preview mode serves the ten standalone chapters without the genome store.
 Restart the preview after rebuilding. See [Publishing](#publishing) to package the same site.
 
 The full explorer needs data built from public sources (genomes, protein structures, archaic genomes). Downloads are
@@ -167,7 +168,7 @@ binary's SHA-256, and the git commit when built from a checkout). See `rust/evo/
 
 ## Publishing
 
-The public site includes nine chapters that run without a genome store. The build marks the shared
+The public site includes ten chapters that run without a genome store. The build marks the shared
 `web/index.html` as a preview, versions the JavaScript directory and includes only the listed media.
 Cloudflare Pages copies `index.html`, `style.css` and `js/` from that branch. The build combines the styles
 and puts modules and media under `js/<commit>/`. CI runs the public preview with exactly these files.
