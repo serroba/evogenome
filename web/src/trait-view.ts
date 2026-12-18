@@ -1,5 +1,5 @@
 import { ancientProteins } from './ancient-proteins.ts';
-import { el, put, fmt } from './ui.ts';
+import { asset, el, put, fmt } from './ui.ts';
 import { sites, version, type Site } from './trait-sites.ts';
 import { molecule } from './trait-model.ts';
 import type { Human } from './human-atlas.ts';
@@ -20,7 +20,7 @@ function sample(id: Human, s: Site, portrait: boolean): HTMLElement {
     'div',
     { class: 'trait-sample ' + id },
     el('strong', {}, labels[id]),
-    portrait ? el('img', { src: id + '.jpg', alt: 'Imagined portrait' }) : null,
+    portrait ? el('img', { src: asset(id + '.jpg'), alt: 'Imagined portrait' }) : null,
     el('small', {}, modern ? '2,504 people' : id === 'neandertal' ? 'Altai · toe bone' : 'Denisova 3 · finger'),
     el('b', {}, value),
     el('span', {}, modern ? (s.count === null ? 'Frequency unknown' : 'of DNA copies') : version(s, call.charAt(0)).name),
@@ -276,7 +276,7 @@ export function traitView(a: Human, b: Human, q: URLSearchParams, save: () => vo
           { class: 'human-links' },
           el('a', { href: 'https://pubmed.ncbi.nlm.nih.gov/' + site.study + '/' }, 'Trait study'),
           el('a', { href: 'https://www.uniprot.org/uniprotkb/' + site.accession + '/entry' }, 'UniProt'),
-          el('a', { href: 'proteins/sources.txt' }, 'Data and methods'),
+          el('a', { href: asset('proteins/sources.txt') }, 'Data and methods'),
         ),
       ),
     );

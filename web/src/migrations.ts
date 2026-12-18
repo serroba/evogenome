@@ -1,5 +1,5 @@
 // Orthographic projection. Texture sampling and evidence markers use inverse transforms.
-import { el, put, fmt } from './ui.ts';
+import { asset, el, put, fmt } from './ui.ts';
 import type { Human } from './human-atlas.ts';
 
 type Point = readonly [number, number];
@@ -57,7 +57,7 @@ function globe(label: string, overlay: (c: CanvasRenderingContext2D, project: (p
     texture = surface.getImageData(0, 0, 1440, 720).data; refresh();
   };
   image.onerror = () => { canvas.replaceWith(el('p', {}, 'The coastline map could not load.')); };
-  image.src = 'earth.svg';
+  image.src = asset('earth.svg');
   function turn(dx: number, dy: number): void {
     lon = (lon + dx + 360) % 360; lat = Math.max(-85, Math.min(85, lat + dy)); refresh();
   }

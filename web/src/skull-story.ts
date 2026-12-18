@@ -1,6 +1,6 @@
 // An observation game using the same two casts and camera as Human family.
 import { cast, samples, type Cast, type Draw } from './fossil-view.ts';
-import { el, put } from './ui.ts';
+import { asset, el, put } from './ui.ts';
 
 const people = ['human', 'neandertal'] as const;
 const names = [samples.human.label, samples.neandertal.label] as const;
@@ -70,7 +70,7 @@ export function skullStory(params: URLSearchParams): HTMLElement {
     const s = samples[id], guide = outline(), layer = el('div', { class: 'skull-layer' });
     pair.append(el('figure', {},
       el('div', { class: 'skull-model' },
-        el('img', { src: 'fossils/' + s.file + '.webp', alt: s.name + ' cast scan', draggable: 'false' }), layer, guide),
+        el('img', { src: asset('fossils/' + s.file + '.webp'), alt: s.name + ' cast scan', draggable: 'false' }), layer, guide),
       el('figcaption', {}, s.label, id === 'human' ? ' (us)' : '', el('small', {}, s.name))));
     cast(id, layer, render => {
       if (render) views.set(id, render);
@@ -165,7 +165,7 @@ function credits(): HTMLElement {
       el('a', { href: samples.neandertal.url }, samples.neandertal.name),
       ' by the University of Liège, Service de biologie du comportement (',
       el('a', { href: 'https://creativecommons.org/licenses/by/4.0/' }, 'CC BY 4.0'),
-      '), repacked, aligned and scaled for comparison. ', el('a', { href: 'fossils/sources.txt' }, 'Methods and sources')),
+      '), repacked, aligned and scaled for comparison. ', el('a', { href: asset('fossils/sources.txt') }, 'Methods and sources')),
     el('p', {}, 'Read about ', el('a', { href: 'https://humanorigins.si.edu/evidence/human-fossils/species/homo-neanderthalensis' }, 'Neandertal brows'),
       ' and ', el('a', { href: 'https://pubmed.ncbi.nlm.nih.gov/17097133/' }, 'the occipital bun'), '.'));
 }

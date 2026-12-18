@@ -1,4 +1,4 @@
-import { el, put } from './ui.ts';
+import { asset, el, put } from './ui.ts';
 import { AMINO } from './genetics.ts';
 import { version, type Site } from './trait-sites.ts';
 
@@ -144,7 +144,7 @@ export function molecule(s: Site, base: string): HTMLElement {
     chain = el('div', {}, 'Loading protein…');
   if (s.pdb) {
     const id = s.pdb;
-    void fetch('proteins/' + id + '.json')
+    void fetch(asset('proteins/' + id + '.json'))
       .then(async (r) => {
         const atoms = (await r.json()) as Atom[];
         put(
@@ -163,7 +163,7 @@ export function molecule(s: Site, base: string): HTMLElement {
         put(structure, '3D structure unavailable.');
       });
   }
-  void fetch('proteins/sequences.json')
+  void fetch(asset('proteins/sequences.json'))
     .then(async (r) => {
       const reference = ((await r.json()) as Record<string, string>)[s.accession];
       if (!reference) throw new Error();

@@ -1,5 +1,5 @@
 import { AMINO, codonTable } from './genetics.ts';
-import { el, put } from './ui.ts';
+import { asset, el, put } from './ui.ts';
 import type { Site } from './trait-sites.ts';
 
 type Point = [number, number, number];
@@ -361,7 +361,7 @@ function viewer(data: Reconstruction, trace: Trace, s: Site): HTMLElement {
         'Human template ',
       el('a', { href: 'https://www.rcsb.org/structure/' + String(s.pdb) }, String(s.pdb)),
       '. ',
-      el('a', { href: 'proteins/sources.txt' }, 'Reconstruction methods'),
+      el('a', { href: asset('proteins/sources.txt') }, 'Reconstruction methods'),
     ),
   );
 }
@@ -369,8 +369,8 @@ function viewer(data: Reconstruction, trace: Trace, s: Site): HTMLElement {
 export function ancientProteins(s: Site): HTMLElement {
   const slot = el('div', {}, 'Loading ancient sequences…');
   void Promise.all([
-    fetch('proteins/' + s.gene + '.json').then(async (r) => (await r.json()) as Reconstruction),
-    fetch('proteins/' + String(s.pdb) + '.json').then(async (r) => (await r.json()) as Trace),
+    fetch(asset('proteins/' + s.gene + '.json')).then(async (r) => (await r.json()) as Reconstruction),
+    fetch(asset('proteins/' + String(s.pdb) + '.json')).then(async (r) => (await r.json()) as Trace),
   ])
     .then(([data, trace]) => {
       put(slot, viewer(data, trace, s));

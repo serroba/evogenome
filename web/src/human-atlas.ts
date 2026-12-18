@@ -1,6 +1,6 @@
 import { traitView } from './trait-view.ts';
 import { migrations } from './migrations.ts';
-import { el, fmt, publicPreview, put } from './ui.ts';
+import { asset, el, fmt, publicPreview, put } from './ui.ts';
 import { PARTED } from './kinship.ts';
 
 import { skulls3D } from './skulls.ts';
@@ -118,7 +118,7 @@ function drawings(a: Human, b: Human): HTMLElement {
   const bone = (id: Human): HTMLElement => {
     const jaw = id === 'denisovan', modern = id === 'human';
     const trait = modern ? 'High forehead' : jaw ? 'Large molars' : 'Low forehead';
-    return el('div', {}, el('img', { src: id + '.svg', alt: names[id] + ' · ' + trait }), el('strong', {}, names[id]), el('span', {}, trait));
+    return el('div', {}, el('img', { src: asset(id + '.svg'), alt: names[id] + ' · ' + trait }), el('strong', {}, names[id]), el('span', {}, trait));
   };
   return el('div', { class: 'atlas-panel' }, el('div', { class: 'atlas-night atlas-bones' }, bone(a), bone(b)),
     el('div', { class: 'atlas-caption' }, el('h2', {}, b === 'denisovan' ? 'What can a jaw tell us?' : 'Follow the slope above the eyes'),
@@ -142,7 +142,7 @@ function anatomy(a: Human, b: Human, q: URLSearchParams, save: () => void): HTML
     if (mode === 'Drawings') { put(body, drawings(a,b)); return; }
     if (mode === 'Skulls') { put(body, skulls3D(a,b,q.get('feature'), key => { q.set('feature',key); save(); })); return; }
     const portraits = (): HTMLElement => el('div', { class: 'portraits' }, [a,b].map(id =>
-      el('img', { src: id + '.jpg', alt: 'Imagined clay portrait · ' + names[id] })));
+      el('img', { src: asset(id + '.jpg'), alt: 'Imagined clay portrait · ' + names[id] })));
     put(body, el('div', { class: 'atlas-panel' },
       el('div', { class: 'atlas-night' }, namesRow, portraits(),
         el('div', { class: 'model-note' }, 'AI illustrations · imagined individuals')),

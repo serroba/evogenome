@@ -16,7 +16,7 @@ function webFolder(files: Record<string, string>): string {
   return web;
 }
 
-const PAGE = '<html lang="en"><head><link href="style.css"></head><script type="module" src="js/app.js"></script></html>';
+const PAGE = '<html lang="en"><head><link rel="stylesheet" href="style.css"></head><script type="module" src="js/app.js"></script></html>';
 
 test('imports: static relative imports only, each once', () => {
   const js = 'import { a } from "./ui.js";\nimport "./gl.js";\nimport * as d from \'./data.js\';\nexport { b } from "./ui.js";\n'
@@ -44,10 +44,10 @@ test('build: the page, its style and its modules, stamped with the commit', () =
   fs.mkdirSync(out);
   fs.writeFileSync(path.join(out, 'stale.txt'), 'left from before');
   const commit = '0123456789abcdef0123456789abcdef01234567';
-  const folder = 'js-0123456789ab';
+  const folder = 'js/0123456789ab';
   const files = ['.nojekyll', 'index.html', 'style.css', folder + '/app.js', folder + '/ui.js'];
   assert.deepEqual(build(web, out, commit, []), files);
-  assert.deepEqual(fs.readdirSync(out, { recursive: true }).map(String).sort(), [...files, folder].sort());
+  assert.deepEqual(fs.readdirSync(out, { recursive: true }).map(String).sort(), [...files, 'js', folder].sort());
   const page = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
   assert.match(page, /content="0123456789ab"/);
   assert.match(page, /<html data-preview /);
@@ -66,10 +66,14 @@ test('build: the real preview page builds from the compiled app', { skip: !fs.ex
   const web = new URL('../../web', import.meta.url).pathname;
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'evo-site-real-'));
   const files = build(web, out, 'abcdef1234567');
-  for (const mod of ['app', 'explore', 'dna-clock', 'variation']) assert.ok(files.includes('js-abcdef123456/' + mod + '.js'));
+  assert.deepEqual(fs.readdirSync(out).sort(), ['.nojekyll', 'index.html', 'js', 'style.css']);
+  const folder = 'js/abcdef123456/';
+  for (const mod of ['app', 'explore', 'dna-clock', 'variation']) assert.ok(files.includes(folder + mod + '.js'));
+  const css = fs.readFileSync(path.join(out, 'style.css'), 'utf8');
+  for (const image of ['land.svg', 'cave.svg']) assert.ok(css.includes(folder + image) && files.includes(folder + image));
   assert.ok(files.every((f) => !f.endsWith('.map') && !f.startsWith('data/') && fs.statSync(path.join(out, f)).size <= 5 * 1024 * 1024));
   for (const cast of ['cro-magnon', 'la-ferrassie']) {
     const file = 'fossils/' + cast + '.bin';
-    assert.deepEqual(gunzipSync(fs.readFileSync(path.join(out, file + '.gz'))), fs.readFileSync(path.join(web, file)));
+    assert.deepEqual(gunzipSync(fs.readFileSync(path.join(out, folder + file + '.gz'))), fs.readFileSync(path.join(web, file)));
   }
 });

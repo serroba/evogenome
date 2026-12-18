@@ -1,6 +1,6 @@
 import { features, harbinPixelsPerMm, projectFeature, type Feature } from './landmarks.ts';
 // Local cast scans use an orthographic camera. Harbin has an independent, recorded yaw axis.
-import { el, publicPreview, put } from './ui.ts';
+import { asset, el, publicPreview, put } from './ui.ts';
 import type { Human } from './human-atlas.ts';
 
 export type Cast = Exclude<Human, 'denisovan'>;
@@ -90,7 +90,7 @@ export function cast(id: Cast, box: HTMLElement, ready: (draw: Draw | null) => v
       // Skip the large mesh download on devices that can only show the stills.
       const gl = canvas.getContext('webgl2', { antialias: true });
       if (!gl) throw new Error('WebGL2 unavailable');
-      const r = await fetch('fossils/' + samples[id].file + (publicPreview ? '.bin.gz' : '.bin'));
+      const r = await fetch(asset('fossils/' + samples[id].file + (publicPreview ? '.bin.gz' : '.bin')));
       if (!r.ok) throw new Error('Missing scan');
       let bytes = await r.arrayBuffer();
       // Some static hosts already decode gzip using Content-Encoding.
@@ -114,7 +114,7 @@ export function cast(id: Cast, box: HTMLElement, ready: (draw: Draw | null) => v
 // S1 is a 7 fps turntable, with the repeated endpoint at frame 100.
 // Read the original video directly and seek to the closest available view.
 function harbin(box: HTMLElement, ready: (draw: Draw | null) => void): void {
-  const video = el('video', { src: 'fossils/harbin.mp4', preload: 'auto', playsinline: true, muted: true,
+  const video = el('video', { src: asset('fossils/harbin.mp4'), preload: 'auto', playsinline: true, muted: true,
     'aria-label': 'Harbin CT rotation, Ni et al. (2021)' });
   video.muted = true;
   video.onseeked = () => { box.classList.remove('seeking'); };
@@ -246,7 +246,7 @@ export function comparison(a: Human, b: Human, initial: string | null, rememberF
       el('a', { href: 'https://creativecommons.org/licenses/by-nc-nd/4.0/' }, 'CC BY-NC-ND 4.0'), '. Unmodified video. One frame every 3.6°. The ruler is approximate for this projection.') : null,
     el('p', {}, 'Brow to back of braincase, using published maximum cranial lengths. ',
       [a,b].map(id => samples[id].name + ' · ' + String(samples[id].length) + ' mm. '),
-      el('a', { href: 'fossils/sources.txt' }, 'Methods and references')));
+      el('a', { href: asset('fossils/sources.txt') }, 'Methods and references')));
   describe(); draw();
   return el('section', { class: 'cast-view' }, stage, choices, explanation,
     el('p', {}, recorded ? 'Drag sideways to turn both. Harbin follows the CT recording in steps. Its scale and viewing angle are approximate.'
