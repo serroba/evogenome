@@ -1,47 +1,167 @@
 name: check
 
-# Runs scripts/check: Rust format, clippy and tests; eslint and TypeScript tests (the browser test in Chrome); shellcheck;
-# and the guard that no data or private address is tracked.
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
+  merge_group:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  check:
+  static:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
-      # Actions pinned to exact commits (checkout v7.0.1, setup-node v7.2.0, cache v6.1.0, install-action v2.90.4).
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - run: ./scripts/check --repository
+      - name: Validate GitHub Actions workflows
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-      - name: Tools
-        run: |
-          rustup toolchain install   # the version and components in rust-toolchain.toml
-          rustc --version
-          npm ci --ignore-scripts
-          shellcheck --version | head -2
-      - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21
+      - run: npm ci --ignore-scripts
+      - run: ./scripts/check --static
+
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
         with:
           tool: cargo-llvm-cov@0.9.1
-      - name: Cache Rust build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - run: ./scripts/check --rust
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: rust/target
-          key: rust-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/**/*.rs') }}
-          restore-keys: rust-${{ runner.os }}-
-      - name: Check
-        run: ./scripts/check
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: rustup toolchain install
+      - run: ./scripts/check --build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-build
+          path: |
+            web/js/*.js
+            web/js/*.js.map
+            rust/target/release/evo
+          if-no-files-found: error
+          retention-days: 3
+
+  tests:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-build
+          digest-mismatch: error
+      - run: chmod +x rust/target/release/evo
+      - name: Unit, contract and interoperability tests
+        if: matrix.suite == 'unit'
+        run: |
+          tests=()
+          for file in tests/js/*.test.ts; do
+            if [[ "$file" != tests/js/browser.test.ts ]]; then tests+=("$file"); fi
+          done
+          node --experimental-strip-types --no-warnings=ExperimentalWarning --test "${tests[@]}"
+        env:
+          NODE_V8_COVERAGE: coverage/tmp
+      - name: Browser tests
+        if: matrix.suite != 'unit'
+        env:
+          BROWSER_COVERAGE_DIR: coverage/tmp
+          PART: ${{ matrix.suite }}
+          TOTAL_JOBS: ${{ strategy.job-total }}
+        run: |
+          google-chrome --version
+          export BROWSER_SHARD="$PART/$((TOTAL_JOBS - 1))"
+          node --experimental-strip-types --no-warnings=ExperimentalWarning --test tests/js/browser.test.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: v8-${{ matrix.suite }}
+          path: coverage/tmp/*.json
+          if-no-files-found: error
+          retention-days: 3
+
+  coverage:
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-build
+          digest-mismatch: error
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: v8-*
+          merge-multiple: true
+          path: coverage/tmp
+          digest-mismatch: error
+      - name: Combined browser and Node line coverage
+        run: |
+          ./scripts/check --coverage
+          jq -r '"TypeScript line coverage: \(.total.lines.pct)%"' coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
+
+  # Keep the exact status required by main, even if a dependency failed or was skipped.
+  check:
+    if: always()
+    needs: [static, rust, build, tests, coverage]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key)  \(.value.result)"' <<< "$RESULTS"
+          jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
