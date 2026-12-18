@@ -19,6 +19,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkFiles, walk } from './data-files.ts';
 import { handler } from '../../tools/serve.ts';
+import { buildPreview } from '../../tools/preview.ts';
 import { buildShowcase } from '../contract/showcase.ts';
 
 // Each runner owns a separate Chrome profile and showcase. Assign new tests automatically.
@@ -93,7 +94,14 @@ before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evo-browser-'));
   buildShowcase(dir);
   data = path.join(dir, 'build', 'v0');
-  server = http.createServer(handler(WEB, data));   // the local server's own handler (tools/serve.ts)
+  const full = handler(WEB, data);
+  const preview = handler(path.join(dir, 'preview'), path.join(dir, 'no-data'));
+  server = http.createServer((req, res) => {
+    const url = req.url ?? '/';
+    if (!url.startsWith('/preview/')) { full(req, res); return; }
+    req.url = url.slice('/preview'.length);
+    preview(req, res);
+  });
   await new Promise<void>((ok) => server?.listen(0, '127.0.0.1', ok));
   const addr = server.address();
   assert.ok(addr !== null && typeof addr === 'object');
@@ -436,9 +444,208 @@ test('the showcase data has the shapes the site expects', () => {
 test('the home page and the list of genomes', async () => {
   await go('#/');
   assert.match(String(await page.run('document.querySelector("h1")?.textContent')), /\w/);
-  await go('#/genomes');
+  assert.match(String(await page.run('document.querySelector(".library a[href$=MC1R]").textContent')), /Hair pigment/);
+  await page.run('document.querySelector(".evidence a[href*=faces]").click()');
+  await ready();
+  assert.equal(await page.run('document.querySelectorAll(".portraits img").length'), 2);
+  await page.run('document.querySelector(".wordmark").click()');
+  await ready();
+  await page.run('document.querySelector(".evidence a[href*=explore]").click()');
+  await ready();
+  assert.equal(await page.run('location.hash'), '#/cell?path=explore');
+  await page.run('document.querySelector("#atlas-menu").click()');
+  await page.run('document.querySelector("#chapters a[data-route=genomes]").click()');
+  await ready();
+  assert.equal(await page.run('document.querySelector("#chapters").offsetHeight'), 0);
   assert.ok(Number(await page.run('document.querySelectorAll(".organism").length')) >= 2);
   assert.deepEqual(take(), []);
+});
+
+async function waitForElement(selector: string): Promise<void> {
+  for (let i = 0; i < 160; i++) {
+    if (await page.run(`document.querySelector(${JSON.stringify(selector)}) !== null`) === true) return;
+    await sleep(25);
+  }
+  assert.fail('Missing element ' + selector);
+}
+
+test('the molecular clock keeps the same differences when rewound and changing the assumed rate', async () => {
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  try {
+    await go('#/');
+    const slider = 'document.querySelector(".clock-scrub input")';
+    const setTime = (t: number): Promise<unknown> => page.run(`(() => {
+      const el = ${slider}; el.value = ${String(t)}; el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change'));
+    })()`);
+    assert.equal(await page.run('document.querySelectorAll(".skull-layer").length'), 0);
+    assert.equal(await page.run('document.querySelector("a.clock-next").offsetHeight'), 0);
+    const image = 'document.querySelector(".clock-figure canvas").toDataURL()';
+    const first = await page.run(image);
+    assert.ok(await shows(/6 differences in 1 million/));
+    await page.run('document.querySelector(".clock-inspect").click()');
+    assert.ok(await shows(/Letter .* changed from/));
+    await setTime(0);
+    assert.notEqual(await page.run(image), first);
+    assert.ok(await shows(/0 differences in 1 million/));
+    await page.run('document.querySelector(".clock-next").click()');
+    assert.ok(await shows(/No differences yet/));
+    await page.run('document.querySelector(".clock-steps button").click()');
+    await page.run('document.querySelector(".clock-play").click()');
+    await ready();
+    await page.run('document.querySelector(".clock-play").click()');
+    assert.ok(Number(await page.run(slider + '.value')) > 0);
+    await setTime(300);
+    assert.equal(await page.run(image), first);
+    await page.run('document.querySelector(".clock-next").click()');
+    assert.ok(await shows(/About 300 generations/));
+    assert.ok(await shows(/share an ancestor/));
+    assert.ok(await shows(/called a molecular clock/));
+    await page.run('document.querySelector(\'[data-interval="50"]\').click()');
+    assert.ok(await shows(/About 150 generations/));
+    assert.ok(await shows(/6 differences in 1 million/));
+    await page.run('document.querySelector(".clock-next").click()');
+    await page.run('document.querySelector(".clock-rerun").click()');
+    assert.ok(await shows(/Last run had 6 differences. This run had 3 differences/));
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+    await page.run('document.querySelector("a.clock-next").click()');
+    await ready();
+    assert.ok(await shows(/4 of 20 are A/));
+    await page.run('document.querySelector(".drift-run").click()');
+    assert.ok(await shows(/20 of 20 are A/));
+    await page.run('document.querySelector(".drift-time input").value = 0; document.querySelector(".drift-time input").dispatchEvent(new Event("input"))');
+    assert.ok(await shows(/100 of 200 are A/));
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+    assert.deepEqual(take(), []);
+  } finally { await page.send('Emulation.clearDeviceMetricsOverride'); }
+});
+
+test('the clock lesson labels examples if genome counts are missing', async () => {
+  await go('#/');
+  await page.send('Network.enable');
+  await page.send('Network.setBlockedURLs', { urls: ['*data/*'] });
+  try {
+    await page.send('Page.reload', { ignoreCache: true });
+    await ready();
+    await go('#/change?step=5');
+    await waitForElement('[data-clock-source=illustration]');
+    assert.ok(await shows(/invented numbers/));
+    assert.deepEqual(take(), []);
+  } finally {
+    await page.send('Network.setBlockedURLs', { urls: [] });
+  }
+});
+
+test('the skull story turns both scans, reveals three clues and leads into the atlas', async () => {
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  try {
+    await go('#/skulls?clue=invalid');
+    await waitForElement('.skull-story[data-scans=ready]');
+    assert.equal(await page.run('document.querySelectorAll(".skull-layer canvas").length'), 2);
+    assert.equal(await page.run('document.querySelector("#chapters").offsetHeight'), 0);
+    await page.run('document.querySelector("#atlas-menu").click()');
+    assert.equal(await page.run('document.querySelector("#chapters").offsetHeight > 0'), true);
+    await key('Escape');
+    assert.equal(await page.run('document.activeElement.id'), 'atlas-menu');
+    const slider = 'document.querySelector(".skull-turn input")';
+    await page.run(slider + '.focus()');
+    await key('ArrowRight');
+    assert.equal(await page.run(slider + '.valueAsNumber'), 47);
+    const point = await page.run(`(() => {
+      const {left, top} = document.querySelector('.skull-pair').getBoundingClientRect();
+      return { x: left + 60, y: top + 60 };
+    })()`) as { x: number; y: number };
+    await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    await page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x + 50, y: point.y }] });
+    await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await ready();
+    assert.ok(Number(await page.run(slider + '.value')) > 47);
+    for (const [i, reveal] of [/eyebrow/, /missing from this cast/, /occipital bun/].entries()) {
+      if (i > 0) {
+        await page.run('document.querySelector(".skull-next").click()');
+        assert.equal(await page.run('location.hash'), '#/skulls?clue=' + String(i + 1));
+        await waitForElement('.skull-pair:not(.in-profile)');
+      }
+      await page.run('document.querySelector(".skull-answers button").click()');
+      assert.ok(await shows(reveal));
+      await waitForElement('.skull-pair.in-profile');
+      assert.equal(await page.run(slider + '.value'), '90');
+      assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+    }
+    await page.run('document.querySelector(".skull-next").click()');
+    await ready();
+    assert.ok(await shows(/Linked rotation/));
+    assert.equal(await page.run('scrollY'), 0);
+    assert.deepEqual(take(), []);
+  } finally {
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
+});
+
+test('a missing 3D scan keeps both still views and the clues usable', async () => {
+  await page.send('Network.enable');
+  await page.send('Network.setBlockedURLs', { urls: ['*la-ferrassie.bin*', '*data/*', 'https://*'] });
+  try {
+    await go('#/?clue=3');
+    await waitForElement('.skull-story[data-scans=static]');
+    await page.run('Promise.all([...document.querySelectorAll(".skull-model img")].map(i => i.decode()))');
+    assert.equal(await page.run('document.querySelectorAll(".skull-model img").length'), 2);
+    assert.equal(await page.run('document.querySelector(".skull-turn").hidden'), true);
+    await page.run('document.querySelector(".skull-answers button").click()');
+    assert.ok(await shows(/occipital bun/));
+    await page.run('document.querySelector(".skull-restart").click()');
+    assert.equal(await page.run('location.hash'), '#/skulls?clue=1');
+    assert.deepEqual(take(), []);
+  } finally {
+    await page.send('Network.setBlockedURLs', { urls: [] });
+  }
+});
+
+test('a phone visitor follows a cave pin to Denny’s family and the evidence', async () => {
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 690, deviceScaleFactor: 1, mobile: true });
+  await page.send('Network.enable');
+  await page.send('Network.setBlockedURLs', { urls: ['*data/*', 'https://*'] });
+  try {
+    await go('#/');
+    await page.run('document.querySelector(".discovery[href*=denny]").click()');
+    await ready();
+    await waitForElement('.denny-pin:not([hidden])');
+    assert.equal(await page.run('scrollY'), 0);
+    const pin = 'document.querySelector(".denny-pin")';
+    const left = await page.run(pin + '.style.left');
+    await page.run('document.querySelector(".denny-globe canvas").focus()');
+    await key('ArrowRight');
+    await ready();
+    assert.notEqual(await page.run(pin + '.style.left'), left);
+    await page.run('document.querySelector(".denny-hint button").click()');
+    await ready();
+    assert.equal(await page.run(pin + '.style.left'), left);
+    await page.run(pin + '.click()');
+    assert.ok(await shows(/Neandertal woman/));
+    await page.run('document.querySelector("[data-find=finger]").click()');
+    assert.ok(await shows(/Denisovans/));
+    await page.run('document.querySelector(".denny-next").click()');
+    assert.equal(await page.run('location.hash'), '#/denny?step=4');
+    assert.equal(await page.run('document.querySelector("[data-find=fragment]").getAttribute("aria-pressed")'), 'true');
+    await page.run('document.querySelector(".denny-next").click()');
+    assert.ok(await shows(/Neandertal mother and a Denisovan father/));
+    await page.run('document.querySelector(".denny-evidence summary").click()');
+    assert.ok(await shows(/mitochondrial DNA/));
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+    await page.run('document.querySelector(".denny-back").click()');
+    await go('#/');
+    await page.run('document.querySelector(".continue[href*=denny]").click()');
+    await ready();
+    assert.equal(await page.run('location.hash'), '#/denny?step=4');
+    await page.run('document.querySelector(".denny-next").click()');
+    await page.run('document.querySelector(".denny-next").click()');
+    await ready();
+    assert.ok(await shows(/A daughter of both groups/));
+    assert.equal(await page.run('document.querySelector(".atlas-caption a[href*=denny]").hash'), '#/denny');
+    assert.deepEqual(take(), []);
+  } finally {
+    await page.send('Network.setBlockedURLs', { urls: [] });
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
 });
 
 test('a genome as 3D chromosomes: turned, hovered, and one chosen', async () => {
@@ -713,6 +920,7 @@ test('every step of How DNA changes: a new letter, two parents, the shuffle, pie
   await go('#/change?step=4&gen=1700');   // many generations: many short pieces
   assert.match(String(await page.run(`document.querySelector('#view svg.family')?.getAttribute('aria-label')`)), /1,700 generations: \d{2,} pieces/);
   await go('#/change?step=5');
+  await waitForElement('[data-clock-source=measured]');
   assert.ok(Number(await page.run('document.querySelectorAll("#view .recap a").length')) >= 1, 'no way on at the end');
   for (const q of ['step=3&child=x', 'step=4&gen=5', 'step=9', 'step=x']) await go(`#/change?${q}`);
   assert.deepEqual(take(), []);
@@ -831,5 +1039,34 @@ test('without WebGL2, each 3D view says what it needs and offers a way on', asyn
     for (const p of take()) assert.match(p, /^console\.warn/);   // the failed 3D set-up is reported, as a warning
   } finally {
     await page.run(`(() => { const p = HTMLCanvasElement.prototype; p.getContext = p.realGetContext; delete p.realGetContext; })()`);
+  }
+});
+
+test('the packaged public preview works under a subpath without a genome store', async () => {
+  const out = path.join(dir, 'preview');
+  buildPreview(out);
+  for (const file of ['.nojekyll', 'fossils/cro-magnon.bin', 'proteins/sources.txt', 'dna-clock.css']) {
+    assert.ok(fs.existsSync(path.join(out, file)), file);
+  }
+  for (const file of ['src', 'data']) assert.ok(!fs.existsSync(path.join(out, file)));
+  try {
+    await page.send('Page.navigate', { url: base + '/preview/#/' });
+    await ready();
+    assert.ok(await shows(/How does DNA tell time/));
+    assert.equal(await page.run('document.querySelectorAll("#chapters a").length'), 7);
+    assert.equal(await page.run('document.querySelector(".starters")'), null);
+    await go('#/change?step=5');
+    await waitForElement('[data-clock-source=illustration]');
+    await go('#/humans');
+    assert.equal(await page.run('document.querySelector(".human-evidence")'), null);
+    await go('#/cell');
+    assert.ok(await shows(/Explore a cell/));
+    await go('#/genomes');
+    assert.ok(await shows(/needs the full genome collection/));
+    assert.deepEqual(await page.run('performance.getEntriesByType("resource").filter(r => r.name.includes("/data/")).map(r => r.name)'), []);
+    assert.deepEqual(take(), []);
+  } finally {
+    await page.send('Page.navigate', { url: base + '/#/' });
+    await ready();
   }
 });

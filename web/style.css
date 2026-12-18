@@ -18,7 +18,6 @@ button:hover { border-color: var(--ink); }
 button.linkish { border: 0; background: none; padding: 0; color: var(--stain); text-decoration: underline; }
 
 .top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 12px 24px; border-bottom: 1px solid var(--line); }
-.wordmark { font-weight: 700; letter-spacing: -0.02em; font-size: 20px; color: var(--ink); text-decoration: none; }
 #crumbs { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0; }
 #crumbs .sep { color: var(--muted); }
 #crumbs [aria-current] { font-weight: 600; }
@@ -198,27 +197,6 @@ canvas.helixover { pointer-events: none; }
 .whobuttons button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 .whobuttons { margin-top: 8px; }
 
-/* chapter menu and home */
-.chapters { display: flex; gap: 4px; flex-wrap: wrap; }
-.chapters a { padding: 4px 10px; border-radius: 99px; color: var(--ink); text-decoration: none; font-size: 15px; }
-.chapters a:hover { background: var(--surface); }
-.chapters a[aria-current] { background: var(--ink); color: #fff; }
-.intro.home { padding-top: 48px; }
-.chapterlist { list-style: none; margin: 8px 0 32px; padding: 0; display: grid; gap: 14px; max-width: 52rem; }
-.chaptercard { display: grid; grid-template-columns: 3rem 1fr; gap: 16px; padding: 20px 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
-.chaptercard .num { font-size: 34px; font-weight: 700; line-height: 1; color: var(--stain); }
-.chaptercard h2 { font-size: 24px; margin-bottom: 6px; }
-.chaptercard h2 a { color: var(--ink); text-decoration: none; }
-.chaptercard h2 a:hover { color: var(--stain); }
-.chapteractions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 12px 0 0; }
-.jump { max-width: 52rem; }
-.jump h2 { font-size: 18px; }
-@media (max-width: 760px) {
-  .chapters { order: 3; flex: 1 1 100%; }
-  .chaptercard { grid-template-columns: 2rem 1fr; padding: 16px; gap: 10px; }
-  .chaptercard .num { font-size: 26px; }
-}
-
 /* compare two */
 .pickers { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; font-size: 17px; }
 .pickers select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
@@ -388,7 +366,6 @@ canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2
   .human-bar { grid-row: 2; grid-column: 1 / -1; }
   .human-profile, .human-evidence { padding: 16px; }
 }
-#atlas-menu { display: none; }
 .humans h1 { margin: 22px 0 15px; }
 .human-samples { margin-top: 16px; }
 .human-samples summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
@@ -422,10 +399,6 @@ canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2
   .atlas-panel .fine { padding: 0 24px 14px; }
 }
 @media (max-width: 720px) {
-  .top:has([data-route=humans][aria-current]) { justify-content: space-between; }
-  .top:has([data-route=humans][aria-current]) #atlas-menu { display: block; }
-  .top:has([data-route=humans][aria-current]) #crumbs,
-  #atlas-menu[aria-expanded=false] + .chapters:has([data-route=humans][aria-current]) { display: none; }
   .human-pairs { gap: 5px; }
   .human-pairs a { font-size: clamp(11px, 3.3vw, 15px); padding: 10px 0; line-height: 1.4; }
   .atlas-map span { font-size: clamp(10px, 3vw, 14px); }

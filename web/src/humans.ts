@@ -3,7 +3,7 @@ import { optionalJson } from './data.ts';
 import { threeSchema } from './schemas.ts';
 import { atlas, type Human } from './human-atlas.ts';
 import { perTenThousand } from './kinship.ts';
-import { el, fmt, put } from './ui.ts';
+import { el, fmt, publicPreview, put } from './ui.ts';
 
 const groups = {
   human: { name: 'Homo sapiens', sample: '2,504 living people', detail: 'Their DNA comes from the 1000 Genomes Project. At a single position, different people can carry different letters.' },
@@ -43,16 +43,17 @@ export function showHumans(view: HTMLElement, params: URLSearchParams): void {
     el('details', { class: 'human-samples' }, el('summary', {}, 'Whose DNA are we comparing?'),
       el('p', {}, 'These groups represent lineages. Scientists still debate where to draw species boundaries.'),
       el('div', { class: 'human-profiles' }, profile(a), profile(b))),
-    el('section', { class: 'human-evidence' }, el('h2', {}, 'How often does a DNA letter differ?'), rates,
+    publicPreview ? null : el('section', { class: 'human-evidence' }, el('h2', {}, 'How often does a DNA letter differ?'), rates,
       el('p', {}, 'Each ancient genome represents one person. A difference here could also vary within a group.'),
       el('div', { class: 'human-links' },
         el('a', { href: '#/compare?step=3&a=' + a + '&b=' + b }, 'Compare their genes'),
         el('a', { href: '#/kin?step=4&group=' + pair.group }, 'Find shared letters on chromosomes'),
         el('a', { href: '#/kin?step=6' }, 'Explore clues to appearance'))),
     el('section', { class: 'human-story' }, el('h2', {}, pair.title), el('p', {}, pair.story),
-      el('div', { class: 'human-links' }, el('a', { href: '#/relatives?step=' + (sisters ? '4' : '3') }, 'See where the branches meet again'),
+      el('div', { class: 'human-links' }, el('a', { href: publicPreview ? '#/denny' : '#/relatives?step=' + (sisters ? '4' : '3') }, 'See where the branches meet again'),
         el('a', { href: pair.study }, pair.author)))));
   if (restoreFocus) nav.querySelector<HTMLAnchorElement>('a[aria-current]')?.focus({ preventScroll: true });
+  if (publicPreview) return;
 
   void optionalJson('three/genome.json', threeSchema).then(t => {
     if (t === null || t.compared === 0 || t.differ_per_1000[key] === undefined || t.differ_per_1000['living_living'] === undefined) {

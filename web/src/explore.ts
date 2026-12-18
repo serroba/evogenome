@@ -3,7 +3,7 @@
 // the pores in the nucleus, the nine triplets of a centriole, the two layers of fat in the cell's skin.
 // Shapes are simplified models and sizes are typical textbook values; there are far fewer of each part than in a real cell.
 // Hand-written teaching text: NOT yet reviewed by a teacher or a biologist.
-import { el, put, hex } from './ui.ts';
+import { el, put, hex, publicPreview } from './ui.ts';
 import { createStage, perspective, type DrawOptions, type Stage } from './gl.ts';
 import { CELL, NUCLEUS, FOCUS, buildModel, css, add, sub, mul, mix, cross, dot, len, unit, lerp, smooth, rng, nth, widthText, times,
   type Colours, type V3, type RGB } from './journey.ts';
@@ -436,7 +436,7 @@ export function showExplore(view: HTMLElement, params: URLSearchParams): (() => 
   put(view,
     el('section', { class: 'intro tight' },
       el('h1', {}, 'Explore a cell'),
-      el('p', {}, 'The same cheek cell as in ', el('a', { href: '#/cell?stop=1' }, 'Inside a cell'), ', with more of its parts. Select a part, then click it again to zoom in or choose Max zoom to see a model of one of its molecules.')),
+      el('p', {}, 'Select a part of this cheek cell, then tap it again to zoom in. Choose Max zoom to see a model of one of its molecules.')),
     el('div', { class: 'trackwrap' },
       el('div', { class: 'controls' }, where,
         btn('+', 'Zoom in a little (+)', () => { zoomAt(null, -0.25); }), btn('−', 'Zoom out a little (-)', () => { zoomAt(null, 0.25); }),
@@ -449,7 +449,7 @@ export function showExplore(view: HTMLElement, params: URLSearchParams): (() => 
   const flatCtx = over.getContext('2d');
   if (!made || !flatCtx) {
     put(panel, el('p', { class: 'warn' }, 'This cell needs WebGL2, which this browser does not offer. You can still ',
-      el('a', { href: '#/genomes' }, 'explore the real genomes'), '.'));
+      el('a', { href: '#/change' }, 'explore how DNA changes'), '.'));
     return null;
   }
   const stage = made, g2 = flatCtx;
@@ -554,8 +554,10 @@ export function showExplore(view: HTMLElement, params: URLSearchParams): (() => 
       el('p', { class: 'partlist' }, el('span', {}, 'Fly to: '),
         KINDS.map((k) => el('button', { type: 'button', class: t?.kind === k ? 'chip on' : 'chip', title: t?.kind === k ? `Another ${PARTS[k].short.toLowerCase()}` : PARTS[k].name, onclick: () => { goKind(k); } }, PARTS[k].short))),
       el('p', { class: 'sidepath' },
-        p?.deeper ? el('a', { class: 'go', href: p.deeper[0] }, p.deeper[1]) : null,
-        t ? btn('Whole cell', 'Fly out to the whole cell', () => { home(); }) : el('a', { class: 'go', href: '#/cell?stop=1' }, 'Or take the guided zoom: from a cell to the letters of its DNA')));
+        p?.deeper && !publicPreview ? el('a', { class: 'go', href: p.deeper[0] }, p.deeper[1]) : null,
+        t ? btn('Whole cell', 'Fly out to the whole cell', () => { home(); })
+          : publicPreview ? el('a', { class: 'go', href: '#/change' }, 'Follow a DNA letter from parent to child')
+            : el('a', { class: 'go', href: '#/cell?stop=1' }, 'Or take the guided zoom: from a cell to the letters of its DNA')));
   }
   showPanel();
 

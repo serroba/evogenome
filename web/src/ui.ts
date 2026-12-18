@@ -1,6 +1,9 @@
 // Small helpers shared by every page: building elements, formatting numbers, links, and the "carry on" memory.
 import type { Chromosome } from './data.ts';
 
+/** The public static build ships without the separate genome store. */
+export const publicPreview = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-preview');
+
 /** What `el` and `put` accept as children; null, undefined and false are skipped, arrays are flattened. */
 export type Child = Node | string | null | undefined | false | readonly Child[];
 /** Attribute values; a function under an `on…` name becomes an event listener. */

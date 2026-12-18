@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="340" viewBox="0 0 760 340">
+ <defs>
+  <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#532751"/><stop offset=".58" stop-color="#442f5a"/><stop offset="1" stop-color="#172b44"/></linearGradient>
+  <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#eed8fe"/><stop offset=".2" stop-color="#c9b4f6"/><stop offset="1" stop-color="#7e64b0"/></linearGradient>
+  <linearGradient id="light" x2="0" y2="1"><stop stop-color="#fff7c7"/><stop offset=".35" stop-color="#ffd48a"/><stop offset="1" stop-color="#d78758"/></linearGradient>
+  <g id="line"><rect x="0" y="0" width="550" height="34" rx="17" fill="url(#glass)"/></g>
+  <pattern id="dust" width="92" height="64" patternUnits="userSpaceOnUse"><circle cx="45" cy="34" r="1.8" fill="#ffe5d3"/><circle cx="6" cy="9" r="2" fill="#f9d7ca"/><circle cx="70" cy="20" r="1" fill="#fff"/></pattern>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h760v340H0Z"/><path fill="url(#dust)" opacity=".27" d="M0 0h760v340H0Z"/>
+ <g transform="translate(380 170) rotate(-13) translate(-275 -119)" fill="url(#light)">
+  <use href="#line"/><rect x="77" width="355" height="34"/>
+  <use href="#line" y="68"/><rect x="77" y="68" width="128" height="34"/><rect x="287" y="68" width="145" height="34"/>
+  <use href="#line" y="136"/><rect x="77" y="136" width="38" height="34"/><rect x="133" y="136" width="72" height="34"/><rect x="312" y="136" width="70" height="34"/><rect x="410" y="136" width="22" height="34"/>
+  <use href="#line" y="204"/><rect x="95" y="204" width="19" height="34"/><rect x="164" y="204" width="22" height="34"/><rect x="193" y="204" width="12" height="34"/><rect x="317" y="204" width="19" height="34"/><rect x="355" y="204" width="9" height="34"/><rect x="414" y="204" width="14" height="34"/>
+ </g>
+</svg>
