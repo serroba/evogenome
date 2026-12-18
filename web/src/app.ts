@@ -1,3 +1,4 @@
+import { showHumans } from './humans.ts';
 // Routing, page chrome, and the two overview pages (organisms, one genome).
 import * as data from './data.ts';
 import type { Chromosome, Meta } from './data.ts';
@@ -76,7 +77,7 @@ async function showHome(): Promise<void> {
   put(view,
     el('section', { class: 'intro home' },
       el('h1', {}, 'The DNA that makes you, and where it came from'),
-      el('p', {}, 'Seven ways in. Each chapter uses what the one before it taught, so if this is new to you, go in order.')),
+      el('p', {}, 'New to biology? Start with the cell, or ', el('a', { href: '#/humans' }, 'compare members of the human family'), '.')),
     el('ol', { class: 'chapterlist' }, CHAPTERS.map((c, i) => {
       const was = recall(c.route);
       const resume = was !== null && was.step > 1 && was.step <= was.of;
@@ -202,14 +203,17 @@ function enableSearch(slug: string): void {
 }
 
 // ---------- router ----------
+const menu = byId("atlas-menu");
+menu.onclick = () => { menu.setAttribute("aria-expanded", String(menu.getAttribute("aria-expanded") !== "true")); };
 let leave: (() => void) | null = null;
 async function route(): Promise<void> {
+  menu.setAttribute("aria-expanded", "false");
   const [path = '', query = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
   leave?.(); leave = null;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('#chapters a')) {
     const first = parts[0];
-    const on = a.dataset['route'] === (first === 'genomes' || (first && !['cell', 'read', 'run', 'change', 'relatives', 'kin', 'compare'].includes(first)) ? 'genomes' : first);
+    const on = a.dataset['route'] === (first === 'genomes' || (first && !['cell', 'read', 'run', 'change', 'relatives', 'kin', 'humans', 'compare'].includes(first)) ? 'genomes' : first);
     a.toggleAttribute('aria-current', on); if (on) a.setAttribute('aria-current', 'page');
   }
   view.classList.add('loading');
@@ -223,6 +227,7 @@ async function route(): Promise<void> {
     else if (first === 'read') { setCrumbs([], false); setSource('read'); search.hidden = true; leave = showRead(view, q); }
     else if (first === 'change') { setCrumbs([], false); setSource('change'); search.hidden = true; leave = showChange(view, q); }
     else if (first === 'run') { setCrumbs([], false); setSource('run'); search.hidden = true; leave = showRun(view, q); }
+    else if (first === 'humans') { setCrumbs([], false); setSource('kin'); search.hidden = true; showHumans(view, q); }
     else if (first === 'kin') { setCrumbs([], false); setSource('kin'); search.hidden = true; leave = showKin(view, q); }
     else if (first === 'compare') { setCrumbs([], false); setSource('compare'); search.hidden = true; leave = showCompare(view, q); }
     else if (first === 'relatives') { setCrumbs([], false); setSource('relatives'); search.hidden = true; leave = showRelatives(view, new URLSearchParams(query)); }
