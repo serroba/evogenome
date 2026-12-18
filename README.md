@@ -127,6 +127,7 @@ The genome datasets live outside the repository. Their sources and terms are lis
 The human family explorer (`#/humans`) also includes local teaching assets that work without the genome store.
 
 - Genes compares seven trait-linked sites across all three pairs. Follow a trait into a cell, swap a DNA letter and inspect the protein. The local [variant calls, protein sequences and structure credits](web/proteins/sources.txt) are independent of the optional genome store. UniProt sequences are CC BY 4.0 and PDB coordinates are CC0.
+- In Genes → Protein, choose Neandertals + Denisovans and SCN9A or MC1R to compare translations of ancient coding DNA. Drag either human template to rotate both. Zoom to compare illustrative side chains. Missing codons stay unknown and differences without structural coordinates remain sequence-only.
 - The globe and fossil map use public-domain [Natural Earth land polygons](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/). Arrows illustrate possible directions of dispersal. They do not trace known journeys.
 - The three clay-style portraits are AI-generated artistic interpretations. Hair, expression and soft tissue are speculative.
 

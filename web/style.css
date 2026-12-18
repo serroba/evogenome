@@ -488,3 +488,25 @@ canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2
 .trait-cell .cell-protein { left: auto; right: 3%; top: 8%; background: #13473e; border-color: #a1edce; }
 .letter-pair button[aria-pressed=true] { border: 2px solid #176451; background: #d3f6e9; }
 .trait-body > output { display: block; font-weight: 600; font-size: 15px; }
+
+.trait-pair[hidden] { display: none; }
+.ancient-sites, .ancient-pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 5px; margin: 10px 0; }
+.ancient-sites button { min-height: 44px; padding: 5px 0; font: 600 14px var(--mono); }
+.ancient-sites button[aria-pressed=true] { color: white; background: #173d35; }
+.ancient-protein .protein-stage { margin: 0 -9px 12px; padding: 5px 0 10px; }
+.ancient-pair { gap: 0; margin-bottom: 0; }
+.ancient-pair > div + div { border-left: 1px solid #ffffff30; }
+.ancient-pair b, .ancient-pair strong { color: var(--accent); font-size: 15px; }
+.ancient-pair strong { display: block; text-transform: capitalize; }
+.ancient-pair canvas { cursor: grab; }
+.ancient-pair small { font: 14px var(--mono); }
+.ancient-protein .orbit-tools { align-items: center; margin: 0; gap: 6px; }
+.ancient-protein .orbit-tools button { min-height: 42px; background: #234841; color: white; border-color: #58847b; }
+.ancient-protein .orbit-tools button:disabled { opacity: .5; }
+.ancient-protein output { font: 13px var(--mono); width: 48px; }
+.ancient-seq { margin-top: 8px; background: #edf3f0; padding: 9px; border-radius: 9px; }
+.ancient-seq div { display: grid; grid-template-columns: 80px repeat(9,1fr); font: 15px/1.9 var(--mono); text-align: center; }
+.ancient-seq b { text-align: left; font: 600 13px/2 var(--sans); }
+.ancient-seq .diff { background: #ffca80; }
+.ancient-seq div + div .diff { background: #dcbeff; }
+.ancient-seq .middle { background: white; }

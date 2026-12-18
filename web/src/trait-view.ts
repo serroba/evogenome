@@ -1,3 +1,4 @@
+import { ancientProteins } from './ancient-proteins.ts';
 import { el, put, fmt } from './ui.ts';
 import { sites, version, type Site } from './trait-sites.ts';
 import { molecule } from './trait-model.ts';
@@ -199,6 +200,8 @@ export function traitView(a: Human, b: Human, q: URLSearchParams, save: () => vo
     controls.forEach((c, i) => {
       c.setAttribute('aria-pressed', String(level === levels[i]));
     });
+    const ancient = level === 'Protein' && a === 'neandertal' && b === 'denisovan' && !!site.pdb;
+    pair.hidden = ancient;
     put(
       pair,
       [a, b].map((id) => sample(id, site, level === 'Trait')),
@@ -207,8 +210,10 @@ export function traitView(a: Human, b: Human, q: URLSearchParams, save: () => vo
     const title = { Trait: site.trait, Cell: site.cell, DNA: site.rs || 'MC1R · Arg307Gly', Protein: site.protein };
     put(
       body,
-      el('h2', {}, title[level]),
-      level === 'Trait'
+      el('h2', {}, ancient ? site.protein + ' · Ancient DNA' : title[level]),
+      ancient
+        ? ancientProteins(site)
+        : level === 'Trait'
           ? [
               el('p', {}, site.effect),
               el(
