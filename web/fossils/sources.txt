@@ -33,6 +33,12 @@ The binary files are little-endian. A uint32 vertex count precedes six
 int16 values per vertex (XYZ times 100 and normal XYZ times 32,000), then
 uint32 triangle indices. Shading is illustrative. No shape morphing.
 
+The home page also includes cro-magnon.webp and la-ferrassie.webp.
+They are still renders of the same cast scans under the same CC BY 4.0
+licence, displayed during loading and when live 3D is unavailable. Each
+contains two stacked 640-pixel square frames rendered in the explorer
+at 46 and 90 degrees of yaw, zero pitch and a 250 mm field of view.
+
 Calibration
 The viewer estimates the plane of symmetry by comparing the scan with its
 reflection. A point near the most prominent part of the brow on the midline

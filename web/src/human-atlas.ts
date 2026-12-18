@@ -1,6 +1,6 @@
 import { traitView } from './trait-view.ts';
 import { migrations } from './migrations.ts';
-import { el, fmt, put } from './ui.ts';
+import { el, fmt, publicPreview, put } from './ui.ts';
 import { PARTED } from './kinship.ts';
 
 import { skulls3D } from './skulls.ts';
@@ -67,7 +67,10 @@ function timeline(a: Human, b: Human, q: URLSearchParams, save: () => void): HTM
     cursor.setAttribute('d', `M${m.x} 0V194`);
     buttons.forEach((button, j) => { button.setAttribute('aria-pressed', String(i === j)); });
     put(caption, el('h2', {}, m.title), el('p', {}, m.text),
-      el('a', { href: '#/relatives?step=' + String(m.step) }, 'Visit in 3D →'), el('a', { href: m.source }, 'Study'));
+      publicPreview ? el('a', { href: '#/change?step=4&gen=80' }, 'Date an encounter through DNA →')
+        : el('a', { href: '#/relatives?step=' + String(m.step) }, 'Visit in 3D →'),
+      m.step === 4 ? el('a', { href: '#/denny' }, 'Discover Denny’s story →') : null,
+      el('a', { href: m.source }, 'Study'));
     q.set('age', String(m.age)); save();
   }
   rail.oninput = () => { select(rail.valueAsNumber); };
@@ -100,7 +103,9 @@ function fossils(a: Human, b: Human, q: URLSearchParams, save: () => void): HTML
   });
   function select(s: typeof list[number]): void {
     pins.forEach((pin, i) => { pin.setAttribute('aria-pressed', String(list[i] === s)); });
-    put(caption, el('h2', {}, s.name + ' · ' + s.place), el('strong', {}, s.date), el('p', {}, s.text), el('a', { href: s.url }, 'Fossil evidence ↗'));
+    put(caption, el('h2', {}, s.name + ' · ' + s.place), el('strong', {}, s.date), el('p', {}, s.text),
+      s.id === 'both' ? el('a', { href: '#/denny' }, 'Explore the cave finds →') : null,
+      el('a', { href: s.url }, 'Fossil evidence ↗'));
     q.set('site', s.name); save();
   }
   chart.append(...pins);

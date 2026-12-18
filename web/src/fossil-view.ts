@@ -1,10 +1,10 @@
 import { features, harbinPixelsPerMm, projectFeature, type Feature } from './landmarks.ts';
 // Local cast scans use an orthographic camera. Harbin has an independent, recorded yaw axis.
-import { el, put } from './ui.ts';
+import { el, publicPreview, put } from './ui.ts';
 import type { Human } from './human-atlas.ts';
 
-type Cast = Exclude<Human, 'denisovan'>;
-const samples = {
+export type Cast = Exclude<Human, 'denisovan'>;
+export const samples = {
   human: { name: 'Cro-Magnon 1', label: 'Homo sapiens', file: 'cro-magnon', length: 203, span: 197.614, yaw: -59.5, roll: 6, pitch: 5.32, offset: 3,
     url: 'https://sketchfab.com/models/08da3a757e5f4a1a9650fec387143ace' },
   neandertal: { name: 'La Ferrassie 1', label: 'Neandertal', file: 'la-ferrassie', length: 209, span: 200.795, yaw: -56, roll: 1, pitch: 11.05, offset: -4,
@@ -51,11 +51,9 @@ void main(){
 }`;
 
 const rad = Math.PI / 180;
-type Draw = (yaw: number, pitch: number, field: number) => void;
+export type Draw = (yaw: number, pitch: number, field: number) => void;
 
-function renderer(canvas: HTMLCanvasElement, raw: ArrayBuffer, id: Cast): Draw {
-  const gl = canvas.getContext('webgl2', { antialias: true });
-  if (!gl) throw new Error('WebGL2 unavailable');
+function renderer(gl: WebGL2RenderingContext, raw: ArrayBuffer, id: Cast): Draw {
   const program = gl.createProgram();
   for (const [kind, src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const) {
     const shader = gl.createShader(kind);
@@ -85,15 +83,23 @@ function renderer(canvas: HTMLCanvasElement, raw: ArrayBuffer, id: Cast): Draw {
   };
 }
 
-function cast(id: Cast, box: HTMLElement, ready: (draw: Draw | null) => void): void {
+export function cast(id: Cast, box: HTMLElement, ready: (draw: Draw | null) => void): void {
   const canvas = el('canvas', { width: 800, height: 800, role: 'img', 'aria-label': samples[id].name + ' 3D cast scan' });
   const load = async (): Promise<void> => {
     try {
-      const r = await fetch('fossils/' + samples[id].file + '.bin');
+      // Skip the large mesh download on devices that can only show the stills.
+      const gl = canvas.getContext('webgl2', { antialias: true });
+      if (!gl) throw new Error('WebGL2 unavailable');
+      const r = await fetch('fossils/' + samples[id].file + (publicPreview ? '.bin.gz' : '.bin'));
       if (!r.ok) throw new Error('Missing scan');
-      const bytes = await r.arrayBuffer();
+      let bytes = await r.arrayBuffer();
+      // Some static hosts already decode gzip using Content-Encoding.
+      if (publicPreview && new DataView(bytes).getUint16(0) === 0x1f8b) {
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        bytes = await new Response(stream).arrayBuffer();
+      }
       if (!box.isConnected) return;
-      const draw = renderer(canvas,bytes,id);
+      const draw = renderer(gl,bytes,id);
       put(box,canvas); ready(draw);
     } catch {
       ready(null);

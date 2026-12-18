@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="340" viewBox="0 0 760 340">
+  <defs>
+    <radialGradient id="ocean"><stop stop-color="#298987"/><stop offset="1" stop-color="#092837"/></radialGradient>
+    <radialGradient id="membrane" cx=".42" cy=".4" r=".62">
+      <stop stop-color="#8ce6ce"/><stop offset=".53" stop-color="#288e89"/><stop offset=".89" stop-color="#13505f"/><stop offset="1" stop-color="#65d0bf"/>
+    </radialGradient>
+    <radialGradient id="nucleus" cx=".34" cy=".28" r=".74">
+      <stop stop-color="#ffcfaa"/><stop offset=".45" stop-color="#df8274"/><stop offset=".94" stop-color="#7e405f"/><stop offset="1" stop-color="#ffd3a7"/>
+    </radialGradient>
+    <radialGradient id="bubble" cx=".3" cy=".25" r=".77"><stop stop-color="#f0ffca"/><stop offset=".4" stop-color="#94e1bd"/><stop offset="1" stop-color="#136077"/></radialGradient>
+    <g id="beads"><circle r="8"/><circle cx="-15" cy="-9" r="4"/><circle cx="-27" cy="1" r="5"/><circle cx="-4" cy="18" r="2.5"/><circle cx="-13" cy="12" r="3"/></g>
+    <pattern id="grains" width="77" height="66" patternUnits="userSpaceOnUse">
+      <g fill="url(#bubble)"><use href="#beads" x="37" y="30"/><circle r="2" cx="70" cy="51"/><circle r="4" cx="61" cy="15"/><circle r="3" cx="37" cy="61"/></g>
+    </pattern>
+    <g id="power" stroke-linecap="round">
+      <path d="M-38 4 Q-27-15-10-14T26-12Q44-9 39 5T18 14Q0 4-18 18T-38 4" fill="#c37953" stroke="#ffcf82" stroke-width="5"/>
+      <path d="M-30 7l6-8 3 11 7-17 6 12 6-13 6 11 6-10 6 13 7-10 7 9" fill="none" stroke="#ffeab0" stroke-width="4"/>
+    </g>
+    <path id="wall" d="M140 172C144 37 269-38 408-20S661 63 629 216 436 376 286 350 126 264 140 172Z"/>
+  </defs>
+  <path fill="url(#ocean)" d="M0 0h760v340H0z"/>
+  <path fill="url(#grains)" opacity=".24" d="M0 0h760v340H0z"/>
+  <use href="#wall" fill="url(#membrane)" stroke="#84d9bc" stroke-width="13"/>
+  <use href="#wall" fill="url(#grains)" opacity=".6" stroke="#edffda" stroke-width="5" stroke-dasharray="2 5"/>
+  <g fill="none" stroke="#92ecd3" stroke-width="7" stroke-linecap="round" opacity=".75">
+    <path d="M227 172q27-81 100-98m-80 105q16-54 69-82m-39 103q-11-39 26-66M429 275q87-27 82-117m-89 99q77-34 70-105m-2 112q45-33 40-91"/>
+  </g>
+  <g transform="translate(383 169)">
+    <circle r="95" fill="url(#nucleus)" stroke="#f8b5a0" stroke-width="5"/>
+    <circle r="89" fill="none" stroke="#7e3d57" stroke-width="6" stroke-linecap="round" stroke-dasharray=".5 19"/>
+    <path d="M-63-11Q-27-75-10-49T18-22T48-57M-70 16Q-37-20-36 18T-3 38T14 18T57 29T57-3M-37 52q52 34 68-3" fill="none" stroke="#ffd6aa" stroke-width="7" opacity=".4" stroke-linecap="round"/>
+    <circle cx="13" cy="-13" r="32" fill="url(#nucleus)"/>
+  </g>
+  <use href="#power" transform="translate(241 228) rotate(35)"/><use href="#power" transform="translate(446 41) rotate(15) scale(.82)"/>
+  <use href="#power" transform="translate(555 118) rotate(72) scale(.7)"/><use href="#power" transform="translate(371 301) rotate(-8) scale(.7)"/>
+  <g fill="url(#bubble)"><use href="#beads" transform="translate(240 109) scale(1.6)"/><use href="#beads" transform="translate(557 239) scale(1.55)"/><circle cx="182" cy="174" r="18"/><circle cx="328" cy="41" r="11"/><circle cx="668" cy="45" r="14"/><circle cx="57" cy="248" r="23" opacity=".5"/></g>
+</svg>

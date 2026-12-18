@@ -1,14 +1,11 @@
-// "How DNA changes": the ideas the comparisons rest on, drawn flat. Five steps: a copying mistake (real letters of
-// HBB, one new letter); one copy from each parent; each copy shuffled from two grandparents' (a sketch, with a button
-// for another child); pieces from one ancestor cut shorter over the generations (a simulation); and differences
-// counted as a clock (real numbers, from the three human genomes and the chimpanzee).
+// One new letter, inheritance, shuffling, and two clocks that answer different questions.
+// Steps 1 and 5 can use the genome store. Label the illustrations when it is absent.
 // Logic is in changing.ts. Hand-written teaching text: NOT yet reviewed by a biologist.
 import * as data from './data.ts';
-import { threeSchema } from './schemas.ts';
-import type { Gene } from './data.ts';
-import { guide, guess, recap } from './teach.ts';
+import { threeSchema, type Three } from './schemas.ts';
+import { guide, guess, recap, type Guide } from './teach.ts';
 import { svg, title } from './draw.ts';
-import { el, put, fmt, bp, remember } from './ui.ts';
+import { el, publicPreview, put, fmt, bp, remember } from './ui.ts';
 import { passOn, piecesLeft, shareOf, type Seg } from './changing.ts';
 
 const STEPS = ['A copying mistake', 'One copy from each parent', 'Shuffled every generation', 'Pieces get shorter', 'Differences as a clock'] as const;
@@ -22,13 +19,21 @@ type Gran = keyof typeof GRAN;
 const GENS: readonly { g: number; label: string; who: string }[] = [
   { g: 1, label: '1 generation', who: 'a child of a Neandertal parent' },
   { g: 3, label: '3', who: 'a great-grandchild' },
-  { g: 80, label: '80', who: 'about the time of the oldest modern human genomes from Europe, 45,000 years ago' },
-  { g: 1700, label: '1,700', who: 'today, about 50,000 years after the meeting' },
+  { g: 80, label: '80', who: 'roughly the gap between an ancient meeting and the lives of the people found at Ranis' },
+  { g: 1700, label: '1,700', who: 'about 49,000 years later, assuming 29 years per generation' },
 ];
 const TYPICAL = 150_000_000;   // letters in a middling human chromosome, to turn a share of one into letters
-const WHO_CHANGE = 17;   // which of the letters shown is changed in the child's copy (a made-up change, marked so)
+const EXAMPLE = 'AGTCCAGGTACTCGATACGT';
+const WHO_CHANGE = 9;
 
-interface Text { lead?: string; see: string; why: string; try: string | HTMLElement; deeper?: string }
+async function referenceLetters(): Promise<string | null> {
+  try {
+    const hit = await data.findGene('human', 'HBB');
+    if (!hit) return null;
+    const seq = await data.seq('human', hit.chrom, hit.gene.s, Math.min(hit.gene.e, hit.gene.s + EXAMPLE.length));
+    return seq.length > WHO_CHANGE && /^[ACGT]+$/.test(seq) ? seq : null;
+  } catch { return null; }
+}
 
 export function showChange(view: HTMLElement, params: URLSearchParams): () => void {
   const tabs = el('ol', { class: 'steptabs' }), nav = el('span', { class: 'stepnav' }), tools = el('span', { class: 'stepnav' });
@@ -37,8 +42,7 @@ export function showChange(view: HTMLElement, params: URLSearchParams): () => vo
   put(view,
     el('section', { class: 'intro tight' },
       el('h1', {}, 'How DNA changes'),
-      el('p', {}, 'Why no two people have the same DNA, how it is passed on, and why counting differences tells how long ago two groups parted. '
-        + 'The ideas behind every comparison on this site. The letters and the counts are real; the family pictures are sketches, marked so.')),
+      el('p', {}, 'Follow one letter from parent to child. Then see how new letters and reshuffled pieces of DNA leave different clues about time.')),
     tabs,
     el('div', { class: 'trackwrap' }, el('div', { class: 'controls' }, el('span', { class: 'where' }), tools, nav), figure),
     panel);
@@ -49,18 +53,7 @@ export function showChange(view: HTMLElement, params: URLSearchParams): () => vo
   let child = Number.isFinite(askedChild) && askedChild >= 1 ? askedChild : 1;
   let gen = Math.max(0, GENS.findIndex((x) => String(x.g) === params.get('gen')));
   let alive = true;
-  const gone = (): boolean => !alive;
-
-  let letters = '', gene: Gene | null = null, differ: Readonly<Record<string, number>> | null = null, loaded = false;
-  void (async () => {
-    try {
-      const hit = await data.findGene('human', 'HBB').catch(() => null);
-      if (hit) { gene = hit.gene; letters = await data.seq('human', hit.chrom, hit.gene.s, Math.min(hit.gene.e, hit.gene.s + 36)); }
-      differ = (await data.json('three/genome.json', threeSchema)).differ_per_1000;
-    } catch (e) { console.warn(e); }
-    loaded = true;
-    if (!gone()) show();
-  })();
+  let letters: string | null = null, counts: Three | null = null;
 
   const address = (): string => {
     const q = new URLSearchParams({ step: String(step + 1) });
@@ -77,49 +70,52 @@ export function showChange(view: HTMLElement, params: URLSearchParams): () => vo
       el('b', {}, String(i + 1)), el('span', { class: 'name' }, ` ${name}`)))));
     put(nav,
       step > 0 ? btn('Back', `Back to: ${STEPS[step - 1] ?? ''}`, () => { goTo(step - 1); }) : null,
-      step < STEPS.length - 1 ? btn(`Next: ${STEPS[step + 1] ?? ''}`, 'Next step', () => { goTo(step + 1); }, 'go') : el('a', { class: 'go', href: '#/run' }, 'Next chapter: Run it yourself'));
+      step < STEPS.length - 1 ? btn('Next · ' + (STEPS[step + 1] ?? ''), 'Next step', () => { goTo(step + 1); }, 'go') : el('a', { class: 'go', href: '#/' }, 'Try the molecular clock'));
     put(tools,
       step === 2 ? btn('Another child', 'The same parents, another child: a different shuffle', () => { child++; show(); }) : null,
       step === 3 ? GENS.map((x, k) => el('button', { type: 'button', class: k === gen ? 'on' : '', 'aria-pressed': String(k === gen), onclick: () => { gen = k; show(); } }, x.label)) : null);
-    if (!loaded) { put(figure, el('p', { class: 'hint' }, 'Reading the genomes…')); put(panel); return; }
-    const t = [mistake, parents, shuffled, shorter, clock][step]?.() ?? null;
+    const t = ([mistake, parents, shuffled, shorter, clock][step] ?? mistake)();
     put(panel,
       el('p', { class: 'count' }, `Step ${step + 1} of ${STEPS.length}`),
       el('h2', {}, STEPS[step]),
-      t ? guide(t) : el('p', { class: 'warn' }, 'The data this step needs is not available. Check that the data folder is complete.'),
-      step === STEPS.length - 1 ? recap('What changes, and how it is passed on', [
-        'Every child carries about 60 new letters that neither parent had: copying mistakes, almost all harmless.',
-        'You get one copy of each chromosome from each parent, and each of those copies is a new shuffle of two grandparents\' copies.',
-        'So DNA from one ancestor comes down in pieces that get shorter every generation, and new letters pile up in groups that stay apart.',
-        'Counting the letters that differ tells how long ago two groups parted. The next chapters count them.',
-      ], [{ href: '#/run', label: 'Next chapter: Run it yourself' }, { href: '#/compare', label: 'Compare two genomes' }]) : null);
+      guide(t),
+      step === STEPS.length - 1 ? recap('Two ways to read time in DNA', [
+        'New letters can accumulate on both branches of a family tree. Their number helps us estimate when two copies of DNA shared an ancestor.',
+        'Shuffling tends to shorten inherited pieces over generations. Their lengths help us estimate when groups had children together.',
+      ], [{ href: '#/', label: 'Try the molecular clock' }, { href: '#/variation', label: 'How common can a new letter become?' },
+        { href: '#/denny', label: 'Meet a family from two branches' }]) : null);
   }
 
   // ----- step 1: a copying mistake -----
-  function mistake(): Text | null {
-    if (letters.length < WHO_CHANGE + 1 || !gene) { put(figure); return null; }
-    const was = letters.charAt(WHO_CHANGE), now = was === 'T' ? 'C' : 'T';
+  function drawLetters(): void {
+    const seq = letters ?? EXAMPLE;
+    const now = seq.charAt(WHO_CHANGE) === 'T' ? 'C' : 'T';
     const row = (label: string, s: string, mark: boolean): HTMLElement => el('div', { class: 'copyrow' }, el('span', { class: 'who' }, label),
       el('code', {}, Array.from(s, (c, i) => el('span', { class: mark && i === WHO_CHANGE ? 'new' : '' }, c))));
     put(figure,
-      row('Parent\'s copy', letters, false),
-      row('Child\'s copy', letters.slice(0, WHO_CHANGE) + now + letters.slice(WHO_CHANGE + 1), true),
-      el('p', { class: 'fine' }, `The first ${String(letters.length)} letters of the ${gene.n} gene on chromosome 11 are real. The changed letter is made up, to show what one looks like.`));
+      row('Parent’s copy', seq, false),
+      row('Child’s copy', seq.slice(0, WHO_CHANGE) + now + seq.slice(WHO_CHANGE + 1), true),
+      el('p', { class: 'fine' }, letters
+        ? 'A stretch of the HBB gene from the human reference genome. The change in the child is imaginary.'
+        : 'Illustration with made-up DNA letters and one change highlighted.'));
+  }
+  function mistake(): Guide {
+    drawLetters();
     return {
-      see: `The start of the ${gene.n} gene, from the first chapter, as a parent passes it on. Every time a cell divides, all three billion letters are copied. The copying is extraordinarily careful, but not perfect: here one ${was} has become a ${now}.`,
-      why: 'A change like this in the cells that make eggs or sperm is passed on to a child, and to the child\'s children. Almost all such changes fall between genes, or change nothing that matters; a few cause disease, like the letter that causes sickle-cell disease; very rarely one helps. '
-        + 'This is where all the differences between people, and between species, begin. Scientists call such a change a [[mutation]].',
-      deeper: 'Counted by reading the whole genomes of parents and their children: a child carries on average about 60 to 70 new letters, more the older the father is (about one or two more for every year of his age), because the cells that make sperm keep dividing throughout life. Out of about 6 billion letters in the two copies, that is roughly one new letter in every 100 million.',
-      try: guess('How many new letters did you get, in all your DNA, that neither of your parents had?', [
-        { label: 'None', reply: 'Every child has some. The copying is very careful, but there are 6 billion letters to copy.' },
-        { label: 'About 60', right: true, reply: 'Yes: about 60 to 70, in 6 billion letters. You are a slightly new edition.' },
-        { label: 'About 60,000', reply: 'Far fewer. If copying were that careless, genes would break much more often.' },
+      see: 'Read the two rows from left to right. The child has a different letter in one spot. A change in DNA is called a [[mutation]].',
+      why: 'A new letter in an egg or sperm can pass to a child. If that child passes it on too, future generations may carry it. Some new letters disappear after just one generation.',
+      deeper: el('p', {}, 'Scientists compare children’s DNA with their parents’ DNA to count new letters. The average varies with the parents’ ages. ',
+        el('a', { href: 'https://www.nature.com/articles/nature24018' }, 'Read the family study')),
+      try: guess('On average, how many single letters are new in a child’s DNA?', [
+        { label: 'None', reply: 'Copying is very accurate, but there are billions of letters to copy.' },
+        { label: 'About 60', right: true, reply: 'Yes. Researchers typically find about 60 to 70 across both copies of a child’s genome.' },
+        { label: 'About 60,000', reply: 'Far fewer. Only about one in a hundred million letters changes in a generation.' },
       ]),
     };
   }
 
   // ----- step 2: one copy from each parent -----
-  function parents(): Text {
+  function parents(): Guide {
     const W = 1000, s = svg('svg', { viewBox: `0 0 ${String(W)} 200`, class: 'readsvg family', role: 'img',
       'aria-label': 'A sketch: your mother\'s two copies of one chromosome and your father\'s two; you get one copy from each.' });
     const bar = (x: number, y: number, w: number, segs: readonly Seg[], label: string): void => {
@@ -139,14 +135,13 @@ export function showChange(view: HTMLElement, params: URLSearchParams): () => vo
     put(figure, s, el('p', { class: 'fine' }, 'A sketch, not data: one chromosome, coloured by which grandparent each stretch came from.'));
     return {
       see: 'One chromosome in a family, coloured by grandparent. Your mother has [[two copies]] of it, one from each of her parents; so does your father. You get one copy from each of them.',
-      why: 'This is why you resemble both parents and are a copy of neither. It is true of all 23 chromosomes, so half your DNA comes from your mother and half from your father. '
-        + 'Look at the copy you got from your mother: it is not one of her two copies. It is a mix of both. The next step shows how.',
+      why: 'The chromosome you got from your mother can contain stretches from both of her parents. Follow the two shades of pink to see where the stretches came from.',
       try: 'Compare the colours of your two copies with your parents\' four.',
     };
   }
 
   // ----- step 3: shuffled every generation -----
-  function shuffled(): Text {
+  function shuffled(): Guide {
     const fromMum = passOn('mm', 'mf', child), fromDad = passOn('fm', 'ff', child + 100);
     const W = 1000, s = svg('svg', { viewBox: `0 0 ${String(W)} 120`, class: 'readsvg family', role: 'img',
       'aria-label': `Child ${String(child)}: the copy from the mother is ${pct(shareOf(fromMum, 'mm'))} from her mother; the copy from the father is ${pct(shareOf(fromDad, 'fm'))} from his mother.` });
@@ -172,64 +167,91 @@ export function showChange(view: HTMLElement, params: URLSearchParams): () => vo
   const pct = (x: number): string => `${String(Math.round(100 * x))}%`;
 
   // ----- step 4: pieces get shorter -----
-  function shorter(): Text {
+  function shorter(): Guide {
     const now = GENS[gen] ?? GENS[0];
     const g = now?.g ?? 1, ps = piecesLeft(g, 7 + g);
-    const W = 1000, s = svg('svg', { viewBox: `0 0 ${String(W)} 70`, class: 'readsvg family', role: 'img',
-      'aria-label': `After ${fmt(g)} ${g === 1 ? 'generation' : 'generations'}: ${String(ps.length)} ${ps.length === 1 ? 'piece' : 'pieces'} from the Neandertal ancestor.` });
-    s.append(svg('rect', { x: 0, y: 24, width: W, height: 22, rx: 4, fill: LINE }));
-    for (const p of ps) s.append(svg('rect', { x: p.from * W, y: 24, width: Math.max(1.5, (p.to - p.from) * W), height: 22, fill: STAIN }));
-    s.append(svg('text', { x: 0, y: 14, class: 'lab' }, `One chromosome, ${fmt(g)} ${g === 1 ? 'generation' : 'generations'} on: ${now?.who ?? ''}`));
+    const W = 1000, s = svg('svg', { viewBox: '0 0 1000 24', class: 'readsvg family', role: 'img',
+      'aria-label': `After ${fmt(g)} ${g === 1 ? 'generation' : 'generations'}: ${String(ps.length)} ${ps.length === 1 ? 'piece' : 'pieces'} of Neandertal ancestry.` });
+    s.append(svg('rect', { x: 0, y: 0, width: W, height: 24, rx: 4, fill: LINE }));
+    for (const p of ps) s.append(svg('rect', { x: p.from * W, y: 0, width: Math.max(1.5, (p.to - p.from) * W), height: 24, fill: STAIN }));
     const longest = Math.max(...ps.map((p) => p.to - p.from));
-    put(figure, s,
-      el('p', { class: 'legend' }, el('span', { class: 'swatchname' }, el('span', { class: 'swatch', style: `background:${STAIN}` }), 'from the Neandertal ancestor'),
-        el('span', { class: 'swatchname' }, el('span', { class: 'swatch', style: `background:${LINE}` }), 'from everyone else'),
+    put(figure, el('p', {}, el('strong', {}, fmt(g) + (g === 1 ? ' generation' : ' generations')), ' · ' + (now?.who ?? '')), s,
+      el('p', { class: 'legend' }, el('span', { class: 'swatchname' }, el('span', { class: 'swatch', style: `background:${STAIN}` }), 'Neandertal ancestry'),
+        el('span', { class: 'swatchname' }, el('span', { class: 'swatch', style: `background:${LINE}` }), 'Other ancestry'),
         ` ${String(ps.length)} ${ps.length === 1 ? 'piece' : 'pieces'}. On a chromosome of ${bp(TYPICAL)}, the longest would be about ${bp(Math.round(longest * TYPICAL / 1000) * 1000)}.`),
-      el('p', { class: 'fine' }, 'A simulation, not data: where the pieces fall is random; how long they are on average follows from how often copies are shuffled.'));
+      el('p', { class: 'fine' }, 'Simulation of a different example at each time. The smallest pieces are widened so you can see them.'));
     return {
-      see: `One chromosome, followed down the generations from a child with one Neandertal parent. Purple is DNA from the Neandertal; grey, from everyone else. Now: ${now?.who ?? ''}.`,
-      why: 'In the first generation, a whole copy is Neandertal. Each generation after, the shuffle cuts the pieces again and passes on only some of them. After a few generations they are small pieces scattered along the chromosome; after hundreds, tiny ones. '
-        + 'This works like a clock: the shorter the pieces, the longer ago the meeting. It is how scientists date when our ancestors had children with Neandertals, about 50,000 years ago.',
-      deeper: 'The oldest modern human genomes from Europe, about 45,000 years old (from Ranis in Germany and Zlatý kůň in Czechia), carry Neandertal pieces several million letters long, because their meeting was only some 80 generations before them. In people today most pieces are under 100,000 letters. '
-        + 'The share stays at about 2% rather than shrinking to nothing because it is spread across the whole population, not followed down one family. The simulation uses one and a half shuffles per chromosome per generation, about average for human chromosomes.',
-      try: 'Press the generations in turn: 1, 3, 80, 1,700. Watch the purple break up.',
+      see: 'The purple pieces came from Neandertal ancestors. Each time a parent passes on DNA, shuffling can break long pieces into shorter ones.',
+      why: 'Shorter pieces on average suggest more generations have passed since two groups had children together. To estimate when they met, scientists look at many pieces and how often DNA gets shuffled.',
+      deeper: el('div', {},
+        el('p', {}, 'Ancient people from Ranis and Zlatý kůň carried long Neandertal pieces. One model put the meeting 56 to 98 generations before they lived. Combining this with a radiocarbon date and assuming 29 years per generation gave an estimate of 45,000 to 49,000 years ago. ',
+          el('a', { href: 'https://www.nature.com/articles/s41586-024-08420-x' }, 'Read the study')),
+        el('p', {}, 'This simplified model assumes 1.5 shuffles per chromosome per generation on average. In later generations it assumes about 2% Neandertal ancestry across a population. An individual can inherit more or less.')),
+      try: 'Choose 80 generations, then 1,700. Which example has longer stretches of purple?',
     };
   }
 
-  // ----- step 5: differences as a clock -----
-  function clock(): Text | null {
-    const d = differ;
-    if (!d) { put(figure); return null; }
-    const rows: { key: string; label: string; ago: string }[] = [
-      { key: 'neandertal_denisovan', label: 'The Neandertal and the Denisovan', ago: 'parted about 450,000 years ago' },
-      { key: 'living_neandertal', label: 'A living person and the Neandertal', ago: 'parted about 650,000 years ago' },
-      { key: 'living_chimpanzee', label: 'A living person and the chimpanzee', ago: 'parted about 6.5 million years ago' },
-    ];
-    const most = Math.max(...rows.map((r) => d[r.key] ?? 0)), W = 1000, L = 330, rowH = 40;
-    const s = svg('svg', { viewBox: `0 0 ${String(W)} ${String(rows.length * rowH + 10)}`, class: 'readsvg clock', role: 'img',
-      'aria-label': rows.map((r) => `${r.label}: ${(d[r.key] ?? 0).toFixed(1)} letters in 1,000 differ`).join('; ') });
-    rows.forEach((r, i) => {
-      const y = 8 + i * rowH, v = d[r.key] ?? 0, w = (v / most) * (W - L - 80);
-      s.append(svg('text', { x: 0, y: y + 13, class: 'lab' }, r.label), svg('text', { x: 0, y: y + 28, class: 'lab muted' }, r.ago));
-      s.append(svg('rect', { x: L, y: y + 4, width: Math.max(2, w), height: 20, rx: 3, fill: i === rows.length - 1 ? INK : STAIN }));
-      s.append(svg('text', { x: L + w + 8, y: y + 19, class: 'lab' }, `${v.toFixed(1)} in 1,000`));
+  // ----- step 5: molecular clock -----
+  function drawClock(): void {
+    const observed = counts;
+    const measured = [
+      ['living_living', 'Two living people'],
+      ['neandertal_denisovan', 'Neandertal and Denisovan'],
+      ['living_neandertal', 'Living person and Neandertal'],
+      ['living_chimpanzee', 'Living person and chimpanzee'],
+    ] as const;
+    const rows = measured.flatMap(([key, label]) => {
+      const value = observed?.differ_per_1000[key];
+      return value !== undefined && observed && observed.compared > 0 ? [{ label, value: value * 10 }] : [];
     });
-    const n = d['living_neandertal'] ?? 0, c = d['living_chimpanzee'] ?? 0, times = Math.round(c / Math.max(1e-9, n));
-    put(figure, s, el('p', { class: 'fine' }, 'Measured on this site from the genomes of 2,504 living people, a Neandertal, a Denisovan and the chimpanzee, over the letters that could be read in all of them. Dates are published estimates.'));
+    const actual = rows.length >= 2;
+    const examples = actual ? rows : [
+      { label: 'A more recent shared ancestor', value: 3 },
+      { label: 'Twice as far back', value: 6 },
+      { label: 'Four times as far back', value: 12 },
+    ];
+    const maximum = Math.max(1, ...examples.map(row => row.value));
+    put(figure,
+      el('p', { 'data-clock-source': actual ? 'measured' : 'illustration' },
+        el('strong', {}, actual ? 'Measured differences' : 'Illustration with invented numbers'), ' · average per 10,000 DNA letters'),
+      examples.map(({ label, value }) => el('div', { class: 'human-rate' },
+        el('span', {}, label),
+        el('span', { class: 'human-bar' },
+          svg('svg', { class: 'clock', width: '100%', height: 12, style: 'display:block', 'aria-hidden': 'true' },
+            svg('rect', { width: String(value * 100 / maximum) + '%', height: 12, fill: STAIN }))),
+        el('strong', {}, actual ? value.toFixed(1) : String(value)))),
+      el('p', { class: 'fine' }, actual && observed
+        ? 'Based on ' + fmt(observed.compared) + ' comparable positions. Living people are averaged across 2,504 people. Each ancient genome represents one person.'
+        : 'Each pair is sampled today. The model assumes the same average rate of change on both branches. Individual stretches will vary.'));
+  }
+
+  function clock(): Guide {
+    drawClock();
     return {
-      see: 'How many letters in every 1,000 differ between two genomes, for three pairs that parted at different times. The counts are real, measured on this site.',
-      why: 'Once two groups stop having children together, each piles up its own new letters, and nothing mixes them back. So the longer ago they parted, the more letters differ. '
-        + `The chimpanzee line parted from ours about ten times longer ago than the Neandertal line did, and differs at about ${String(times)} times as many letters. The clock is rough, but it runs.`,
-      deeper: 'The clock is not exact: new letters arise at slightly different rates in different species and in different parts of the genome, and some old variety is shared by groups that have since parted, which makes recent splits look a little older. '
-        + 'Two living people differ at about 0.8 letters in 1,000, but that is not a split between groups: it is variety carried within one population.',
-      try: guess('The chimpanzee line parted from ours ten times longer ago than the Neandertal line. How many times more letters would you expect to differ?', [
-        { label: 'About the same', reply: 'Then time would leave no mark. Look at the bars.' },
-        { label: 'About ten times as many', right: true, reply: `Yes. Measured here: ${c.toFixed(1)} against ${n.toFixed(1)} in 1,000, about ${String(times)} times as many.` },
-        { label: 'A hundred times as many', reply: 'Too many: the count grows roughly in step with time, not faster.' },
+      see: 'Each bar compares two copies of DNA. New letters can appear on either branch after the copies share an ancestor. Over longer times, we expect more differences on average.',
+      why: 'A molecular clock uses an estimated rate of change to turn a count of differences into a time estimate. Two DNA copies can have a shared ancestor long before their populations split. And groups can meet again.',
+      deeper: el('div', {},
+        el('p', {}, 'To set the clock, scientists can count new letters in families and estimate years per generation. The rate varies across species and stretches of DNA. A sample from an ancient bone also has fewer generations of change than a sample from today.'),
+        el('p', {}, 'For two present-day copies at the same steady rate, divide the number of differences by the combined rate on both branches. This simple rule works best when changes are rare and have little effect on survival or reproduction. ',
+          el('a', { href: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4642934/' }, 'How researchers calibrate the clock'))),
+      try: guess('Keep the same number of differences. What if the clock ran twice as fast on both branches?', [
+        { label: 'Half as much time', right: true, reply: 'Exactly. A faster clock needs less time to build up the same number of differences.' },
+        { label: 'The same time', reply: 'The count stayed the same, but the new rate changes how long we think it took.' },
+        { label: 'Twice as much time', reply: 'A clock running twice as fast would reach the same count sooner.' },
       ]),
     };
   }
 
+  // Refresh just the relevant figure so a slow request never resets an answer or a later step.
   show();
+  if (publicPreview) return () => { alive = false; };
+  void referenceLetters().then(seq => {
+    letters = seq;
+    if (alive && step === 0 && letters) drawLetters();
+  });
+  void data.optionalJson('three/genome.json', threeSchema).then(t => {
+    counts = t;
+    if (alive && step === 4 && counts) drawClock();
+  });
   return () => { alive = false; };
 }

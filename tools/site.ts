@@ -1,14 +1,14 @@
-// Builds the public site (the cell preview) into a folder, ready to push to the gh-pages branch.
+// Builds the standalone chapters into a folder, ready to push to the gh-pages branch.
 //
 // gh-pages is what GitHub Pages serves, and evogenome.bio (behind Cloudflare) serves the same branch, so publishing
 // is a push to gh-pages: the publish workflow (.github/workflows/publish.yml) runs this after `check` passes on main.
 //
-// The page is web/preview.html with the commit stamped in (a <meta> the live-site check reads, and ?v= on every
-// script so returning visitors get the new code). Only the compiled modules that page loads go out, found by
-// following their static imports from js/explore.js: no source maps, no data, nothing else under web/.
+// The public page shares web/index.html with the full explorer. Stamp the commit into the page and module
+// directory so even nested imports update for returning visitors. Only ship reachable code and approved assets.
 // Usage: npm run build && node --experimental-strip-types tools/site.ts <out-folder> <commit>
 import fs from 'node:fs';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** The relative modules one compiled file imports statically (`from "./x.js"`, `import "./x.js"`). */
@@ -31,22 +31,48 @@ export function closure(js: string, entry: string): string[] {
   return [...seen].sort();
 }
 
+const media = [
+  'cave.svg', 'cell.svg', 'drift.svg', 'pieces.svg', 'land.svg', 'earth.svg',
+  'human.svg', 'human.jpg', 'neandertal.svg', 'neandertal.jpg', 'denisovan.svg', 'denisovan.jpg',
+  'fossils/cro-magnon.webp', 'fossils/la-ferrassie.webp', 'fossils/harbin.mp4', 'fossils/sources.txt',
+  'fossils/cro-magnon.bin', 'fossils/la-ferrassie.bin',
+  'proteins/6J8J.json', 'proteins/7F4D.json', 'proteins/MC1R.json', 'proteins/SCN9A.json',
+  'proteins/sequences.json', 'proteins/sources.txt',
+];
+
 /** Writes the site for `commit` into `out` (emptied first) from the `web` folder; returns the files written. */
-export function build(web: string, out: string, commit: string): string[] {
+export function build(web: string, out: string, commit: string, assets: readonly string[] = media): string[] {
   if (!/^[0-9a-f]{7,40}$/.test(commit)) throw new Error(`not a commit hash: ${commit}`);
   const short = commit.slice(0, 12);
+  const folder = 'js-' + short;
+  const page = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
+  const styles = Array.from(page.matchAll(/href="([\w-]+\.css)"/g), m => m[1] ?? '');
+  const index = page.replace('<html ', '<html data-preview ')
+    .replace('<head>', '<head>\n<meta name="evogenome-commit" content="' + short + '">')
+    .replaceAll('.css"', '.css?v=' + short + '"')
+    .replace('src="js/app.js"', 'src="' + folder + '/app.js"');
+  if (!index.includes('data-preview') || !index.includes('evogenome-commit') || !index.includes(folder + '/app.js')) {
+    throw new Error('web/index.html is missing the preview entry point or stamp');
+  }
+  const modules = closure(path.join(web, 'js'), 'app.js');
   fs.rmSync(out, { recursive: true, force: true });
-  fs.mkdirSync(path.join(out, 'js'), { recursive: true });
-  const stamp = (s: string): string => s.replace(/(\bfrom\s*["']\.\/[\w.-]+\.js)(["'])/g, `$1?v=${short}$2`);
-  const page = fs.readFileSync(path.join(web, 'preview.html'), 'utf8');
-  if (!page.includes('__COMMIT__')) throw new Error('web/preview.html has no __COMMIT__ to stamp');
-  const written = ['.nojekyll', 'index.html', 'style.css'];
+  fs.mkdirSync(path.join(out, folder), { recursive: true });
+  const written = ['.nojekyll', 'index.html'];
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
-  fs.writeFileSync(path.join(out, 'index.html'), page.replaceAll('__COMMIT__', short));
-  fs.copyFileSync(path.join(web, 'style.css'), path.join(out, 'style.css'));
-  for (const name of closure(path.join(web, 'js'), 'explore.js')) {
-    fs.writeFileSync(path.join(out, 'js', name), stamp(fs.readFileSync(path.join(web, 'js', name), 'utf8')));
-    written.push(`js/${name}`);
+  fs.writeFileSync(path.join(out, 'index.html'), index);
+  for (const file of [...styles, ...assets]) {
+    const bytes = fs.readFileSync(path.join(web, file));
+    // Lossless transfer keeps both original meshes below the publisher's 5 MiB limit.
+    const compress = file.endsWith('.bin');
+    const name = compress ? file + '.gz' : file;
+    fs.mkdirSync(path.dirname(path.join(out, name)), { recursive: true });
+    fs.writeFileSync(path.join(out, name), compress ? gzipSync(bytes) : bytes);
+    written.push(name);
+  }
+  for (const name of modules) {
+    const js = fs.readFileSync(path.join(web, 'js', name), 'utf8').replace(/\/\/# sourceMappingURL=.*$/, '');
+    fs.writeFileSync(path.join(out, folder, name), js);
+    written.push(folder + '/' + name);
   }
   return written;
 }

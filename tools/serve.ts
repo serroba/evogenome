@@ -9,11 +9,13 @@
 //
 // Listens on 127.0.0.1 only, unless --lan is given; read-only, and refuses any path that resolves outside its two
 // roots (.., %2e%2e, symbolic links).
-// Usage: npm run serve -- [port] [--lan] [-v]      (default port 8737; -v logs each request)
+// Usage: npm run serve -- [port] [--lan] [--preview] [-v]      (--preview allows a missing genome store)
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from './site.ts';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.map': 'application/json',
@@ -93,10 +95,17 @@ export function options(argv: readonly string[]): { port: number; host: string; 
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const web = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
-  const data = path.join(process.env['EVOGENOME_DATA_DIR'] ?? '/Volumes/home/evogenome-data', 'build', 'v0');
-  if (!fs.existsSync(data)) {
-    console.error(`Data folder ${data} not found: is the NAS mounted, and has \`evo build genome\` run?`);
+  let web = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
+  let data = path.join(process.env['EVOGENOME_DATA_DIR'] ?? '/Volumes/home/evogenome-data', 'build', 'v0');
+  if (process.argv.includes('--preview')) {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'evogenome-preview-'));
+    process.on('exit', () => { fs.rmSync(temp, { recursive: true, force: true }); });
+    const out = path.join(temp, 'web');
+    build(web, out, '000000000000');
+    web = out;
+    data = path.join(temp, 'no-data');
+  } else if (!fs.existsSync(data)) {
+    console.error(`Data folder ${data} not found. Mount the genome store or use npm run serve -- --preview for the local stories.`);
     process.exit(1);
   }
   const o = options(process.argv.slice(2));

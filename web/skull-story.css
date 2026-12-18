@@ -1,0 +1,109 @@
+/* Keep the same camera scale for both models, including the quick-loading still views. */
+.skull-story {
+  --mint: #a6f1d4;
+  --ice: #f9f4e7;
+  --soft: #bbd3cc;
+  text-align: center;
+  color: var(--ice);
+  padding: clamp(12px, 1.9vh, 18px) min(4vw, 24px) 4px;
+}
+.skull-story [hidden] { display: none; }
+.skull-story :focus-visible { outline: 2px solid var(--mint); outline-offset: 4px; }
+.skull-counter, .skull-counter > span, .skull-hint, .skull-turn, .skull-reveal > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.skull-counter { color: var(--mint); text-transform: uppercase; font: 600 11px/1.45 var(--sans); letter-spacing: .16em; }
+.skull-counter > span { gap: 4px; }
+.skull-counter i { width: 22px; height: 3px; border-radius: 3px; background: #a6f1d43d; }
+.skull-counter i.filled { background: currentColor; }
+.skull-story h1 {
+  color: inherit;
+  max-width: 24em;
+  margin: 7px auto 10px;
+  font: 400 clamp(30px, 4.4vw, 52px)/1.07 Georgia, serif;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.skull-hint, .skull-turn { color: var(--soft); font-size: 13px; }
+.skull-hint > span + span { border-left: 1px solid #bbd3cc66; padding-left: 12px; line-height: 1; }
+.skull-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 760px, max(540px, 90vh));
+  margin: 5px auto 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.skull-story[data-scans=ready] .skull-pair { touch-action: pan-y pinch-zoom; cursor: grab; }
+.skull-story[data-scans=ready] .skull-pair:active { cursor: grabbing; }
+.skull-pair figure { margin: 0; position: relative; }
+.skull-pair figure::before {
+  content: '';
+  position: absolute;
+  inset: -9% -4% 4%;
+  background: radial-gradient(ellipse, #73c6a750, #73c6a71a 45%, transparent 70%);
+  pointer-events: none;
+}
+.skull-model {
+  position: relative;
+  aspect-ratio: 250 / 202;
+  overflow: hidden;
+  filter: drop-shadow(0 9px 9px #001914a8);
+}
+.skull-model > * { position: absolute; top: 50%; left: 0; width: 100%; transform: translateY(-50%); pointer-events: none; }
+.skull-model img { height: auto; transform: translateY(-25%); }
+.skull-pair.in-profile img { transform: translateY(-75%); }
+.skull-layer, .skull-story[data-scans=ready] .skull-model img { display: none; }
+.skull-story[data-scans=ready] .skull-layer, .skull-layer canvas { display: block; width: 100%; }
+.skull-model svg {
+  opacity: 0;
+  fill: none;
+  stroke: #a0ffda;
+  stroke-width: 2.7;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px #41dca4);
+}
+.skull-pair.in-profile svg { opacity: 1; transition: opacity 180ms ease-in; }
+.skull-pair figcaption { position: relative; font-size: clamp(15px, 2.3vw, 19px); line-height: 1.3; font-weight: 600; }
+.skull-pair small { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--soft); }
+.skull-turn { margin: 4px auto 0; }
+.skull-turn input { width: min(52%, 264px); margin: 0; height: 44px; accent-color: var(--mint); cursor: ew-resize; }
+.skull-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 440px; margin: 5px auto 0; }
+.skull-story[data-scans=static] .skull-answers { margin-top: 18px; }
+.skull-story button, .skull-story .skull-next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 16px;
+  text-decoration: none;
+  font: 600 16px/1.25 var(--sans);
+  background: #b4ffde12;
+  border: 1px solid #a6f1d49e;
+  color: var(--ice);
+  border-radius: 100px;
+}
+.skull-story .skull-next, .skull-story button:hover { background: var(--mint); border-color: var(--mint); color: #082825; }
+.skull-story .skull-next:hover { background: var(--ice); border-color: var(--ice); }
+.skull-story .skull-restart { border-color: transparent; background: none; color: var(--soft); }
+.skull-reveal p { max-width: 570px; margin: 3px auto 10px; line-height: 1.4; text-wrap: pretty; }
+.skull-reveal strong { color: var(--mint); }
+.skull-credits { margin: 5px auto 0; color: var(--soft); font-size: 13px; max-width: 540px; }
+.skull-credits summary { display: list-item; width: fit-content; padding: 12px 0; margin: auto; cursor: pointer; }
+.skull-credits p { text-align: left; }
+.skull-credits a { color: var(--mint); }
+@media (max-width: 520px) {
+  .skull-story h1 { font-size: clamp(28px, 8vw, 34px); }
+  .skull-story button, .skull-story .skull-next { padding-inline: 9px; font-size: 15px; }
+  .skull-hint, .skull-pair small, .skull-credits { font-size: 12px; }
+  .skull-hint { gap: 8px; }
+  .skull-hint > span + span { padding-left: 8px; }
+  .skull-pair { margin-block: 8px 1px; }
+  .skull-reveal p { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skull-pair.in-profile svg { transition: none; }
+}

@@ -1,16 +1,26 @@
 # Evogenome
 
-A free, open "Google Earth for DNA" for high-school students and anyone new to biology. Start with one cell
-from your cheek, zoom in until you can read the letters of your DNA, watch them build a protein, and then meet
-your ancient relatives: the Neandertals and Denisovans whose genomes have been read from bones, and compare them
-with living people letter by letter, with the chimpanzee to tell old letters from new ones. Then put any two
-living things side by side, from their cells down to the building blocks of one shared protein.
+Evogenome helps anyone understand how genomes evolve over time. Its central question is how we can
+reconstruct the past from DNA we can read today. A visitor should be able to follow a change, see how
+common it becomes, and explain why a molecular clock gives an estimate with uncertainty.
+
+Every supporting exhibit should help answer a question about that history. Cells and proteins show what
+changes in DNA can do. Ancient genomes and fossils show what survives, what we can compare and where
+our evidence runs out.
 
 The site names its data sources and labels illustrations and simulations. No accounts or tracking by Evogenome,
 and no server-side code: the site is static files, and the browser fetches just the pieces it needs with HTTP
 range requests.
 
 **Status: prototype.** The teaching text and models have not yet been reviewed by experts.
+
+## Explore the stories
+
+- The **molecular clock** on the home page follows two simulated copies of a million DNA letters. Scrub through generations, change the assumed rate, then rerun the same time span. The simple clock dates shared DNA ancestry. It cannot directly date a population split. The model rounds a [measured human mutation rate](https://www.nature.com/articles/nature11396) to one change per 100 million letters per generation and assumes 25 years per generation to illustrate the conversion to years.
+- **Genetic drift** at `#/variation` follows one existing DNA variant over 40 generations in small and large groups. **How DNA changes** at `#/change` connects inheritance, a second clock based on the lengths of inherited stretches, and the differences measured between genomes. Illustrations are labeled when the genome store is missing.
+- Open `#/skulls` to turn two fossil casts together. Choose an answer to see the profiles and follow the highlighted detail. The three clues cover the brow, missing teeth and the bump at the back of the skull. A link such as `#/skulls?clue=2` opens a particular question. Devices without WebGL2 get still views of the same casts.
+- Follow **Denny’s story** at `#/denny`. Spin the globe to Denisova Cave, explore three different finds and see how one girl's DNA connected two branches of the human family. The cave and bones are illustrations. Each step has a shareable URL.
+- Use **Chapters** for the full collection. The index below the stories also links to places saved on this device. The clock, genetic drift, skull comparison and cave story run entirely from the files in `web/` after compilation, without the external genome store.
 
 ## What is here
 
@@ -40,7 +50,11 @@ everything else, gzip and Zarr included, is written here from the specifications
 
 ## Running it
 
-The site needs data built from public sources (genomes, protein structures, archaic genomes). Downloads are
+To try the local stories, run `npm ci`, `npm run build` and `npm run serve -- --preview`. Open
+[the explorer](http://127.0.0.1:8737/). Preview mode serves the seven standalone chapters without the genome store.
+Restart the preview after rebuilding. See [Publishing](#publishing) to package the same site.
+
+The full explorer needs data built from public sources (genomes, protein structures, archaic genomes). Downloads are
 large, from a few GB for the reference genomes to hundreds of GB for the archaic and 1000 Genomes data, so they
 are kept outside the repository. Point `EVOGENOME_DATA_DIR` at a folder with plenty of space:
 
@@ -136,7 +150,9 @@ binary's SHA-256, and the git commit when built from a checkout). See `rust/evo/
 
 ## Publishing
 
-The public site is the cell preview (`web/preview.html` and the modules it loads). It is published by
+The public site includes seven chapters that run without a genome store. The build marks the shared
+`web/index.html` as a preview, versions the JavaScript directory and includes only the listed media.
+The two fossil meshes are compressed losslessly to stay below the file size limit. The site is published by
 [`publish`](.github/workflows/publish.yml), which runs by itself after `check` passes on a push to `main`, so
 merging a pull request is all it takes. You can also run it manually from `main`.
 
