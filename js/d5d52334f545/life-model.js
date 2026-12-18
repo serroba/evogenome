@@ -4,7 +4,7 @@ import { arr, int, obj, record, str } from "./check.js";
 import { translate } from "./genetics.js";
 export const relatives = ['bonobo', 'fly', 'honeybee', 'monarch', 'fireant', 'housespider', 'yeast', 'arabidopsis', 'ecoli'];
 export const families = ['ATP5F1B', 'GAPDH', 'RPS3'];
-const geneSchema = obj({ name: str, id: str, protein: str, transcript: str, chrom: str, code: int, dna: str });
+export const geneSchema = obj({ name: str, id: str, protein: str, transcript: str, chrom: str, code: int, dna: str });
 export const lifeSchema = record(obj({ common: str, scientific: str, accession: str, length: int,
     chromosomes: arr(obj({ name: str, acc: str, length: int })), genes: record(geneSchema) }));
 /** Align proteins first so that three-letter groups stay together across insertions. */
