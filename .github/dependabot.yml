@@ -1,0 +1,26 @@
+# Weekly update pull requests for the pinned tools: npm (TypeScript tooling), Cargo (the Rust pipeline) and the
+# GitHub Actions in .github/workflows (pinned to exact commits, so Dependabot moves the pin and its comment).
+# Security fixes come as soon as an advisory is published, whatever this schedule says.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

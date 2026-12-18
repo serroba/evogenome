@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { build, closure, imports } from '../../tools/site.ts';
+import { build, closure, imports, HEADERS } from '../../tools/site.ts';
 
 function webFolder(files: Record<string, string>): string {
   const web = fs.mkdtempSync(path.join(os.tmpdir(), 'evo-site-'));
@@ -45,7 +45,7 @@ test('build: the page, its style and its modules, stamped with the commit', () =
   fs.writeFileSync(path.join(out, 'stale.txt'), 'left from before');
   const commit = '0123456789abcdef0123456789abcdef01234567';
   const folder = 'js/0123456789ab';
-  const files = ['.nojekyll', 'index.html', 'style.css', folder + '/app.js', folder + '/ui.js'];
+  const files = ['.nojekyll', '_headers', 'index.html', 'style.css', folder + '/app.js', folder + '/ui.js'];
   assert.deepEqual(build(web, out, commit, []), files);
   assert.deepEqual(fs.readdirSync(out, { recursive: true }).map(String).sort(), [...files, 'js', folder].sort());
   const page = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
@@ -66,7 +66,7 @@ test('build: the real preview page builds from the compiled app', { skip: !fs.ex
   const web = new URL('../../web', import.meta.url).pathname;
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'evo-site-real-'));
   const files = build(web, out, 'abcdef1234567');
-  assert.deepEqual(fs.readdirSync(out).sort(), ['.nojekyll', 'index.html', 'js', 'style.css']);
+  assert.deepEqual(fs.readdirSync(out).sort(), ['.nojekyll', '_headers', 'index.html', 'js', 'style.css']);
   const folder = 'js/abcdef123456/';
   for (const mod of ['app', 'explore', 'dna-clock', 'variation', 'life', 'tree', 'tree-protein']) assert.ok(files.includes(folder + mod + '.js'));
   for (const asset of ['life.json', 'life.svg', 'tree-examples.json']) assert.deepEqual(fs.readFileSync(path.join(out, folder + asset)), fs.readFileSync(path.join(web, asset)));
@@ -77,4 +77,12 @@ test('build: the real preview page builds from the compiled app', { skip: !fs.ex
     const file = 'fossils/' + cast + '.bin';
     assert.deepEqual(gunzipSync(fs.readFileSync(path.join(out, folder + file + '.gz'))), fs.readFileSync(path.join(web, file)));
   }
+});
+
+test('build: security headers go out for Cloudflare Pages, and the page loads nothing from elsewhere', () => {
+  assert.match(HEADERS, /^\/\*\n {2}Content-Security-Policy: default-src 'self'; script-src 'self';/);
+  assert.match(HEADERS, /frame-ancestors 'none'/);
+  const page = fs.readFileSync(new URL('../../web/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)[^>]*>/, 'an inline script would be blocked by script-src');
+  assert.doesNotMatch(page, /(?:src|href)="https?:/, 'scripts, styles and images come from the site itself');
 });

@@ -185,6 +185,11 @@ commit, and fails the run if they do not within 10 minutes. To see which commit 
 To build the site locally: `npm run build && node --experimental-strip-types tools/site.ts /tmp/site $(git rev-parse HEAD)`.
 Don't push to `gh-pages` by hand: the next publish replaces every file on it.
 
+The build also writes `_headers`, the security headers Cloudflare Pages sends with every page: a content security
+policy that allows only the site's own files, no framing by other sites, and no camera, microphone or location
+access. A new chapter that loads anything from another site needs an entry there (`HEADERS` in `tools/site.ts`).
+How to report a security problem: [SECURITY.md](SECURITY.md).
+
 ## Data sources
 
 The genome datasets live outside the repository. Their sources and terms are listed below.
