@@ -90,7 +90,21 @@ files: 1.65 GB for every genome instead of 6.6 GB. Every build step reads the `.
 ./scripts/check --fix  # let rustfmt and eslint fix what they can first
 ```
 
-The same script runs on every push and pull request (`.github/workflows/check.yml`). It needs cargo with rustfmt
+GitHub Actions runs these checks on pull requests, merge groups and pushes to `main`. You can also run
+[`check`](.github/workflows/check.yml) manually. The required status on `main` is still `check`. It fails if
+any job fails or is skipped.
+
+Rust tests and coverage, static analysis and the release build run in parallel. The Node tests and four Chrome
+jobs use the same compiled app, source maps and Rust executable. Each Chrome job starts with a clean profile
+and synthetic data. A final job combines all five coverage reports before enforcing the TypeScript floor.
+The build and coverage artifacts expire after three days. If they have expired, rerun the whole workflow.
+CI needs no NAS connection or deployment credentials. Publishing from `gh-pages` is separate.
+
+To reproduce one Chrome job after `./scripts/check --build`, run for example
+`BROWSER_SHARD=2/4 node --experimental-strip-types --test tests/js/browser.test.ts`.
+Leave `BROWSER_SHARD` unset for the full browser suite.
+
+The local check script needs cargo with rustfmt
 and clippy (rustup installs the version pinned in `rust-toolchain.toml`, the one CI uses),
 [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov), Node 22.15 or later with `npm ci` run, shellcheck, and
 Google Chrome or Chromium for the browser test.
@@ -128,6 +142,8 @@ The human family explorer (`#/humans`) also includes local teaching assets that 
 
 - Genes compares seven trait-linked sites across all three pairs. Follow a trait into a cell, swap a DNA letter and inspect the protein. The local [variant calls, protein sequences and structure credits](web/proteins/sources.txt) are independent of the optional genome store. UniProt sequences are CC BY 4.0 and PDB coordinates are CC0.
 - The globe and fossil map use public-domain [Natural Earth land polygons](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/). Arrows illustrate possible directions of dispersal. They do not trace known journeys.
+- Anatomy → Skulls loads independent University of Liège scans of the Cro-Magnon 1 and La Ferrassie 1 casts (CC BY 4.0) and the original Harbin CT yaw video by Ni et al. (CC BY-NC-ND 4.0). These local assets are excluded from the code licence. The Harbin recording is for noncommercial use only. See [asset credits, calibration and uncertainties](web/fossils/sources.txt).
+- Under Other specimens, readers can load optional external viewers. Sketchfab hosts the [Mladeč 1 surface scan](https://sketchfab.com/models/509f150ada6d4e92962bba97d50fffe7) from the Natural History Museum Vienna and a [Guattari 1 CT model](https://sketchfab.com/models/793f3265779a4114803f698d8544ca79) uploaded by paleoGlasnost. [Ni et al. (2021)](https://pmc.ncbi.nlm.nih.gov/articles/PMC8454562/) supply Harbin CT rotations S1 and S2 through the NCBI archive. The additional viewers use their providers’ terms. These optional views require internet access. Third-party requests begin only on reader action.
 - The three clay-style portraits are AI-generated artistic interpretations. Hair, expression and soft tissue are speculative.
 
 Genome and protein data sources
@@ -140,6 +156,8 @@ Genome and protein data sources
 - Chimpanzee alignment: [UCSC Genome Browser](https://genome.ucsc.edu/) hg19 vs panTro6
 
 ## Licence
+
+The code is open source. The bundled [Harbin CT recording](web/fossils/harbin.mp4) is separately licensed under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/). For noncommercial redistribution, keep the original video unchanged and include [its credits and licence notice](web/fossils/sources.txt). For a commercial distribution, omit the video or obtain separate permission.
 
 Except for third-party assets listed above, the project is licensed under either of
 

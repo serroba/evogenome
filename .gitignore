@@ -5,6 +5,13 @@ rust/target/
 *.local
 
 # Data never goes in git: it lives on the NAS (evogenome-data)
+*.seq
+*.seq2
+*.arc
+*.zarr/
+web/data/
+*.vcf
+*.cram
 *.vcf.gz
 *.bam
 *.axt.gz

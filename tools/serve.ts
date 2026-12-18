@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const TYPES: Record<string, string> = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.map': 'application/json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/vnd.microsoft.icon',
-  '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.txt': 'text/plain', '.md': 'text/markdown',
+  '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.txt': 'text/plain', '.md': 'text/markdown',
 };
 
 /** The file a URL path names under one of the two roots, or null: missing, a folder without index.html, or outside. */
