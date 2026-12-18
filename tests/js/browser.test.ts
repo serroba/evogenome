@@ -26,9 +26,22 @@ import { buildShowcase } from '../contract/showcase.ts';
 const shard = process.env['BROWSER_SHARD'] ?? '1/1';
 const [part = 0, total = 0] = shard.split('/').map(Number);
 if (!/^\d+\/\d+$/.test(shard) || part < 1 || part > total || !Number.isSafeInteger(total)) throw new Error('Expected BROWSER_SHARD=i/n with 1 <= i <= n');
+// Three tests take most of the time (about 170, 115 and 100 s in CI, against about 60 s for all the others), so each
+// gets a runner of its own and the rest are dealt round the runners in turn. A renamed slow test only loses its own
+// runner: it is still run, by the round, just less evenly.
+const SLOW = [
+  'a cell to explore: clicked, zoomed, slid, and every kind of part visited close up',
+  'every step of Inside a cell, turned, zoomed and played',
+  'every step of Compare two, turned and clicked, and the pair the other way round',
+];
 let index = 0;
+/** The runner (0-based) that runs a test: a slow one its own, any other the next in turn. */
+function runnerFor(name: string, count: number, slow: readonly string[] = SLOW): number {
+  const own = slow.indexOf(name);
+  return own >= 0 ? own % count : (index++ + slow.length) % count;
+}
 function test(name: string, body: () => void | Promise<void>): void {
-  if (index++ % total === part - 1) void register(name, body);
+  if (runnerFor(name, total) === part - 1) void register(name, body);
 }
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
