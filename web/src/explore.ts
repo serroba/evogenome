@@ -45,7 +45,7 @@ const PARTS: Readonly<Record<Kind, Part>> = {
     what: 'A stack of curved, flat sacs, named after Camillo Golgi, who first described it in 1898.',
     does: 'It finishes proteins made on the rough ER, adds labels to them, and sends them on in small bubbles, called vesicles, to where they are needed.',
     size: 'A stack is about 1 thousandth of a mm across.' },
-  mito: { name: 'A mitochondrion', short: 'Mitochondrion', fit: 2.7, detail: 6000, many: '160 in this model; a real cell has hundreds, some kinds of cell thousands.',
+  mito: { name: 'A mitochondrion', short: 'Mitochondrion', fit: 2.7, detail: 11000, many: '160 in this model; a real cell has hundreds, some kinds of cell thousands.',
     what: 'A power station: a capsule with two skins. The inner skin is folded into shelves called cristae.',
     does: 'It turns the energy in food into a form the cell can use. It keeps a small ring of DNA of its own, in the dark clumps between the shelves.',
     size: 'About half a thousandth of a mm wide and 1 to 4 thousandths long.',
@@ -81,7 +81,7 @@ const COL = { rer: '#5f8fb0', ser: '#86b3a3', golgi: '#d27d5a', lyso: '#b5485d',
   pcm: '#c3d0da', tube: '#9fb6c8', ribo: '#4a5f9e', riboSmall: '#8ea2d6', nucleolus: '#5b2a6c', fibrillar: '#9b6aab', pore: '#4f1f5f',
   head: '#6f8f86', tail: '#e0d49a', protein: '#c27ba0' } as const;
 const NUCLEOLUS: V3 = [-1300, 900, -500];
-const W_MAX = 130000, W_MIN = 20, FOV = (30 * Math.PI) / 180;
+const W_MAX = 130000, W_MIN = 5.6, FOV = (30 * Math.PI) / 180;
 
 /** One part of the cell: what it is, where, how big (its radius, in nm), and which items of its kind's plain shapes are its own. */
 export interface Thing { kind: Kind; n: number; c: V3; r: number; cap?: Capsule; dir?: V3; beads: [number, number]; rods: [number, number] }
@@ -346,6 +346,43 @@ export function buildDetailOf(t: Thing, col: Colours): Shapes {
   return { beads: f32(o.beads), rods: f32(o.rods) };
 }
 
+/** Representative molecules at the smallest scales. No sequence or atomic coordinates are implied. */
+export function molecularView(kind: Kind, col: Colours): Shapes & { label: string; cut: boolean } {
+  const o: Bag = { beads: [], rods: [] };
+  let label: string;
+  if (kind === 'mito' || kind === 'nucleus') {
+    label = kind === 'mito' ? 'Mitochondrial DNA' : 'Nuclear DNA';
+    const rails = (i: number, offset: number): V3 => {
+      const a = i * 2 * Math.PI / 10.5 + offset;
+      return [0.34 * i, Math.cos(a), Math.sin(a)];
+    };
+    for (let i = -100; i <= 100; i++) {
+      const a = rails(i, 0), b = rails(i, 2.5);
+      rod(o, a, b, 0.095, col.mito);
+      for (const offset of [0, 2.5]) {
+        const q = rails(i, offset);
+        bead(o, q, 0.17, col.ink);
+        if (i > -100) rod(o, rails(i - 1, offset), q, 0.1, col.ink);
+      }
+    }
+  } else if (kind === 'ribosome' || kind === 'nucleolus' || kind === 'rer' || kind === 'centrosome') {
+    const protein = kind === 'centrosome';
+    label = protein ? 'A folded protein chain' : 'A strand of ribosomal RNA';
+    const point = (i: number): V3 => [i * 0.18, 0.8 * Math.sin(i * 0.27), 0.8 * Math.cos(i * 0.27)];
+    for (let i = -180; i <= 180; i++) {
+      const q = point(i);
+      bead(o, q, 0.19, protein ? col.stain : hex(COL.ribo));
+      if (i > -180) rod(o, point(i - 1), q, 0.1, col.ink);
+      rod(o, q, [q[0], q[1] * 1.8, q[2] * 1.8], 0.12, protein ? col.mito : hex(COL.riboSmall));
+    }
+  } else {
+    label = 'A patch of lipid membrane';
+    const patch = buildDetailOf({ kind: 'membrane', n: 0, c: [0, 0, 0], dir: [0, 1, 0], r: 40, beads: [0, 0], rods: [0, 0] }, col);
+    return { ...patch, label, cut: true };
+  }
+  return { beads: f32(o.beads), rods: f32(o.rods), label, cut: false };
+}
+
 interface Cam { c: V3; lw: number; pitch: number; yaw: number }
 interface Fly { a: Cam; b: Cam; s: number; dur: number; hump: number; d: number }
 /** The angle equal to a (give or take whole turns) that is nearest to `to`. */
@@ -390,14 +427,20 @@ export function showExplore(view: HTMLElement, params: URLSearchParams): (() => 
   const where = el('p', { class: 'where', 'aria-live': 'polite' });
   const panel = el('section', { class: 'step explore' });
   const btn = (label: string, title: string, fn: () => void): HTMLButtonElement => el('button', { type: 'button', title, onclick: fn }, label);
+  const maxZoom = btn('Max zoom', 'See a representative molecule at maximum zoom', () => {
+    if (focus) { fly = null; cam = { ...cam, c: focus.c, lw: Math.log10(W_MIN) }; dirty = true; }
+  });
+  const fitPart = btn('Fit part', 'Show the selected part again', () => {
+    if (focus) { fly = null; cam = camFor(focus, cam); dirty = true; }
+  });
   put(view,
     el('section', { class: 'intro tight' },
       el('h1', {}, 'Explore a cell'),
-      el('p', {}, 'The same cheek cell as in ', el('a', { href: '#/cell?stop=1' }, 'Inside a cell'), ', with more of its parts. Click any part, or pick one from the list, and the view flies to it. Close up, each part shows more detail.')),
+      el('p', {}, 'The same cheek cell as in ', el('a', { href: '#/cell?stop=1' }, 'Inside a cell'), ', with more of its parts. Select a part, then click it again to zoom in or choose Max zoom to see a model of one of its molecules.')),
     el('div', { class: 'trackwrap' },
       el('div', { class: 'controls' }, where,
         btn('+', 'Zoom in a little (+)', () => { zoomAt(null, -0.25); }), btn('−', 'Zoom out a little (-)', () => { zoomAt(null, 0.25); }),
-        btn('Whole cell', 'Fly out to the whole cell (Home)', () => { home(); })),
+        maxZoom, fitPart, btn('Whole cell', 'Fly out to the whole cell (Home)', () => { home(); })),
       el('div', { class: 'helixwrap journey explorewrap' }, canvas, over)),
     panel);
 
@@ -453,6 +496,9 @@ export function showExplore(view: HTMLElement, params: URLSearchParams): (() => 
     if (t) { focus = t; cam = camFor(t, cam); }
   }
 
+  const molecules = new Map<Kind, ReturnType<typeof molecularView>>();
+  let modelPitch = 0, modelYaw = 0, partLabel = '';
+  const inMolecule = (): boolean => focus !== null && 10 ** cam.lw <= 32;
   function flyTo(b: Cam): void {
     if (calm) { cam = b; fly = null; dirty = true; return; }
     const d = len(sub(b.c, cam.c)), hump = d > 0 ? Math.max(0, Math.log10(2.2 * d) - (cam.lw + b.lw) / 2) : 0;
@@ -468,11 +514,20 @@ export function showExplore(view: HTMLElement, params: URLSearchParams): (() => 
       const d = len(sub(t.c, cam.c));
       if (d < bd) { bd = d; best = t; }
     }
-    if (best) visit(best);
+    if (!best) return;
+    if (inMolecule()) {
+      focus = best;
+      cam = { ...camFor(best, cam), lw: cam.lw };
+      fly = null; dirty = true; showPanel();
+    } else visit(best);
   }
   function zoomAt(pt: [number, number] | null, d: number): void {
     const w = canvas.clientWidth, h = canvas.clientHeight, W = 10 ** cam.lw, nw = clampW(W * 10 ** d);
-    if (pt && w > 0) {          // keep the point under the pointer where it is
+    if (pt && d < 0 && !focus) {
+      const t = pickAt(...pt);
+      if (t) { focus = t; showPanel(); }
+    }
+    if (pt && w > 0 && !inMolecule()) {          // keep the point under the pointer where it is
       const npp = W / w, P = add(cam.c, turner(cam.pitch, cam.yaw).unturn([(pt[0] - w / 2) * npp, -(pt[1] - h / 2) * npp, 0]));
       cam.c = add(P, mul(sub(cam.c, P), nw / W));
     }
@@ -483,8 +538,12 @@ export function showExplore(view: HTMLElement, params: URLSearchParams): (() => 
 
   function showPanel(): void {
     const t = focus, p = t ? PARTS[t.kind] : null;
+    maxZoom.hidden = fitPart.hidden = !t;
+    maxZoom.textContent = t?.kind === 'mito' || t?.kind === 'nucleus' ? 'Max zoom to DNA' : 'Max zoom';
     history.replaceState(null, '', t ? `#/cell?path=explore&at=${t.kind}&n=${String(t.n)}` : '#/cell?path=explore');
-    canvas.setAttribute('aria-label', p ? `3D model of a cell, close up on ${p.name.toLowerCase()}. ${p.what}` : '3D model of a whole cell. Choose a part from the list below the picture to fly to it.');
+    modelPitch = 0; modelYaw = 0;
+    partLabel = p ? `3D model of a cell, close up on ${p.name.toLowerCase()}. ${p.what}` : '3D model of a whole cell. Choose a part from the list below the picture to fly to it.';
+    canvas.setAttribute('aria-label', partLabel);
     put(panel,
       el('h2', {}, p ? p.name : 'A whole cell, to explore'),
       p ? el('p', { class: 'count' }, p.many) : null,
@@ -502,6 +561,7 @@ export function showExplore(view: HTMLElement, params: URLSearchParams): (() => 
 
   /** The part under a point of the picture, if any: the nearest one in front, and the smaller one when two are level. */
   function pickAt(mx: number, my: number): Thing | null {
+    if (inMolecule()) return focus;
     const w = canvas.clientWidth, h = canvas.clientHeight, W = 10 ** cam.lw, aspect = w / Math.max(1, h), tan = Math.tan(FOV / 2);
     const dist = W / 2 / (tan * aspect), scale = h / 2 / tan, T = turner(cam.pitch, cam.yaw), cut = cutAt(W, T.turn);
     let best: { t: Thing; front: number; R: number } | null = null, skin: { t: Thing; d: number } | null = null;
@@ -550,6 +610,19 @@ export function showExplore(view: HTMLElement, params: URLSearchParams): (() => 
     const base: DrawOptions = { proj: perspective(FOV, aspect, dist * 0.05, dist * 40), dist, depth: 0.6 * W + 100, fog: [1, 1, 1], rot: T.rot, keep: true,
       at: cam.c, fixed: true, small: true, front: cut, minR: 0.9 * npp, fogMax: 0.85 };
     const layer = (alpha: number, o: Partial<DrawOptions>): void => { if (alpha > 0.01) stage.draw({ ...base, alpha, ...o }); };
+    maxZoom.disabled = cam.lw <= Math.log10(W_MIN);
+    if (focus && inMolecule()) {
+      let molecule = molecules.get(focus.kind);
+      if (!molecule) { molecule = molecularView(focus.kind, col); molecules.set(focus.kind, molecule); }
+      const label = `${PARTS[focus.kind].short} · ${molecule.label} · simplified model · ${W.toFixed(1)} nm wide`;
+      where.textContent = label;
+      canvas.setAttribute('aria-label', label);
+      g2.clearRect(0, 0, w, h);
+      stage.draw({ ...base, beads: molecule.beads, rods: molecule.rods, keep: false, at: [0, 0, 0],
+        rot: turner(modelPitch, modelYaw).rot, depth: W, front: molecule.cut ? 0 : 100, minR: 0 });
+      return;
+    }
+    if (canvas.getAttribute('aria-label') !== partLabel) canvas.setAttribute('aria-label', partLabel);
     stage.draw({ ...base, keep: false });
 
     // close-ups: the few parts nearest the middle whose detail shows at this width; and the skin, wherever the view is close to it
@@ -615,25 +688,35 @@ export function showExplore(view: HTMLElement, params: URLSearchParams): (() => 
     if (!drag) return;
     const dx = e.clientX - drag[0], dy = e.clientY - drag[1], npp = 10 ** cam.lw / Math.max(1, canvas.clientWidth);
     moved += Math.abs(dx) + Math.abs(dy);
-    if (e.shiftKey) { cam.c = sub(cam.c, turner(cam.pitch, cam.yaw).unturn([dx * npp, -dy * npp, 0])); keepNear(); }
+    if (inMolecule()) { modelPitch += dy * 0.01; modelYaw += dx * 0.008; }
+    else if (e.shiftKey) { cam.c = sub(cam.c, turner(cam.pitch, cam.yaw).unturn([dx * npp, -dy * npp, 0])); keepNear(); }
     else { cam.pitch += dy * 0.01; cam.yaw += dx * 0.008; }
     fly = null; drag = [e.clientX, e.clientY]; dirty = true;
   });
   canvas.addEventListener('pointerup', (e) => {
     fingers.delete(e.pointerId);
-    if (drag && moved < 6 && fingers.size === 0) { const t = pickAt(...local(e)); if (t) visit(t); }
+    const t = drag && moved < 6 && fingers.size === 0 ? pickAt(...local(e)) : null;
+    if (t) {
+      if (t === focus || cam.lw < camFor(t, cam).lw) {
+        if (t !== focus) { focus = t; showPanel(); }
+        zoomAt(local(e), -0.4);
+      } else visit(t);
+    }
     drag = null;
   });
   canvas.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); drag = null; });
   canvas.addEventListener('pointerleave', () => { if (hover) { hover = null; dirty = true; } });
-  canvas.addEventListener('dblclick', (e) => { zoomAt(local(e), -0.5); });
+  canvas.addEventListener('dblclick', (e) => { if (!pickAt(...local(e))) zoomAt(local(e), -0.5); });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(local(e), e.deltaY * (e.ctrlKey ? 0.006 : 0.0012)); }, { passive: false });
   canvas.addEventListener('keydown', (e) => {
     const k = e.key;
     if (k === '+' || k === '=') zoomAt(null, -0.2); else if (k === '-') zoomAt(null, 0.2);
     else if (k === 'Home' || k === 'Escape') home();
     else if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight') {
-      if (k === 'ArrowUp') cam.pitch -= 0.15; else if (k === 'ArrowDown') cam.pitch += 0.15; else if (k === 'ArrowLeft') cam.yaw -= 0.15; else cam.yaw += 0.15;
+      const dx = k === 'ArrowLeft' ? -0.15 : k === 'ArrowRight' ? 0.15 : 0;
+      const dy = k === 'ArrowUp' ? -0.15 : k === 'ArrowDown' ? 0.15 : 0;
+      if (inMolecule()) { modelPitch += dy; modelYaw += dx; }
+      else { cam.pitch += dy; cam.yaw += dx; }
       fly = null; dirty = true;
     } else return;
     e.preventDefault();
