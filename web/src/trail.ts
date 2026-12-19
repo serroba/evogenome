@@ -85,6 +85,7 @@ function mount(view: HTMLElement, q: URLSearchParams, data: Awaited<ReturnType<t
     copy = el('p'),
     hint = el('span'),
     link = el('a');
+  const chrom = el('a', { class: 'trail-chromosomes' }, 'Compare chromosomes →');
   const sky = el('canvas', { tabindex: 0, 'aria-label': 'Two branches of the family tree. Drag or use arrow keys to rotate.' });
   const tips = sides.map(() => el('div', { class: 'trail-tip' }));
   const date = el('div', { class: 'trail-date' });
@@ -177,7 +178,7 @@ function mount(view: HTMLElement, q: URLSearchParams, data: Awaited<ReturnType<t
     examples,
     el('div', { class: 'trail-tools' }, hint, controls),
     el('div', { class: 'trail-actions' }, back, next),
-    el('div', { class: 'trail-more' }, link, el('details', {}, el('summary', {}, 'How do we know?'), evidence))
+    el('div', { class: 'trail-more' }, link, chrom, el('details', {}, el('summary', {}, 'How do we know?'), evidence))
   );
   put(view, article);
 
@@ -391,6 +392,8 @@ function mount(view: HTMLElement, q: URLSearchParams, data: Awaited<ReturnType<t
       );
     });
     const pairQuery = '?a=human&b=' + id;
+    chrom.href = '#/chromosomes' + pairQuery + '&gene=RPS3';
+    chrom.hidden = step < 2;
     const group = otherModel.row.aligned[site.column]?.group ?? 1;
     link.href =
       step < 2

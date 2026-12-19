@@ -2,6 +2,7 @@ import { chapters, showHome } from './home.ts';
 import { showLife } from './life.ts';
 import { showTrail } from './trail.ts';
 import { showTree } from './tree.ts';
+import { showChromosomes } from './chromosomes.ts';
 import { showCells } from './cells.ts';
 import { relatives } from './life-model.ts';
 import { showVariation } from './variation.ts';
@@ -35,7 +36,7 @@ function setCrumbs(parts: [string, string | null][], includeGenomes = true): voi
     href ? el('a', { href }, text) : el('span', { 'aria-current': 'page' }, text),
   ]));
 }
-function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read' | 'run' | 'change' | 'home' | 'denny' | 'variation' | 'skulls' | 'life' | 'tree' | 'cells' | 'trail' | null): void {
+function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read' | 'run' | 'change' | 'home' | 'denny' | 'variation' | 'skulls' | 'life' | 'tree' | 'cells' | 'trail' | 'chromosomes' | null): void {
   put(source, publicPreview ? [el('a', { href: 'https://github.com/serroba/evogenome' }, 'Public preview'), ' · '] : null,
     publicPreview && m === 'journey' ? 'The cheek cell and its molecules are simplified models. This prototype has not been reviewed by experts.'
     : m
@@ -44,6 +45,7 @@ function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read
     : m === 'kin' ? 'Archaic genomes: MPI-EVA (Prüfer et al. 2014, 2017; Meyer et al. 2012). Living people: 1000 Genomes Project phase 3 (2,504 people) and its strict accessibility mask. Chimpanzee: UCSC alignment of panTro6 to hg19. All compared on GRCh37 by this project; gene positions moved to GRCh38. What each looks-linked letter does: the studies named under it. Split dates are published estimates with wide margins. Prototype: text has not been reviewed by experts.'
     : m === 'read' ? 'Genomes, gene lists and proteins: NCBI RefSeq. The genes were found and published by NCBI; this site reads their letters and checks the proteins. Matched genes: reciprocal best hits between the proteins of two genomes, computed by this project (Smith-Waterman alignment, BLOSUM62). Prototype: text has not been reviewed by experts.'
     : m === 'run' ? 'The letters read here: the human reference genome (NCBI RefSeq, GRCh38) and the Altai Neandertal and Denisovan genomes (MPI-EVA; Pr\u00fcfer et al. 2014, 2017; Meyer et al. 2012), their letters moved onto GRCh38 by this project. Gene positions and pieces: NCBI RefSeq. The genetic code: NCBI translation tables. The protein is worked out in the browser, not stored. Prototype: text has not been reviewed by experts.'
+    : m === 'chromosomes' ? 'Chromosome maps use NCBI and UCSC records. Microscope views show sampled DNA positions in individual cells.'
     : m === 'trail' ? 'The journey compares present-day DNA. The dates are estimates from published studies.'
     : m === 'tree' ? 'This tree follows fourteen living species. Branch lengths are illustrative. Each shared ancestor links to a published estimate.'
     : m === 'cells' ? 'Each model illustrates one example of a cell. Shapes and numbers of cell parts are simplified.'
@@ -214,6 +216,7 @@ async function route(): Promise<void> {
       setCrumbs([], false); setSource(section === 'skulls' ? 'skulls' : 'home'); search.hidden = true;
       leave = showHome(view, q, section === 'skulls');
     }
+    else if (first === 'chromosomes') { setCrumbs([], false); setSource('chromosomes'); search.hidden = true; leave = showChromosomes(view, q); }
     else if (first === 'life') { setCrumbs([], false); setSource('life'); search.hidden = true; leave = showLife(view, q); }
     else if (first === 'trail') { setCrumbs([], false); setSource('trail'); search.hidden = true; leave = showTrail(view, q); }
     else if (first === 'tree') { setCrumbs([], false); setSource('tree'); search.hidden = true; leave = showTree(view, q); }
