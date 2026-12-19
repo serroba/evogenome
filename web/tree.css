@@ -4,16 +4,17 @@
 .tree-discovery .life-ribbon:last-child:hover { background: #175766; }
 .tree-discovery .life-ribbon strong { font-size: clamp(21px, 2.2vw, 28px); }
 .tree-discovery .life-ribbon svg { width: clamp(44px, 5vw, 70px); }
+.tree-chromosomes { display: block; width: fit-content; margin-top: 10px; font-weight: 600; }
 .tree-link { display: inline-block; padding: 6px 12px 11px; font-weight: 600; }
 
-body:is([data-section=tree],[data-section=cells],[data-section=trail]) { background: #061f20; color: #f9f6e9; }
-body:is([data-section=tree],[data-section=cells],[data-section=trail]) .top { background: #082825; border-color: #b5ebd321; }
-body:is([data-section=tree],[data-section=cells],[data-section=trail]) :is(.wordmark svg, footer a, main a) { color: #a5edcf; }
-body:is([data-section=tree],[data-section=cells],[data-section=trail]) #atlas-menu { border-color: #a5edcf55; }
-body:is([data-section=tree],[data-section=cells],[data-section=trail]) .chapters { color: var(--ink); }
-body:is([data-section=tree],[data-section=cells],[data-section=trail]) :focus-visible { outline-color: #ffda83; }
-body:is([data-section=tree],[data-section=cells],[data-section=trail]) main { max-width: none; margin: 0; padding: 0; }
-body:is([data-section=tree],[data-section=cells],[data-section=trail]) footer { color: #b5ceca; border-color: #ffffff26; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail],[data-section=chromosomes]) { background: #061f20; color: #f9f6e9; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail],[data-section=chromosomes]) .top { background: #082825; border-color: #b5ebd321; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail],[data-section=chromosomes]) :is(.wordmark svg, footer a, main a) { color: #a5edcf; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail],[data-section=chromosomes]) #atlas-menu { border-color: #a5edcf55; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail],[data-section=chromosomes]) .chapters { color: var(--ink); }
+body:is([data-section=tree],[data-section=cells],[data-section=trail],[data-section=chromosomes]) :focus-visible { outline-color: #ffda83; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail],[data-section=chromosomes]) main { max-width: none; margin: 0; padding: 0; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail],[data-section=chromosomes]) footer { color: #b5ceca; border-color: #ffffff26; }
 .time-tree {
   --gold: #ffda83;
   --pale: #bbd6ce;

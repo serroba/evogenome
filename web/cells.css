@@ -40,7 +40,7 @@
 .cell-protein { font-weight: 600; padding: 12px 0; }
 .cell-detail { font-size: 15px; color: var(--pale); margin: 0 auto; padding-top: 12px; border-top: 1px solid var(--rule); }
 .cell-scale { font-size: 14px; color: var(--pale); margin: 12px auto 0; text-wrap: balance; }
-.cell-follow { display: flex; gap: 20px; justify-content: center; margin: 18px 0 28px; font-weight: 600; }
+.cell-follow { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; margin: 18px 0 28px; font-weight: 600; }
 .cell-presets { flex-wrap: wrap; }
 .cell-presets h2 { width: 100%; margin-bottom: 6px; }
 .cell-guide, .cell-notes { max-width: 700px; margin: 20px auto; color: var(--pale); text-wrap: pretty; }
@@ -66,7 +66,7 @@
   .cell-explanation, .cell-detail { text-align: left; }
   .cell-observation h2 { font-size: 20px; text-wrap: balance; }
   .cell-follow { gap: 8px; font-size: 14px; }
-  .cell-follow a { width: 50%; text-wrap: balance; }
+  .cell-follow a { padding: 4px; text-wrap: balance; }
 }
 @media (max-width: 365px) {
   .cell-lab select { font-size: 15px; padding: 1px; }

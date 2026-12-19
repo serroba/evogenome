@@ -16,6 +16,7 @@ range requests.
 
 ## Explore the stories
 
+- **Compare chromosomes** at `#/chromosomes` places two of the fourteen species side by side. Pick a gene by its job, compare chromosome lengths on a shared scale or rotate two illustrative coils. The maps use named RefSeq records and 1-based inclusive NCBI Gene spans in `web/src/gene-loci.ts`, including the archived GRCz11 zebrafish locations. Counts refer to reference labels. The pine sample covers chloroplast DNA only. Nuclear maps exclude organelles and combine the two arms of fly chromosomes 2 and 3.
 - **Shared DNA journey** at `#/trail` follows a human and baker’s yeast back to their shared ancestor, then returns to living cells, ribosomes, the uS3 protein and the DNA behind it. Choose **New spelling** to see how a letter can change without changing an amino acid. Switch to mouse or zebrafish at any stop. The comparisons use modern sequences. The dates come from independent studies.
 - **Tree of life** at `#/tree` traces 14 living species in 3D. Drag to rotate or tilt, pinch to zoom and tap two species to see their paths meet. Try `#/tree?a=fireant&b=honeybee`. Choose a fork and follow its older parent or either younger branch. **Travel back** moves a plane through the tree, with each of the 13 forks given equal space. Each fork links to [a published estimate](web/src/tree-model.ts) and range. Branch lengths are illustrative.
 - **One protein we all share** follows the same part of the ribosome in all 14 references. Tap a species to read its uS3 protein one building block at a time, inspect the DNA behind each block and open the NCBI records. **Show all 14** returns to the comparison. The opening example shows eight DNA spellings for the same pair of amino acids.
@@ -57,7 +58,7 @@ everything else, gzip and Zarr included, is written here from the specifications
 ## Running it
 
 To try the local stories, run `npm ci`, `npm run build` and `npm run serve -- --preview`. Open
-[the explorer](http://127.0.0.1:8737/). Preview mode serves the eleven standalone chapters without the genome store.
+[the explorer](http://127.0.0.1:8737/). Preview mode serves the twelve standalone chapters without the genome store.
 Restart the preview after rebuilding. See [Publishing](#publishing) to package the same site.
 
 The full explorer needs data built from public sources (genomes, protein structures, archaic genomes). Downloads are
@@ -174,7 +175,7 @@ binary's SHA-256, and the git commit when built from a checkout). See `rust/evo/
 
 ## Publishing
 
-The public site includes eleven chapters that run without a genome store. The build marks the shared
+The public site includes twelve chapters that run without a genome store. The build marks the shared
 `web/index.html` as a preview, versions the JavaScript directory and includes only the listed media.
 Cloudflare Pages copies `index.html`, `style.css` and `js/` from that branch. The build combines the styles
 and puts modules and media under `js/<commit>/`. CI runs the public preview with exactly these files.

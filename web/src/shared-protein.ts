@@ -1,12 +1,12 @@
 // Match each uS3 protein to the human reference. A shared column is an
 // observation in these examples, not a reconstructed ancestral sequence.
-import { DataError, obj, parse, str } from './check.ts';
+import { DataError, int, obj, parse, str } from './check.ts';
 import { translate } from './genetics.ts';
 import { compareLetters, geneSchema, lifeSchema, type Example, type Triplet } from './life-model.ts';
 import { species, type Species } from './tree-model.ts';
 
-const sample = obj({ common: str, scientific: str, accession: str, url: str, genes: obj({ RPS3: geneSchema }) });
-const extraSchema = obj({ pine: sample, archaeon: sample });
+const sample = obj({ common: str, scientific: str, accession: str, length: int, url: str, genes: obj({ RPS3: geneSchema }) });
+export const extraSchema = obj({ pine: sample, archaeon: sample });
 
 interface AlignedTriplet extends Triplet {
   // One-based group in the side-by-side DNA reader, including insertions.

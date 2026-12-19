@@ -27,6 +27,7 @@ export function showCells(view: HTMLElement, q: URLSearchParams): () => void {
   if (q.get('zoom') === 'ribosome' || q.get('zoom') === 'protein') return showRibosomes(view,q,pair);
   let feature = features.find(f => f === q.get('feature')) ?? 'dna';
   const camera = { yaw: 0, tilt: 0 };
+  const chrom = el('a', {}, 'Compare chromosomes →');
   const title = el('h1'), hint = el('p'), meet = el('a', {}, 'Find their shared ancestor →');
   const zoom = el('a', { class: 'cell-zoom' }, 'Zoom into ribosomes →');
   const tabs = features.map(f => el('button', { type: 'button', 'data-feature': f,
@@ -130,7 +131,7 @@ export function showCells(view: HTMLElement, q: URLSearchParams): () => void {
       el('button', { type: 'button', onclick: reset }, 'Reset view')),
     el('div', { class: 'cell-pair' }, sides.map(s => s.root)),
     el('p', { class: 'cell-scale' }, 'Each model is enlarged separately. Their sizes on screen can’t tell you which cell is bigger.'),
-    el('div', { class: 'cell-follow' }, meet, el('a', { href: '#/cell?path=explore' }, 'Step inside a human cell →')),
+    el('div', { class: 'cell-follow' }, meet, chrom, el('a', { href: '#/cell?path=explore' }, 'Step inside a human cell →')),
     el('div', { class: 'cell-presets' }, el('h2', {}, 'Try another pair'), shortcuts),
     el('p', { class: 'cell-guide' }, 'Animals, plants and fungi are eukaryotes. Their cells typically have a nucleus. Bacteria and archaea are two distinct groups. Both are called prokaryotes because their cells lack a nucleus.'),
     el('details', { class: 'cell-notes' }, el('summary', {}, 'About these models and sources'),
@@ -140,6 +141,7 @@ export function showCells(view: HTMLElement, q: URLSearchParams): () => void {
   function update(save = true): void {
     const params = 'a=' + pair[0] + '&b=' + pair[1];
     if (save) history.replaceState(null, '', '#/cells?' + params + (feature === 'dna' ? '' : '&feature=' + feature));
+    chrom.href = '#/chromosomes?' + params;
     meet.href = '#/tree?' + params;
     zoom.hidden = feature !== 'ribosomes';
     zoom.href = '#/cells?' + params + '&zoom=ribosome';

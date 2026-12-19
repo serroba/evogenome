@@ -60,6 +60,7 @@ export function showTree(view: HTMLElement, q: URLSearchParams): () => void {
   const prev = control('Previous stop', 'M15 5l-7 7 7 7', () => { go(Math.ceil(step) - 1); });
   const next = control('Next stop', 'M9 5l7 7-7 7', () => { go(Math.floor(step) + 1); });
   const play = el('button', { type: 'button', class: 'tree-play', onclick: toggle });
+  const chrom = el('a', { class: 'tree-chromosomes' }, 'Compare chromosomes →');
   const dna = el('a', { class: 'tree-dna', href: '#/life' }, 'Compare DNA →');
   const cells = el('a', { class: 'tree-cells', href: '#/cells' }, el('span', {}, 'Compare '), 'cells →');
   const walk = el('nav', { class: 'tree-walk', 'aria-label': 'Follow a branch' });
@@ -84,7 +85,7 @@ export function showTree(view: HTMLElement, q: URLSearchParams): () => void {
     el('div', { class: 'tree-workspace' },
       el('div', { class: 'tree-left' },
         el('div', { class: 'tree-scene' }, stage, orbit), walk,
-        el('div', { class: 'tree-lesson' }, story, dna)),
+        el('div', { class: 'tree-lesson' }, story, dna, chrom)),
       proteins.root), sources()));
 
   let frame = 0, timer = 0, lastStory = '';
@@ -127,6 +128,7 @@ export function showTree(view: HTMLElement, q: URLSearchParams): () => void {
     const examples = fork && !a ? childrenOf(stop).map(child => descendants(child)[0]) : [];
     const left = a ?? examples[0] ?? 'human';
     const right = b ?? examples[1] ?? (left === 'ecoli' || left === 'archaeon' ? 'human' : 'ecoli');
+    chrom.href = '#/chromosomes?a=' + left + '&b=' + right;
     cells.href = '#/cells?a=' + left + '&b=' + right;
     prompt.textContent = a ? b ? names[a] + ' + ' + names[b] : names[a] + ' · Choose a second species'
       : travelling ? 'Follow the lights back to the next fork.'
