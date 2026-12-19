@@ -68,8 +68,11 @@ test('build: the real preview page builds from the compiled app', { skip: !fs.ex
   const files = build(web, out, 'abcdef1234567');
   assert.deepEqual(fs.readdirSync(out).sort(), ['.nojekyll', '_headers', 'index.html', 'js', 'style.css']);
   const folder = 'js/abcdef123456/';
-  for (const mod of ['app', 'explore', 'dna-clock', 'variation', 'life', 'tree', 'tree-protein', 'cells', 'cell-scene', 'cell-model']) assert.ok(files.includes(folder + mod + '.js'));
-  for (const asset of ['life.json', 'life.svg', 'tree-examples.json']) assert.deepEqual(fs.readFileSync(path.join(out, folder + asset)), fs.readFileSync(path.join(web, asset)));
+  for (const mod of ['app', 'explore', 'dna-clock', 'variation', 'life', 'tree', 'tree-protein', 'cells', 'cell-scene', 'cell-model',
+    'ribosome', 'ribosome-model', 'ribosome-scene']) assert.ok(files.includes(folder + mod + '.js'));
+  for (const asset of ['life.json', 'life.svg', 'tree-examples.json', 'proteins/ribosome.json']) {
+    assert.deepEqual(fs.readFileSync(path.join(out, folder + asset)), fs.readFileSync(path.join(web, asset)));
+  }
   const css = fs.readFileSync(path.join(out, 'style.css'), 'utf8');
   for (const image of ['land.svg', 'cave.svg']) assert.ok(css.includes(folder + image) && files.includes(folder + image));
   assert.ok(files.every((f) => !f.endsWith('.map') && !f.startsWith('data/') && fs.statSync(path.join(out, f)).size <= 5 * 1024 * 1024));

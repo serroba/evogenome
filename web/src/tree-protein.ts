@@ -53,12 +53,16 @@ export function proteinPanel(pick: (id: Species) => void, reset: () => void, sta
   const rows = el('div', { class: 'protein-rows' });
   const fact = el('p', { class: 'protein-fact', 'aria-live': 'polite' });
   const records = el('div'), heading = el('h2'), actions = el('div', { class: 'protein-actions' });
+  const zoom = el('a', { class: 'protein-zoom' }, 'Compare uS3 in 3D →');
   const next = (list: number[]): number => list.find(i => i > (columns.at(-1) ?? 0)) ?? list[0] ?? 179;
   function show(ids: readonly Species[]): void {
     group = ids;
     if (!data) return;
     const library = data;
     const all = group.length === species.length;
+    const first = all ? 'human' : group[0] ?? 'human';
+    const second = all ? 'ecoli' : group[1] ?? (first === 'human' ? 'ecoli' : 'human');
+    zoom.href = '#/cells?a=' + first + '&b=' + second + '&zoom=protein';
     put(heading, all ? 'One protein we all share' : group.length === 1 ? names[group[0] ?? 'human'] + ' · uS3' : 'One protein across this fork');
     const strings = new Set<string>();
     const words = new Set<string>();
@@ -104,7 +108,7 @@ export function proteinPanel(pick: (id: Species) => void, reset: () => void, sta
     if (!alive) return;
     data = sharedProtein(life, extra);
     put(root, heading, el('p', {}, 'Cells use tiny machines called ribosomes to build proteins. All 12 species carry DNA for a part called uS3.'),
-      fact, actions,
+      fact, actions, zoom,
       el('div', { class: 'protein-head' }, el('span', {}, 'Species'), el('span', {}, 'DNA'), el('span', {}, 'Protein')),
       rows, records,
       el('details', { class: 'protein-method' }, el('summary', {}, 'How were these letters matched?'),
