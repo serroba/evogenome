@@ -52,13 +52,14 @@ export function showTree(view, q) {
     const prev = control('Previous stop', 'M15 5l-7 7 7 7', () => { go(Math.ceil(step) - 1); });
     const next = control('Next stop', 'M9 5l7 7-7 7', () => { go(Math.floor(step) + 1); });
     const play = el('button', { type: 'button', class: 'tree-play', onclick: toggle });
+    const chrom = el('a', { class: 'tree-chromosomes' }, 'Compare chromosomes →');
     const dna = el('a', { class: 'tree-dna', href: '#/life' }, 'Compare DNA →');
     const cells = el('a', { class: 'tree-cells', href: '#/cells' }, el('span', {}, 'Compare '), 'cells →');
     const walk = el('nav', { class: 'tree-walk', 'aria-label': 'Follow a branch' });
     const proteins = proteinPanel(id => { follow(id); }, () => { go(0); }, q.get('view') === 'protein');
     const orbit = el('div', { class: 'tree-orbit' }, el('span', {}, 'Drag to turn or tilt'), control('Rotate left', 'M4 11a8 8 0 1 1 3 7M4 5v6h6', () => { turn(-1); }), control('Reset view', 'M12 3v4m0 10v4M3 12h4m10 0h4M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0', resetView), control('Rotate right', 'M20 11a8 8 0 1 0-3 7M20 5v6h-6', () => { turn(1); }), control('Zoom out', 'M5 12h14', () => { zoom(1 / 1.18); }), control('Zoom in', 'M5 12h14M12 5v14', () => { zoom(1.18); }));
     const rail = el('div', { class: 'tree-rail' }, el('div', { class: 'tree-track' }, el('div', { class: 'tree-marks', 'aria-hidden': 'true' }, Array.from({ length: forks.length + 1 }, () => el('i'))), range), el('div', { class: 'tree-scale' }, el('span', {}, 'Today'), el('span', {}, '4.2 billion years ago')));
-    put(view, el('article', { class: 'time-tree' }, el('header', {}, el('h1', {}, 'Tree of life'), el('div', { class: 'tree-links' }, el('button', { class: 'tree-jump', type: 'button', onclick: () => { proteins.root.scrollIntoView(); } }, 'Protein ↓'), cells), el('div', { class: 'tree-prompt' }, prompt, clear)), el('div', { class: 'tree-console' }, el('div', { class: 'tree-readout' }, date, count), el('div', { class: 'tree-transport' }, prev, play, next), rail), el('div', { class: 'tree-workspace' }, el('div', { class: 'tree-left' }, el('div', { class: 'tree-scene' }, stage, orbit), walk, el('div', { class: 'tree-lesson' }, story, dna)), proteins.root), sources()));
+    put(view, el('article', { class: 'time-tree' }, el('header', {}, el('h1', {}, 'Tree of life'), el('div', { class: 'tree-links' }, el('button', { class: 'tree-jump', type: 'button', onclick: () => { proteins.root.scrollIntoView(); } }, 'Protein ↓'), cells), el('div', { class: 'tree-prompt' }, prompt, clear)), el('div', { class: 'tree-console' }, el('div', { class: 'tree-readout' }, date, count), el('div', { class: 'tree-transport' }, prev, play, next), rail), el('div', { class: 'tree-workspace' }, el('div', { class: 'tree-left' }, el('div', { class: 'tree-scene' }, stage, orbit), walk, el('div', { class: 'tree-lesson' }, story, dna, chrom)), proteins.root), sources()));
     let frame = 0, timer = 0, lastStory = '';
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     function draw() { drawTree(canvas, { camera, step, picked, target: pair(), tips, nodes }); }
@@ -105,6 +106,7 @@ export function showTree(view, q) {
         const examples = fork && !a ? childrenOf(stop).map(child => descendants(child)[0]) : [];
         const left = a ?? examples[0] ?? 'human';
         const right = b ?? examples[1] ?? (left === 'ecoli' || left === 'archaeon' ? 'human' : 'ecoli');
+        chrom.href = '#/chromosomes?a=' + left + '&b=' + right;
         cells.href = '#/cells?a=' + left + '&b=' + right;
         prompt.textContent = a ? b ? names[a] + ' + ' + names[b] : names[a] + ' · Choose a second species'
             : travelling ? 'Follow the lights back to the next fork.'

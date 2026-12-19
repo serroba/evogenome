@@ -8,6 +8,7 @@ export const chapters = [
     { route: 'trail', title: 'Shared DNA journey', prompt: 'Follow a human and a fungus to their common ancestor and into a gene.' },
     { route: 'tree', title: 'Tree of life', prompt: 'Travel back through the shared history of fourteen species in 3D.' },
     { route: 'cells', title: 'Compare cells', prompt: 'Where do fourteen species keep their DNA?' },
+    { route: 'chromosomes', title: 'Compare chromosomes', prompt: 'Where does the same gene sit in different species?' },
     { route: 'life', title: 'Compare species', prompt: 'See where eleven species meet us on the family tree.' },
     { route: 'change', title: 'How DNA changes', prompt: 'Follow DNA from parents to children.' },
     { route: 'variation', title: 'Genetic drift', prompt: 'Watch a DNA variant spread or disappear by chance.' },

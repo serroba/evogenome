@@ -2,6 +2,7 @@ import { chapters, showHome } from "./home.js";
 import { showLife } from "./life.js";
 import { showTrail } from "./trail.js";
 import { showTree } from "./tree.js";
+import { showChromosomes } from "./chromosomes.js";
 import { showCells } from "./cells.js";
 import { relatives } from "./life-model.js";
 import { showVariation } from "./variation.js";
@@ -40,18 +41,19 @@ function setSource(m) {
                 : m === 'kin' ? 'Archaic genomes: MPI-EVA (Prüfer et al. 2014, 2017; Meyer et al. 2012). Living people: 1000 Genomes Project phase 3 (2,504 people) and its strict accessibility mask. Chimpanzee: UCSC alignment of panTro6 to hg19. All compared on GRCh37 by this project; gene positions moved to GRCh38. What each looks-linked letter does: the studies named under it. Split dates are published estimates with wide margins. Prototype: text has not been reviewed by experts.'
                     : m === 'read' ? 'Genomes, gene lists and proteins: NCBI RefSeq. The genes were found and published by NCBI; this site reads their letters and checks the proteins. Matched genes: reciprocal best hits between the proteins of two genomes, computed by this project (Smith-Waterman alignment, BLOSUM62). Prototype: text has not been reviewed by experts.'
                         : m === 'run' ? 'The letters read here: the human reference genome (NCBI RefSeq, GRCh38) and the Altai Neandertal and Denisovan genomes (MPI-EVA; Pr\u00fcfer et al. 2014, 2017; Meyer et al. 2012), their letters moved onto GRCh38 by this project. Gene positions and pieces: NCBI RefSeq. The genetic code: NCBI translation tables. The protein is worked out in the browser, not stored. Prototype: text has not been reviewed by experts.'
-                            : m === 'trail' ? 'The journey compares present-day DNA. The dates are estimates from published studies.'
-                                : m === 'tree' ? 'This tree follows fourteen living species. Branch lengths are illustrative. Each shared ancestor links to a published estimate.'
-                                    : m === 'cells' ? 'Each model illustrates one example of a cell. Shapes and numbers of cell parts are simplified.'
-                                        : m === 'change' ? 'Letters and counts are labeled as measured or illustrative. Family diagrams are sketches, and the inherited pieces are simulated. Each step explains the evidence.'
-                                            : m === 'compare' ? 'Genomes and gene annotations: NCBI RefSeq. Matched genes: reciprocal best hits between the proteins of the two genomes, computed by this project (Smith-Waterman alignment, BLOSUM62). Cells are simplified models; sizes are typical textbook values. Prototype: text and models have not been reviewed by experts.'
-                                                : m === 'life' ? 'DNA from NCBI RefSeq. The comparison uses three matched genes per species. Published dates and their sources are shown above.'
-                                                    : m === 'home' ? 'Evogenome explores how genomes evolve over time. The clock is a teaching simulation. Its assumptions and sources are above.'
-                                                        : m === 'variation' ? 'A simulation of chance in inheritance. Real populations can also change through mutation, migration and natural selection.'
-                                                            : m === 'skulls' ? 'The 3D skulls are scans of fossil casts. Shape alone cannot tell us when two groups separated.'
-                                                                : m === 'denny' ? 'The bone sketches and cave landscape are illustrations. The studies linked in this story explain what scientists learned from the finds.'
-                                                                    : m ? `Data: ${m.source}, ${m.scientific}, assembly ${m.assembly} (${m.accession}). Prototype: text and examples have not been reviewed by experts.`
-                                                                        : 'Data: NCBI RefSeq reference genomes. Prototype: text and examples have not been reviewed by experts.');
+                            : m === 'chromosomes' ? 'Chromosome maps use NCBI and UCSC records. Microscope views show sampled DNA positions in individual cells.'
+                                : m === 'trail' ? 'The journey compares present-day DNA. The dates are estimates from published studies.'
+                                    : m === 'tree' ? 'This tree follows fourteen living species. Branch lengths are illustrative. Each shared ancestor links to a published estimate.'
+                                        : m === 'cells' ? 'Each model illustrates one example of a cell. Shapes and numbers of cell parts are simplified.'
+                                            : m === 'change' ? 'Letters and counts are labeled as measured or illustrative. Family diagrams are sketches, and the inherited pieces are simulated. Each step explains the evidence.'
+                                                : m === 'compare' ? 'Genomes and gene annotations: NCBI RefSeq. Matched genes: reciprocal best hits between the proteins of the two genomes, computed by this project (Smith-Waterman alignment, BLOSUM62). Cells are simplified models; sizes are typical textbook values. Prototype: text and models have not been reviewed by experts.'
+                                                    : m === 'life' ? 'DNA from NCBI RefSeq. The comparison uses three matched genes per species. Published dates and their sources are shown above.'
+                                                        : m === 'home' ? 'Evogenome explores how genomes evolve over time. The clock is a teaching simulation. Its assumptions and sources are above.'
+                                                            : m === 'variation' ? 'A simulation of chance in inheritance. Real populations can also change through mutation, migration and natural selection.'
+                                                                : m === 'skulls' ? 'The 3D skulls are scans of fossil casts. Shape alone cannot tell us when two groups separated.'
+                                                                    : m === 'denny' ? 'The bone sketches and cave landscape are illustrations. The studies linked in this story explain what scientists learned from the finds.'
+                                                                        : m ? `Data: ${m.source}, ${m.scientific}, assembly ${m.assembly} (${m.accession}). Prototype: text and examples have not been reviewed by experts.`
+                                                                            : 'Data: NCBI RefSeq reference genomes. Prototype: text and examples have not been reviewed by experts.');
 }
 // ---------- organisms ----------
 async function showOrganisms() {
@@ -201,6 +203,12 @@ async function route() {
             setSource(section === 'skulls' ? 'skulls' : 'home');
             search.hidden = true;
             leave = showHome(view, q, section === 'skulls');
+        }
+        else if (first === 'chromosomes') {
+            setCrumbs([], false);
+            setSource('chromosomes');
+            search.hidden = true;
+            leave = showChromosomes(view, q);
         }
         else if (first === 'life') {
             setCrumbs([], false);

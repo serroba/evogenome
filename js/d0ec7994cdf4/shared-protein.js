@@ -1,11 +1,11 @@
 // Match each uS3 protein to the human reference. A shared column is an
 // observation in these examples, not a reconstructed ancestral sequence.
-import { DataError, obj, parse, str } from "./check.js";
+import { DataError, int, obj, parse, str } from "./check.js";
 import { translate } from "./genetics.js";
 import { compareLetters, geneSchema, lifeSchema } from "./life-model.js";
 import { species } from "./tree-model.js";
-const sample = obj({ common: str, scientific: str, accession: str, url: str, genes: obj({ RPS3: geneSchema }) });
-const extraSchema = obj({ pine: sample, archaeon: sample });
+const sample = obj({ common: str, scientific: str, accession: str, length: int, url: str, genes: obj({ RPS3: geneSchema }) });
+export const extraSchema = obj({ pine: sample, archaeon: sample });
 export function sharedProtein(life, extra) {
     const library = parse(lifeSchema, life, 'life.json');
     const more = parse(extraSchema, extra, 'tree-examples.json');
