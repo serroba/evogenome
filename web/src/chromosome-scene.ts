@@ -1,5 +1,5 @@
-// A schematic fibre follows a straight or circular reference axis. Only the
-// length along the axis and the gene position are data. The coils are illustrative.
+// A rotatable reference map. Distance along the axis represents DNA letters.
+import { stainOpacity, type Chromosome } from './chromosome-model.ts';
 export interface Pose {
   yaw: number;
   tilt: number;
@@ -11,12 +11,10 @@ interface Point {
   z: number;
 }
 
-// Keep the three small textures between frames while dragging.
-const textures = new Map<string, HTMLCanvasElement>();
-
 export function drawChromosome(
   canvas: HTMLCanvasElement,
   pose: Pose,
+  chr: Chromosome,
   size: number,
   circular: boolean,
   fraction: number | undefined,
@@ -46,58 +44,76 @@ export function drawChromosome(
     const v = y * cb - z * sb;
     return { x: w / 2 + u * 0.965 + v * 0.262, y: h / 2 + v * 0.965 - u * 0.262, z: z * cb + y * sb };
   }
-  const ink = second ? ['#d9eeff', '#70b8fa', '#30659c', '#143454'] : ['#cfffee', '#69e5c0', '#258c81', '#0a474d'];
-  // Pre-shaded beads are sorted by depth, including the gold band around the
-  // gene. The pointer stays visible even when that side turns away.
-  const beads: { p: Point; r: number; gold: boolean }[] = [];
-  const turns = circular ? 52 : 17;
-  const n = turns * 18;
-  for (let i = 0; i <= n; i++) {
-    const t = i / n,
-      angle = t * turns * 2 * Math.PI;
-    const r = radius * (0.67 + 0.055 * Math.cos(3 * angle));
-    beads.push({ p: project(t, r * Math.sin(angle), r * Math.cos(angle)), r: radius * 0.41, gold: false });
-    beads.push({ p: project(t, 0, 0), r: radius * 0.67, gold: false });
+  const centre = chr.track?.centromere;
+  const waist = centre ? (centre[0] + centre[1]) / 2 / chr.length : undefined;
+  // Sections land exactly at band edges. The notch and gold pointer are
+  // symbols centred at the annotated positions, with enlarged widths.
+  const n = circular ? 112 : 80;
+  const stops = new Set(Array.from({ length: n + 1 }, (_, i) => i / n));
+  const bands = chr.track?.bands ?? [];
+  for (const [end] of bands) stops.add(end / chr.length);
+  if (waist !== undefined) stops.add(waist);
+  if (fraction !== undefined) {
+    stops.add(Math.max(0, fraction - 0.007));
+    stops.add(Math.min(1, fraction + 0.007));
   }
-  if (fraction !== undefined)
-    for (let i = 0; i < 48; i++) {
-      const a = (i * Math.PI) / 24;
-      beads.push({
-        p: project(fraction, radius * 1.17 * Math.cos(a), radius * 1.17 * Math.sin(a)),
-        r: radius * 0.19,
-        gold: true,
-      });
-    }
-  function sprite(colours: string[]): HTMLCanvasElement {
-    const key = colours.join('');
-    const cached = textures.get(key);
-    if (cached) return cached;
-    const texture = document.createElement('canvas');
-    texture.width = texture.height = 80;
-    const pen = texture.getContext('2d');
-    if (!pen) return texture;
-    const fill = pen.createRadialGradient(28, 22, 2, 40, 40, 40);
-    colours.forEach((colour, i) => {
-      fill.addColorStop(i / 3, colour);
+  // Project the surface first, then draw the visible faces back to front.
+  const points = Array.from(stops).sort((a, b) => a - b);
+  const faces: { quad: Point[]; z: number; colour: string }[] = [];
+  const sides = 28;
+  let previous: Point[] = [];
+  let prev = 0;
+  const colour = second ? [126, 193, 255] : [104, 234, 193];
+  for (const t of points) {
+    const tip = circular ? 1 : Math.sqrt(1 - Math.max(0, 1 - (Math.min(t, 1 - t) * length) / radius) ** 2);
+    const pinch = waist === undefined ? 1 : 1 - 0.53 * Math.exp(-(((t - waist) / 0.025) ** 2));
+    const r = radius * tip * pinch;
+    const ring = Array.from({ length: sides }, (_, i) => {
+      const angle = (i * 2 * Math.PI) / sides;
+      return project(t, r * Math.cos(angle), (circular ? -1 : 1) * r * Math.sin(angle));
     });
-    pen.fillStyle = fill;
-    pen.beginPath();
-    pen.arc(40, 40, 40, 0, 2 * Math.PI);
-    pen.fill();
-    textures.set(key, texture);
-    return texture;
-  }
-  const normal = sprite(ink),
-    gold = sprite(['#fffade', '#ffdc79', '#e19a38', '#a46a15']);
-  if (length >= 1)
-    for (const { p, r, gold: mark } of beads.sort((a, b) => a.p.z - b.p.z)) {
-      c.globalAlpha = mark ? 1 : 0.78 + 0.22 * Math.tanh(p.z / (radius * 2));
-      c.drawImage(mark ? gold : normal, p.x - r, p.y - r, r * 2, r * 2);
+    const mid = (t + prev) / 2;
+    const stain = bands.find(([end]) => mid * chr.length < end)?.[2] ?? '';
+    const gold = fraction !== undefined && Math.abs(mid - fraction) < 0.007;
+    const pigment = gold ? [255, 197, 63] : colour;
+    const shade = gold ? 1 : 1 - stainOpacity(stain);
+    for (let i = 0; i < sides; i++) {
+      const next = (i + 1) % sides;
+      const a = previous[i],
+        b = ring[i],
+        d = previous[next],
+        e = ring[next];
+      if (!a || !b || !d || !e) continue;
+      const ux = e.x - a.x,
+        uy = e.y - a.y,
+        uz = e.z - a.z;
+      const vx = d.x - b.x,
+        vy = d.y - b.y,
+        vz = d.z - b.z;
+      const nx = uy * vz - uz * vy,
+        ny = uz * vx - ux * vz,
+        nz = ux * vy - uy * vx;
+      if (nz >= 0) continue;
+      const light = Math.max(0, (nx * 0.18 + ny * 0.57 - nz * 0.8) / Math.hypot(nx, ny, nz));
+      const rgb = pigment.map(v => Math.min(255, Math.round(v * (0.27 + 0.76 * light) * shade + 52 * light ** 14)));
+      faces.push({ quad: [a, b, e, d], z: (a.z + b.z + d.z + e.z) / 4, colour: 'rgb(' + rgb.join(',') + ')' });
     }
-  c.globalAlpha = 1;
+    previous = ring;
+    prev = t;
+  }
+  c.lineJoin = 'round';
+  c.lineWidth = 0.65;
+  for (const face of faces.sort((a, b) => a.z - b.z)) {
+    c.beginPath();
+    for (const p of face.quad) c.lineTo(p.x, p.y);
+    c.closePath();
+    c.strokeStyle = c.fillStyle = face.colour;
+    c.fill();
+    c.stroke();
+  }
   if (length < 4) {
     // A fine guide shows where the record lies, without enlarging its length.
-    c.fillStyle = ink[1] ?? '#fff';
+    c.fillStyle = second ? '#70b8fa' : '#69e5c0';
     c.fillRect(w / 2 - 0.5, h / 2 - 3, 1, 6);
     c.font = '14px system-ui,sans-serif';
     c.textAlign = 'center';

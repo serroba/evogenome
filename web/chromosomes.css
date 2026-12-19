@@ -122,3 +122,21 @@ body[data-section=chromosomes] main .chr-address a { color:var(--gold); }
   .chr-lab.detail .chr-side { padding-block:6px; }
   .chr-lab.detail .chr-summary { margin-bottom:0; }
 }
+.chr-bar > span, .chr-bar > em { display:block; position:absolute; left:0; width:100%; background:#021619; pointer-events:none; }
+.chr-bar > em { height:2px; transform:translateY(-50%); background:#fff; box-shadow:0 1px 1px #04171999,0 -1px 1px #04171999; }
+.chr-grid .tiny :is(span,em) { display:none; }
+.chr-landmark { color:var(--muted); font-size:14px; margin-top:3px; }
+.chr-microscope { font-weight:600; padding:9px 12px; }
+.chr-scope .chr-toolbar { margin-top:20px; }
+.chr-scope .chr-display { height:clamp(300px,43vh,416px); }
+.chr-scope .chr-summary { margin-bottom:0; }
+.chr-scope .chr-side p { font-size:15px; color:var(--muted); margin-top:10px; }
+.chr-scope .chr-side strong { color:var(--accent); }
+.chr-scope .chr-side { background:radial-gradient(ellipse at center,var(--glow),transparent 75%),#020f12; }
+@media(max-width:810px) {
+  .chr-toolbar { flex-wrap:wrap; }
+  .chr-microscope { order:3; width:100%; padding:0; font-size:15px; }
+  .chr-scope .chr-display { height:280px; }
+  .chr-scope .chr-side { padding-inline:7px; }
+  .chr-scope .chr-species select { font-size:16px; padding-inline:10px; }
+}

@@ -1210,6 +1210,31 @@ test('the packaged public preview works under a subpath with only the files Clou
       assert.equal(await shows(/172×/), false);
       await page.run('document.querySelector(".chr-conclusion button").click()');
       assert.ok(await shows(/172×/));
+      assert.ok(await shows(/Gene near band q13.4/));
+      const mapHash = await page.run('location.hash');
+      await page.run('document.querySelector(".chr-microscope").click()');
+      await waitForElement('.chr-scope');
+      assert.equal(await page.run('document.documentElement.scrollWidth'),320);
+      assert.deepEqual(await page.run(chromosomeChoices), ['11','7']);
+      assert.equal(await page.run('document.querySelectorAll(".chr-pin").length'),0);
+      assert.equal(await page.run('document.querySelectorAll(".chr-species select option").length'),12);
+      assert.deepEqual(await page.run(`(() => {
+        const views = [...document.querySelectorAll('.chr-side canvas')];
+        const snapshots = views.map(canvas => canvas.toDataURL());
+        views[0].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}));
+        return views.map((canvas,i) => canvas.toDataURL() !== snapshots[i]);
+      })()`), [true,true]);
+      await page.run(`(() => {
+        const cell = document.querySelectorAll('.chr-species select')[1];
+        cell.value='human2'; cell.dispatchEvent(new Event('change'));
+        document.querySelector('.chr-switch button:last-child').click();
+      })()`);
+      assert.deepEqual(await page.run(chromosomeChoices), ['11','11']);
+      assert.ok(await shows(/80 spots on chromosome/));
+      assert.equal(await page.run('location.hash.includes("isolate=1")'),true);
+      await page.run('document.querySelector(".chr-toolbar a").click()');
+      await waitForElement('.chr-grid button');
+      assert.equal(await page.run('location.hash'),mapHash);
       await page.run(`document.querySelector('.chr-follow a[href^="#/life"]').click()`);
       await waitForElement('.life-note');
       assert.equal(await page.run('location.hash'), '#/life?species=yeast&gene=RPS3');

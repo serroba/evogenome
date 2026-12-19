@@ -1,4 +1,6 @@
 import {
+  bandAt,
+  stainOpacity,
   chromosomeName,
   chromosomeReferences,
   locationURL,
@@ -9,6 +11,7 @@ import {
   type References,
 } from './chromosome-model.ts';
 import { drawChromosome, type Pose } from './chromosome-scene.ts';
+import { showMicroscopy } from './microscopy.ts';
 import { portrait } from './life.ts';
 import { type Family } from './life-model.ts';
 import { gestures } from './ribosome.ts';
@@ -40,9 +43,17 @@ export function showChromosomes(view: HTMLElement, q: URLSearchParams): () => vo
     if (!response.ok) throw new Error('Missing reference');
     return response.json();
   }
-  void Promise.all([read('life.json'), read('tree-examples.json')])
-    .then(([life, extra]) => {
-      if (!abort.signal.aborted) dispose = mount(view, q, chromosomeReferences(life, extra));
+  const scope = q.get('scope') === '1';
+  void Promise.all([
+    read('life.json'),
+    read('tree-examples.json'),
+    read('chromosome-maps.json'),
+    scope ? read('chromosome-cells.json') : null,
+  ])
+    .then(([life, extra, maps, images]) => {
+      if (abort.signal.aborted) return;
+      const refs = chromosomeReferences(life, extra, maps);
+      dispose = scope ? showMicroscopy(view, q, refs, images) : mount(view, q, refs);
     })
     .catch(() => {
       if (!abort.signal.aborted)
@@ -86,6 +97,26 @@ function notes(g: Genome, selected: Chromosome): HTMLElement {
         p.acc.split('+').map(acc => el('a', { href: ncbi + 'nuccore/' + acc }, acc + ' ↗ '))
       )
     ),
+    selected.track
+      ? el(
+          'p',
+          {},
+          g.id === 'yeast'
+            ? el(
+                'a',
+                { href: 'https://hgdownload.soe.ucsc.edu/goldenPath/sacCer3/database/sgdOther.txt.gz' },
+                'SGD centromeres via UCSC ↗'
+              )
+            : el(
+                'a',
+                { href: 'https://genome.ucsc.edu/cgi-bin/hgTrackUi?g=cytoBand&db=' + (g.id === 'human' ? 'hg38' : 'mm39') },
+                'UCSC chromosome bands ↗'
+              ),
+          g.id === 'mouse' && selected.track.centromere
+            ? el('a', { href: 'https://genome.ucsc.edu/cgi-bin/hgTrackUi?g=gap&db=mm39' }, ' · Centromere gaps ↗')
+            : null
+        )
+      : null,
     g.id === 'fly'
       ? el(
           'p',
@@ -172,7 +203,7 @@ function mount(view: HTMLElement, q: URLSearchParams, refs: References): () => v
     detail = false;
     update();
   });
-  const zoomIn = button('3D close-up', () => {
+  const zoomIn = button('3D map', () => {
     detail = true;
     reset();
     update();
@@ -205,6 +236,7 @@ function mount(view: HTMLElement, q: URLSearchParams, refs: References): () => v
       'Zoom in'
     )
   );
+  const scopeLink = el('a', { class: 'chr-microscope' }, 'Human & mouse microscopy →');
   const pairView = el('div', { class: 'chr-pair' });
   const panels = sides.map(i => {
     const art = el('span'),
@@ -237,6 +269,7 @@ function mount(view: HTMLElement, q: URLSearchParams, refs: References): () => v
     choice.onchange = () => {
       pick(i, choice.selectedIndex);
     };
+    const landmark = el('div', { class: 'chr-landmark' });
     const length = el('strong'),
       address = el('div', { class: 'chr-address' });
     const prev = button(
@@ -262,10 +295,11 @@ function mount(view: HTMLElement, q: URLSearchParams, refs: References): () => v
       facts,
       el('div', { class: 'chr-choice' }, prev, choice, next),
       length,
+      landmark,
       address
     );
     pairView.append(root);
-    return { select, art, summary, grid, choice, canvas, pin, facts, length, address, prev, next };
+    return { select, art, summary, grid, choice, canvas, pin, facts, length, landmark, address, prev, next };
   });
   const story = el('div', { class: 'chr-story' });
   const page = el(
@@ -277,6 +311,7 @@ function mount(view: HTMLElement, q: URLSearchParams, refs: References): () => v
       'div',
       { class: 'chr-toolbar' },
       el('div', { class: 'chr-switch', role: 'group', 'aria-label': 'View' }, all, zoomIn),
+      scopeLink,
       el('div', { class: 'chr-switch', role: 'group', 'aria-label': 'Length scale' }, fit, same)
     ),
     caption,
@@ -302,7 +337,12 @@ function mount(view: HTMLElement, q: URLSearchParams, refs: References): () => v
       el(
         'p',
         {},
-        'The gold pin marks the middle of the whole gene, including any intervening DNA. The coordinates start at 1 on the named record. The DNA reader counts only the letters that code for the protein. The 3D coils illustrate packing and do not show measured shapes.'
+        'The gold pin marks the middle of the whole gene, including any intervening DNA. The coordinates start at 1 on the named record. The DNA reader counts only the letters that code for the protein. The 3D maps show the order of DNA along a reference. Width and marker sizes are illustrative. See microscopy for actual measurements inside cells.'
+      ),
+      el(
+        'p',
+        {},
+        'Shaded stripes show approximate bands seen when chromosomes are stained. A white mark on the overview and a narrow waist on the 3D map show a centromere, where the cell attaches machinery to separate chromosome copies. The human positions use band estimates and the mouse ones use gaps in the reference. Yeast positions come from annotated DNA. We leave unrecorded landmarks blank.'
       ),
       source
     )
@@ -360,6 +400,7 @@ function mount(view: HTMLElement, q: URLSearchParams, refs: References): () => v
       const point = drawChromosome(
         panel.canvas,
         pose,
+        selected[i],
         selected[i].length / limits[i],
         !shared && genome(i).kind !== 'nuclear',
         genes[i].chromosome === selected[i] ? genes[i].fraction : undefined,
@@ -423,6 +464,25 @@ function mount(view: HTMLElement, q: URLSearchParams, refs: References): () => v
       const bar = el('span', { class: 'chr-bar' });
       bar.style.height = String((100 * c.length) / limit) + '%';
       bar.classList.toggle('tiny', c.length / limit < 0.01);
+      if (c.track) {
+        let start = 0;
+        for (const [end, , stain] of c.track.bands) {
+          const alpha = stainOpacity(stain);
+          if (alpha > 0) {
+            const stripe = el('span');
+            stripe.style.top = String((100 * start) / c.length) + '%';
+            stripe.style.height = String((100 * (end - start)) / c.length) + '%';
+            stripe.style.opacity = String(alpha);
+            bar.append(stripe);
+          }
+          start = end;
+        }
+        if (c.track.centromere) {
+          const mark = el('em');
+          mark.style.top = String((50 * (c.track.centromere[0] + c.track.centromere[1])) / c.length) + '%';
+          bar.append(mark);
+        }
+      }
       if (host) {
         const pin = el('i');
         pin.style.top = String(address.fraction * 100) + '%';
@@ -453,6 +513,19 @@ function mount(view: HTMLElement, q: URLSearchParams, refs: References): () => v
     );
     panel.canvas.setAttribute('aria-label', title(g, chosen) + '. Arrows turn both models. Plus and minus zoom. Home resets.');
     panel.length.textContent = fmt(chosen.length) + ' letters';
+    const band = here ? bandAt(chosen, address.fraction) : undefined;
+    const centre = chosen.track?.centromere;
+    const position = centre ? Math.round((50 * (centre[0] + centre[1])) / chosen.length) : undefined;
+    const centromere = position !== undefined ? 'Centromere about ' + String(position) + '% along' : '';
+    panel.landmark.textContent =
+      [band ? 'Gene near band ' + band : '', centromere].filter(Boolean).join(' · ') ||
+      (g.kind === 'nuclear'
+        ? (chosen.track?.bands.length ?? 0) > 0
+          ? 'Approximate staining bands'
+          : 'Length map · no band data'
+        : g.kind === 'chloroplast'
+          ? 'Circular chloroplast reference'
+          : 'Circular reference');
     put(
       panel.address,
       here
@@ -485,12 +558,12 @@ function mount(view: HTMLElement, q: URLSearchParams, refs: References): () => v
         ? ' Tap a gold tag to explore the gene.'
         : ' Use “Find the gene” to return to the marked chromosomes.';
       caption.textContent = shared
-        ? 'Both models use one length scale.' + (special ? ' Circular DNA is drawn straight.' : '')
-        : 'Each coil is enlarged separately.' + tip;
+        ? 'Both maps use the same DNA length scale.' + (special ? ' Circular DNA is drawn straight.' : '')
+        : 'The maps show DNA order. Each is enlarged separately.' + tip;
     } else {
       const tiny = sides.some(i => genome(i).chromosomes.some(c => c.length / limits[i] < 0.01));
       const ruler = shared ? 'Both maps use one scale.' : 'Each map fits its longest chromosome.';
-      const tip = tiny ? ' A thin line marks a chromosome shorter than one pixel.' : ' Tap a gold bar for a 3D close-up.';
+      const tip = tiny ? ' A thin line marks a chromosome shorter than one pixel.' : ' Tap a gold bar for its 3D map.';
       caption.textContent = ruler + tip + (special ? ' Circular records are shown straight.' : '');
     }
     for (const i of sides) describeSide(i, limits[i]);
@@ -538,13 +611,13 @@ function mount(view: HTMLElement, q: URLSearchParams, refs: References): () => v
           el('a', { href: '#/chromosomes?a=human&b=bonobo&gene=' + family }, 'Why do bonobos have one more pair? →')
         )
       );
-    if (save) {
-      params.set('gene', family);
-      for (const i of sides) if (selected[i] !== genes[i].chromosome) params.set(i === 0 ? 'left' : 'right', selected[i].name);
-      if (shared) params.set('scale', 'same');
-      if (detail) params.set('view', '3d');
-      history.replaceState(null, '', '#/chromosomes?' + params.toString());
-    }
+    const target = new URLSearchParams(params);
+    target.set('gene', family);
+    for (const i of sides) if (selected[i] !== genes[i].chromosome) target.set(i === 0 ? 'left' : 'right', selected[i].name);
+    if (shared) target.set('scale', 'same');
+    if (detail) target.set('view', '3d');
+    scopeLink.href = '#/chromosomes?' + target.toString() + '&scope=1';
+    if (save) history.replaceState(null, '', '#/chromosomes?' + target.toString());
   }
   chooseGenes(true);
   update(false);
