@@ -9,22 +9,25 @@ const sides = [0, 1];
 const pairQuery = (pair) => 'a=' + pair[0] + '&b=' + pair[1];
 const backLink = (pair) => '#/cells?' + pairQuery(pair) + '&feature=ribosomes';
 const control = (text, action, label = text) => el('button', { type: 'button', onclick: action, 'aria-label': label }, text);
-export function showRibosomes(view, q, pair) {
-    const abort = new AbortController();
-    let dispose;
-    window.scrollTo(0, 0);
-    put(view, el('p', { class: 'ribo-loading', role: 'status' }, 'Opening both ribosomes…'));
+export async function loadRibosomes(abort) {
     async function read(file) {
         const response = await fetch(asset(file), { signal: abort.signal });
         if (!response.ok)
             throw new Error('Missing reference');
         return response.json();
     }
-    void Promise.all([read('life.json'), read('tree-examples.json'), read('proteins/ribosome.json')]).then(([life, extra, raw]) => {
-        if (abort.signal.aborted)
-            return;
-        const data = sharedProtein(life, extra);
-        dispose = mount(view, q, pair, readModels(raw, data), data.shared);
+    const [life, extra, raw] = await Promise.all([read('life.json'), read('tree-examples.json'), read('proteins/ribosome.json')]);
+    const data = sharedProtein(life, extra);
+    return { models: readModels(raw, data), shared: data.shared };
+}
+export function showRibosomes(view, q, pair) {
+    const abort = new AbortController();
+    let dispose;
+    window.scrollTo(0, 0);
+    put(view, el('p', { class: 'ribo-loading', role: 'status' }, 'Opening both ribosomes…'));
+    void loadRibosomes(abort).then(({ models, shared }) => {
+        if (!abort.signal.aborted)
+            dispose = mount(view, q, pair, models, shared);
     }).catch(() => {
         if (!abort.signal.aborted)
             put(view, el('p', { class: 'ribo-loading', role: 'alert' }, 'The 3D references could not load. ', el('a', { href: backLink(pair) }, 'Return to cells')));
@@ -56,7 +59,7 @@ function mount(view, q, pair, models, shared) {
     const occluded = el('p', { class: 'ribo-behind' }, 'A dashed ring marks a hidden spot. Turn the models to see it.');
     const different = control('Next difference', () => { step(s => !s.same); });
     const same = control('Next match', () => { step(s => s.same); });
-    const all = control('Shared by all 12', () => { step(s => s.universal); });
+    const all = control('Shared by all 14', () => { step(s => s.universal); });
     const compare = el('div', { class: 'ribo-compare' }, fact, el('div', { class: 'ribo-actions' }, different, same, all));
     const into = el('div', { class: 'ribo-enter' }, enter);
     const panels = sides.map(i => {
@@ -185,7 +188,7 @@ function mount(view, q, pair, models, shared) {
                 '. Arrow keys rotate both views. Plus and minus zoom. Home resets.');
         }
         const codon = (i) => model(i).row.aligned[site.column]?.right;
-        const match = site.universal ? 'All 12 species have this amino acid here.' : 'Both species have the same amino acid here.';
+        const match = site.universal ? 'All 14 species have this amino acid here.' : 'Both species have the same amino acid here.';
         fact.textContent = !site.same ? 'At the gold rings, different DNA letters spell different amino acids.'
             : match + (codon(0) === codon(1) ? ' The two DNA spellings match too.' : ' These two DNA spellings differ.');
     }
@@ -241,7 +244,7 @@ function mount(view, q, pair, models, shared) {
     return () => { observer.disconnect(); cancelAnimationFrame(frame); clearTimeout(settling); };
 }
 // One camera for both panels, including a two-finger zoom on either one.
-function gestures(canvas, turn, zoom, reset, pick) {
+export function gestures(canvas, turn, zoom, reset, pick) {
     const pointers = new Map();
     let dragged = false;
     const gap = () => {

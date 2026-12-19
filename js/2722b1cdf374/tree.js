@@ -5,7 +5,7 @@ import { childrenOf, dateAt, descendants, forks, label as nodeLabel, lineages, m
 import { drawTree } from "./tree-scene.js";
 import { proteinPanel } from "./tree-protein.js";
 const short = {
-    pine: 'Pine', archaeon: 'Archaeon',
+    mouse: 'Mouse', zebrafish: 'Fish', pine: 'Pine', archaeon: 'Archaeon',
     human: 'Human', bonobo: 'Bonobo', fireant: 'Ant', honeybee: 'Bee', fly: 'Fly',
     monarch: 'Monarch', housespider: 'Spider', arabidopsis: 'Cress', yeast: 'Yeast', ecoli: 'E. coli',
 };
@@ -17,10 +17,13 @@ function control(label, path, action) {
     return el('button', { type: 'button', 'aria-label': label, title: label, onclick: action }, icon(path));
 }
 function sources() {
-    return el('details', { class: 'tree-sources' }, el('summary', {}, 'How do we know when branches split?'), el('p', {}, 'Scientists compare matching DNA across many species to work out which branches belong together. They use clues such as fossils to estimate how quickly DNA has changed. Different genes tick at different rates. ', el('a', { href: '#/' }, 'Try the molecular clock →')), el('p', {}, 'Each fork shows one study’s estimate and range. Other studies can give different dates. We’ve spaced the stops evenly so you can visit each one. The shapes and lengths of the branches are for illustration.'), el('ol', {}, forks.map((f, i) => el('li', {}, el('a', { href: '#/tree?step=' + String(i + 1) }, f.title), el('span', {}, f.range + ' years ago'), el('a', { href: f.url }, f.study + ' ↗')))));
+    return el('details', { class: 'tree-sources' }, el('summary', {}, 'How do we know when branches split?'), el('p', {}, 'Scientists compare matching DNA across many species to work out which branches belong together. They use clues such as fossils to estimate how quickly DNA has changed. Different genes tick at different rates. ', el('a', { href: '#/' }, 'Try the molecular clock →')), el('p', {}, 'Each fork shows one study’s estimate and range. Other studies can give different dates. We’ve spaced the stops evenly so you can visit each one. The shapes and lengths of the branches are for illustration.'), el('ol', {}, forks.map((f, i) => el('li', {}, el('a', { href: '#/tree?stop=' + String(i + 1) }, f.title), el('span', {}, f.range + ' years ago'), el('a', { href: f.url }, f.study + ' ↗')))));
 }
 export function showTree(view, q) {
-    const requested = Number(q.get('step'));
+    // Preserve links shared before the mammal and vertebrate forks were added.
+    const old = Number(q.get('step'));
+    const requested = q.has('stop') ? Number(q.get('stop')) :
+        old <= 11 ? old + Math.min(1, Math.max(0, old - 1)) + Math.min(1, Math.max(0, old - 5)) : 0;
     let step = Number.isFinite(requested) && requested >= 0 && requested <= forks.length ? requested : 0;
     const first = species.find(s => s === q.get('a')), second = species.find(s => s === q.get('b'));
     let picked = first ? second && second !== first ? [first, second] : [first] : [];
@@ -88,7 +91,7 @@ export function showTree(view, q) {
         if (picked[1])
             params.set('b', picked[1]);
         if (picked.length === 0 && step > 0)
-            params.set('step', String(step));
+            params.set('stop', String(step));
         history.replaceState(null, '', '#/tree' + (params.size > 0 ? '?' + params.toString() : ''));
     }
     function explain() {
@@ -127,7 +130,7 @@ export function showTree(view, q) {
             put(story, el('h2', {}, fork.title), el('p', {}, fork.story), el('a', { href: fork.url }, 'Estimated ' + fork.range + ' years ago · ' + fork.study + ' ↗'));
         }
         else {
-            put(story, el('h2', {}, a ? names[a] : 'Twelve species, one family tree'), el('p', {}, a ? 'Follow the gold path down to an older ancestor, or tap another species to find where the two paths meet.'
+            put(story, el('h2', {}, a ? names[a] : 'Fourteen species, one family tree'), el('p', {}, a ? 'Follow the gold path down to an older ancestor, or tap another species to find where the two paths meet.'
                 : 'The blue plane marks one moment in time. Each glowing dot on it is one ancestral branch. Watch two dots merge at a gold fork. Each stop has equal space, even when the time between stops varies.'));
         }
     }

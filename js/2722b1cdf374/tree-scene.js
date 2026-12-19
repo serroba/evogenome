@@ -2,10 +2,10 @@
 // the crown. Project the same 3D points for painting, picking and time cuts.
 import { descendants, forks, parentOf, treeNodes } from "./tree-model.js";
 const rim = ['ecoli', 'archaeon', 'pine', 'arabidopsis', 'yeast', 'human',
-    'bonobo', 'housespider', 'monarch', 'fly', 'honeybee', 'fireant'];
+    'bonobo', 'mouse', 'zebrafish', 'housespider', 'monarch', 'fly', 'honeybee', 'fireant'];
 const color = {
     ecoli: '#61e0d6', archaeon: '#bbaafa', pine: '#a9de76', arabidopsis: '#a9de76', yeast: '#ffb97b',
-    human: '#f292c6', bonobo: '#f292c6', housespider: '#ff9470', fireant: '#ffcf72',
+    mouse: '#fdbe99', zebrafish: '#85dcee', human: '#f292c6', bonobo: '#f292c6', housespider: '#ff9470', fireant: '#ffcf72',
     honeybee: '#ffcf72', fly: '#8cbeff', monarch: '#8cbeff',
 };
 const positions = new Map();
@@ -25,8 +25,8 @@ for (const [i, fork] of forks.entries()) {
     const members = fork.members.map(position);
     const mean = (key) => members.reduce((sum, n) => sum + n[key], 0) / members.length;
     // Separate the oldest, widely shared ancestors near the central axis.
-    const offsets = [-.025, .08, 0, 0, 0, 0, 0, .21, .02, -.26, 0];
-    positions.set(i + 1, { x: mean('x') * .85 + (offsets[i] ?? 0), z: mean('z') * .76 + (i === 0 ? .41 : 0), step: i + 1 });
+    const offsets = [-.13, .07, .08, 0, 0, 0, 0, -.06, .2, -.025, -.18, -.3, 0];
+    positions.set(i + 1, { x: mean('x') * .85 + (offsets[i] ?? 0), z: mean('z') * .76 + (i === 0 ? .54 : 0), step: i + 1 });
 }
 function mix(a, b, t) { return a + t * (b - a); }
 function clamp(n, low, high) { return Math.max(low, Math.min(high, n)); }
@@ -162,7 +162,7 @@ export function drawTree(canvas, frame) {
             .filter(tip => (tip.p.depth >= 0) === front).sort((a, b) => a.p.x - b.p.x);
         for (const [i, { id, button, p }] of row.entries()) {
             const slot = w / row.length;
-            const x = clamp(mix((i + .5) * slot, p.x, .22), slot * .45, w - slot * .45);
+            const x = clamp(mix((i + .5) * slot, p.x, small ? 0 : .13), slot * .45, w - slot * .45);
             const height = small ? 43 : 55;
             const back = Math.max(height / 2 + 5, yAt(0) - depthRadius * .95 - height * .58);
             const tier = front ? Math.max(yAt(0) - 6, back + height + 7) : back;

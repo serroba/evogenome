@@ -27,10 +27,10 @@ export function sharedProtein(life, extra) {
     const human = rows.human;
     for (const [, row] of entries) {
         row.aligned = Array(human.sequence.length).fill(null);
-        for (const col of compareLetters(human.gene, row.gene).columns) {
+        for (const [index, col] of compareLetters(human.gene, row.gene).columns.entries()) {
             // Ignore insertions relative to the reference, without shifting later codons.
             if (col.a !== null)
-                row.aligned[(col.a - 1) / 3] = col;
+                row.aligned[(col.a - 1) / 3] = { ...col, group: index + 1 };
         }
     }
     const positions = Array.from(human.aligned.keys()).filter(i => species.every(id => rows[id].aligned[i]?.b != null));

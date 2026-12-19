@@ -9,6 +9,7 @@ const structure = obj({
 });
 const sources = {
     human: ['6QZP', 'Human'], bonobo: ['6QZP', 'Human'],
+    mouse: ['9KDW', 'House mouse'], zebrafish: ['7OYA', 'Zebrafish'],
     fly: ['6XU6', 'Fruit fly'], fireant: ['6XU6', 'Fruit fly'], honeybee: ['6XU6', 'Fruit fly'],
     monarch: ['6XU6', 'Fruit fly'], housespider: ['6XU6', 'Fruit fly'],
     yeast: ['4V88', 'Yeast'], arabidopsis: ['9H3G', 'Thale cress'],
@@ -18,7 +19,7 @@ const sources = {
 function model(id, row, shape) {
     const [code, origin] = sources[id];
     const evidence = id === 'archaeon' ? 'prediction' :
-        (['human', 'fly', 'yeast', 'arabidopsis', 'ecoli'].includes(id) ? 'measured' : 'template');
+        (['human', 'mouse', 'zebrafish', 'fly', 'yeast', 'arabidopsis', 'ecoli'].includes(id) ? 'measured' : 'template');
     const mapping = new Map();
     if (evidence === 'template') {
         const { rows, a, b, columns } = align(row.sequence, shape.seq);
