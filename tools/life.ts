@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { arr, parse, type Schema } from '../web/src/check.ts';
 import { revcomp, translate } from '../web/src/genetics.ts';
-import { families, relatives, type Example, type Library } from '../web/src/life-model.ts';
+import { families, lifeSchema, relatives, storeRelatives, type Example, type Library } from '../web/src/life-model.ts';
 import { comparePairSchema, geneSchema, metaSchema } from '../web/src/schemas.ts';
 
 const root = process.argv[2];
@@ -13,13 +13,13 @@ function read<T>(name: string, schema: Schema<T>): T {
   return parse(schema, JSON.parse(fs.readFileSync(path.join(root ?? '', name), 'utf8')), name);
 }
 const library: Library = {};
-for (const slug of ['human', ...relatives]) {
+for (const slug of ['human', ...storeRelatives]) {
   const meta = read(slug + '/meta.json', metaSchema);
   const genes: Record<string, Example> = {};
   library[slug] = { common: meta.common, scientific: meta.scientific, accession: meta.accession, length: meta.length,
     chromosomes: meta.chromosomes.map(({ name, acc, length }) => ({ name, acc, length })), genes };
 }
-for (const slug of relatives) {
+for (const slug of storeRelatives) {
   const pair = read('compare/' + slug + '__human.json', comparePairSchema);
   if (pair.a !== slug || pair.b !== 'human') throw new Error('Unexpected match orientation');
   for (const family of families) {
@@ -51,4 +51,13 @@ for (const slug of relatives) {
     }
   }
 }
-fs.writeFileSync(new URL('../web/life.json', import.meta.url), JSON.stringify(library, null, 2) + '\n');
+// RefSeq-only examples have no local genome store. Keep these reviewed records.
+const destination = new URL('../web/life.json', import.meta.url);
+const checkedIn = parse(lifeSchema, JSON.parse(fs.readFileSync(destination, 'utf8')), 'life.json');
+for (const slug of relatives) {
+  if (library[slug]) continue;
+  const sample = checkedIn[slug];
+  if (!sample) throw new Error('Missing curated reference for ' + slug);
+  library[slug] = sample;
+}
+fs.writeFileSync(destination, JSON.stringify(library, null, 2) + '\n');

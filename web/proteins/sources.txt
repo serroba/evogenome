@@ -92,6 +92,8 @@ PDB coordinate data are CC0, https://www.rcsb.org/pages/policies
 Each entry below gives the organism of the 3D reference, author chain,
 label asym ID and the span of the chain used (author numbering).
 
+Mus musculus         SD / ZA    4–212  https://www.rcsb.org/structure/9KDW
+Danio rerio          D2 / U     3–220  https://www.rcsb.org/structure/7OYA
 Homo sapiens         SD / YA    1–227  https://www.rcsb.org/structure/6QZP
 Escherichia coli      C / C     2–207  https://www.rcsb.org/structure/7K00
 D. melanogaster      AD / U     3–229  https://www.rcsb.org/structure/6XU6

@@ -116,11 +116,13 @@ export function molecularCanvas(canvas: HTMLCanvasElement): Viewer {
     dpi = moving ? 1 : Math.min(2, Math.max(1.5,devicePixelRatio));
     const width = Math.round(canvas.clientWidth*dpi), height = Math.round(canvas.clientHeight*dpi);
     if (width === 0 || height === 0) return false;
-    if (w !== width || h !== height) {
+    // The guided journey also uses this canvas for cells and DNA.
+    if (w !== width || h !== height || canvas.width !== width || canvas.height !== height) {
       w = canvas.width = width; h = canvas.height = height;
       buffer = new Float32Array(w*h); ink = new Uint8Array(w*h); ids = new Int16Array(w*h);
       image = pen.createImageData(w,h);
     }
+    pen.resetTransform();
     buffer.fill(-Infinity); ids.fill(-1);
     const { detail } = camera;
     const s = scale*dpi;

@@ -143,7 +143,7 @@ function reader(library: Library, slug: Relative, family: Family, initial: numbe
       el('p', { class: 'life-caution' }, 'Try another gene. The count can change even though the species share the same history.')),
     el('details', { class: 'life-records' }, el('summary', {}, 'Explore the genomes and check the evidence'),
       el('p', {}, 'We use one reference for each species. These counts cover the part of one gene we can line up. They are not a percentage of shared DNA across the whole genome.'),
-      el('p', {}, 'We pick genes whose proteins are each other’s best match, align the proteins and line up the three DNA letters behind each building block. The numbers beside the letters count from the start of each coding sequence. We skip gaps and the final stop signal.'),
+      el('p', {}, 'We compare related genes, align their proteins and line up the three DNA letters behind each building block. The numbers beside the letters count from the start of each coding sequence. We skip gaps and the final stop signal.'),
       el('div', { class: 'life-sources' }, reference(human, a), reference(other, b))));
 }
 

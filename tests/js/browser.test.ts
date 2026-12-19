@@ -1074,14 +1074,14 @@ test('the packaged public preview works under a subpath with only the files Clou
     assert.ok(await shows(/How does DNA tell time/));
     assert.equal(await page.run('getComputedStyle(document.querySelector(".clock-figure")).display'), 'flex');
     await page.run('Promise.all([...document.images].map(i => i.decode()))');
-    assert.equal(await page.run('document.querySelectorAll("#chapters a").length'), 10);
+    assert.equal(await page.run('document.querySelectorAll("#chapters a").length'), 11);
     assert.equal(await page.run('document.querySelector(".starters")'), null);
     await page.run(`document.querySelector('.life-ribbon[href="#/tree"]').click()`);
     await waitForElement('.protein-row');
-    assert.equal(await page.run('document.querySelectorAll(".tree-tip").length'), 12);
-    assert.equal(await page.run('document.querySelectorAll(".tree-node").length'), 11);
-    assert.equal(await page.run('document.querySelector(".tree-count").textContent'), '12 branches');
-    assert.equal(await page.run('document.querySelectorAll(".protein-row").length'), 12);
+    assert.equal(await page.run('document.querySelectorAll(".tree-tip").length'), 14);
+    assert.equal(await page.run('document.querySelectorAll(".tree-node").length'), 13);
+    assert.equal(await page.run('document.querySelector(".tree-count").textContent'), '14 branches');
+    assert.equal(await page.run('document.querySelectorAll(".protein-row").length'), 14);
     assert.equal(await page.run('new Set([...document.querySelectorAll(".protein-row code")].map(c => c.textContent)).size'), 8);
     assert.match(String(await page.run('document.querySelector(".protein-fact").textContent')), /8 DNA spellings.*glycine and valine/);
     assert.deepEqual(await page.run(`(() => {
@@ -1103,19 +1103,19 @@ test('the packaged public preview works under a subpath with only the files Clou
     // Walk from the pine to its older forks, then back out to the other branch.
     const follow = async (id: number | string): Promise<void> => {
       await page.run(`document.querySelector('[data-follow="${id}"]').click()`);
-      assert.equal(await page.run('location.hash'), '#/tree?' + (typeof id === 'number' ? 'step=' : 'a=') + String(id));
+      assert.equal(await page.run('location.hash'), '#/tree?' + (typeof id === 'number' ? 'stop=' : 'a=') + String(id));
     };
-    await follow(4);
+    await follow(5);
     assert.deepEqual(await page.run('Array.from(document.querySelectorAll(".protein-row"), row => row.dataset.protein).sort()'), ['arabidopsis', 'pine']);
-    await follow(9);
-    await follow(10);
+    await follow(11);
+    await follow(12);
     await follow('archaeon');
     assert.equal(await page.run('document.querySelector(".protein-record[open] a").href'), 'https://www.ncbi.nlm.nih.gov/protein/WP_010869961.1');
     await page.run('document.querySelector(".tree-clear").click()');
     await page.run('document.querySelector("[data-tip=honeybee]").click(); document.querySelector("[data-tip=fireant]").click()');
     assert.equal(await page.run('location.hash'), '#/tree?a=honeybee&b=fireant');
-    assert.equal(await page.run('document.querySelector(".tree-node[aria-pressed=true]").dataset.fork'), '2');
-    assert.equal(await page.run('document.querySelector(".tree-count").textContent'), '10 branches');
+    assert.equal(await page.run('document.querySelector(".tree-node[aria-pressed=true]").dataset.fork'), '3');
+    assert.equal(await page.run('document.querySelector(".tree-count").textContent'), '11 branches');
     await page.run('document.querySelector(".tree-dna").click()');
     await waitForElement('.life-total');
     assert.equal(await page.run('location.hash'), '#/life?species=honeybee&gene=RPS3');
@@ -1123,7 +1123,7 @@ test('the packaged public preview works under a subpath with only the files Clou
     await page.run(`document.querySelector('.life-ribbon[href="#/life"]').click()`);
     await waitForElement('.life-total');
     assert.ok(await shows(/9 differences in 1,587 letters/));
-    assert.equal(await page.run('document.querySelectorAll(".life-picker button").length'), 9);
+    assert.equal(await page.run('document.querySelectorAll(".life-picker button").length'), 11);
     await page.run('document.querySelector(".life-jump").click()');
     assert.equal(await page.run('location.hash.includes("group=")'), true);
     await page.run('document.querySelector("[data-species=yeast]").click()');
@@ -1133,6 +1133,35 @@ test('the packaged public preview works under a subpath with only the files Clou
     assert.ok(await shows(/16 million years ago/));
     await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 1, mobile: true });
     try {
+      await go('#/trail');
+      await waitForElement('.trail-stage');
+      assert.equal(await page.run('document.querySelector(".trail select").value'), 'yeast');
+      const advance = async (): Promise<void> => { await page.run('document.querySelector(".trail-next").click()'); };
+      await advance();
+      assert.ok(await shows(/1.08 billion years ago/));
+      for (let i=3; i<=6; i++) {
+        await advance();
+        assert.equal(await page.run('document.querySelector(".trail").dataset.stop'), String(i));
+        assert.equal(await page.run('document.documentElement.scrollWidth'), 320);
+      }
+      assert.ok(await shows(/55 of 223/));
+      await page.run('document.querySelector(".trail-examples button:nth-child(2)").click()');
+      assert.ok(await shows(/GTG and GTT both spell valine/));
+      const letters = 'Array.from(document.querySelectorAll(".trail-legend b"), el => el.textContent)';
+      assert.deepEqual(await page.run(letters), ['GTG','GTT']);
+      await page.run('document.querySelector(".trail-examples button:nth-child(3)").click()');
+      assert.ok(await shows(/different building block/));
+      for (const id of ['mouse','zebrafish']) {
+        await page.run('(() => {const s = document.querySelector(".trail select"); s.value="'+id+'"; s.dispatchEvent(new Event("change"));})()');
+        assert.equal(await page.run('document.querySelector(".trail").dataset.stop'), '6');
+        assert.equal(await page.run('document.documentElement.scrollWidth'), 320);
+        await page.run('document.querySelector(".trail-more a").click()');
+        await waitForElement('.life-total');
+        assert.equal(await page.run('document.querySelector(".life-mobile select").value'),id);
+        await go('#/trail?species='+id+'&step=6&site=180');
+        await waitForElement('.trail-stage');
+        assert.deepEqual(await page.run(letters), ['GGT','GGT']);
+      }
       await go('#/life?species=honeybee&gene=RPS3&group=78');
       await waitForElement('.life-note');
       assert.ok(await shows(/A gap here/));
@@ -1157,16 +1186,16 @@ test('the packaged public preview works under a subpath with only the files Clou
       assert.equal(await page.run('document.querySelector(".tree-play").textContent'), 'Travel back');
       await page.run(`(() => {
         const r = document.querySelector(".tree-track input");
-        r.value = 7.95; r.dispatchEvent(new Event("input")); r.dispatchEvent(new Event("change"));
+        r.value = 9.95; r.dispatchEvent(new Event("input")); r.dispatchEvent(new Event("change"));
       })()`);
-      assert.equal(await page.run('location.hash'), '#/tree?step=8');
+      assert.equal(await page.run('location.hash'), '#/tree?stop=10');
       assert.equal(await page.run('document.querySelector(".tree-date").textContent'), '1.08 billion years ago');
 
       await go('#/tree');
       await page.run('document.querySelector(".tree-cells").click()');
       await waitForElement('.cell-pair');
       assert.equal(await page.run('location.hash'), '#/cells?a=human&b=ecoli');
-      assert.deepEqual(await page.run('Array.from(document.querySelectorAll(".cell-pair select"), s => [s.value, s.options.length])'), [['human', 12], ['ecoli', 12]]);
+      assert.deepEqual(await page.run('Array.from(document.querySelectorAll(".cell-pair select"), s => [s.value, s.options.length])'), [['human', 14], ['ecoli', 14]]);
       assert.equal(await page.run('document.querySelectorAll(".cell-side canvas").length'), 2);
       const cellImages = 'Array.from(document.querySelectorAll(".cell-side canvas"), c => c.toDataURL())';
       const beforeTurn = await page.run(cellImages) as string[];
@@ -1214,7 +1243,7 @@ test('the packaged public preview works under a subpath with only the files Clou
       const rotated = await page.run(plots) as string[];
       assert.ok(original.every((image,i) => image !== rotated[i]));
       await page.run('document.querySelector(".ribo-actions button:last-child").click()');
-      assert.match(String(await page.run('document.querySelector(".ribo-fact").textContent')), /All 12 species/);
+      assert.match(String(await page.run('document.querySelector(".ribo-fact").textContent')), /All 14 species/);
       assert.equal(await page.run('new Set(Array.from(document.querySelectorAll(".ribo-letter strong"), el => el.textContent)).size'), 1);
       await page.run('document.querySelector(".ribo-actions button").click()');
       assert.equal(await page.run('new Set(Array.from(document.querySelectorAll(".ribo-letter strong"), el => el.textContent)).size'), 2);

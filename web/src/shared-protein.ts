@@ -8,12 +8,17 @@ import { species, type Species } from './tree-model.ts';
 const sample = obj({ common: str, scientific: str, accession: str, url: str, genes: obj({ RPS3: geneSchema }) });
 const extraSchema = obj({ pine: sample, archaeon: sample });
 
+interface AlignedTriplet extends Triplet {
+  // One-based group in the side-by-side DNA reader, including insertions.
+  group: number;
+}
+
 export interface ProteinRow {
   scientific: string;
   gene: Example;
   sequence: string;
   // Indexed by human residue. Unaligned ends stay null, internal gaps have b = null.
-  aligned: (Triplet | null)[];
+  aligned: (AlignedTriplet | null)[];
 }
 
 export interface SharedProtein {
@@ -41,10 +46,10 @@ export function sharedProtein(life: unknown, extra: unknown): SharedProtein {
   const rows = Object.fromEntries(entries) as Record<Species, ProteinRow>;
   const human = rows.human;
   for (const [, row] of entries) {
-    row.aligned = Array<Triplet | null>(human.sequence.length).fill(null);
-    for (const col of compareLetters(human.gene, row.gene).columns) {
+    row.aligned = Array<AlignedTriplet | null>(human.sequence.length).fill(null);
+    for (const [index,col] of compareLetters(human.gene, row.gene).columns.entries()) {
       // Ignore insertions relative to the reference, without shifting later codons.
-      if (col.a !== null) row.aligned[(col.a - 1) / 3] = col;
+      if (col.a !== null) row.aligned[(col.a - 1) / 3] = { ...col, group: index + 1 };
     }
   }
   const positions = Array.from(human.aligned.keys()).filter(i => species.every(id => rows[id].aligned[i]?.b != null));

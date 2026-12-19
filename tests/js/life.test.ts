@@ -8,6 +8,7 @@ import { branches } from '../../web/src/lineages.ts';
 
 const library = parse(lifeSchema, JSON.parse(readFileSync(new URL('../../web/life.json', import.meta.url), 'utf8')), 'life.json');
 const assemblies = {
+  mouse: 'GCF_000001635.27', zebrafish: 'GCF_000002035.6',
   human: 'GCF_000001405.40', bonobo: 'GCF_029289425.2', fly: 'GCF_000001215.4', fireant: 'GCF_016802725.1',
   honeybee: 'GCF_003254395.2', monarch: 'GCF_018135715.1', housespider: 'GCF_982258835.1',
   yeast: 'GCF_000146045.2', arabidopsis: 'GCF_000001735.4', ecoli: 'GCF_000005845.2',
@@ -19,7 +20,7 @@ function example(slug: Relative | 'human', family: Family) {
   return gene;
 }
 
-test('all ten references have three complete coding sequences and versioned NCBI records', () => {
+test('all twelve references have three complete coding sequences and versioned NCBI records', () => {
   assert.deepEqual(['human', ...relatives].sort(), Object.keys(assemblies).sort());
   assert.deepEqual(Object.keys(library).sort(), Object.keys(assemblies).sort());
   assert.deepEqual(families, ['ATP5F1B', 'GAPDH', 'RPS3']);
@@ -110,7 +111,7 @@ test('a local protein match can start at different offsets and have gaps on both
   assert.deepEqual([match.columns.at(-1)?.a, match.columns.at(-1)?.b], [727, 721]);
 });
 
-test('nine comparisons resolve to five dated forks, with a study and a range for each', () => {
+test('eleven comparisons resolve to seven dated forks, with a study and a range for each', () => {
   assert.deepEqual(Object.keys(branches).sort(), [...relatives].sort());
   for (const id of ['fireant', 'honeybee', 'monarch', 'housespider'] as const) {
     assert.equal(branches[id].when, branches.fly.when);
@@ -118,8 +119,8 @@ test('nine comparisons resolve to five dated forks, with a study and a range for
     assert.equal(branches[id].url, branches.fly.url);
   }
   let last = 0;
-  for (const branch of [branches.bonobo, branches.fly, branches.yeast, branches.arabidopsis, branches.ecoli]) {
-    assert.match(branch.url, /^https:\/\/(?:doi\.org\/10\.\d+\/\S+|pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/)$/);
+  for (const branch of [branches.bonobo, branches.mouse, branches.zebrafish, branches.fly, branches.yeast, branches.arabidopsis, branches.ecoli]) {
+    assert.match(branch.url, /^https:\/\/(?:doi\.org\/10\.\d+\/\S+|www\.bx\.psu\.edu\/miller_lab\/dist\/flying_lemur_suppl\.pdf#page=13|pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/)$/);
     assert.ok(branch.study && branch.evidence);
     const range = /^(\d+(?:\.\d+)?)–(\d+(?:\.\d+)?) (million|billion)$/.exec(branch.range);
     assert.ok(range);

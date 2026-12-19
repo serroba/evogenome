@@ -23,6 +23,18 @@ export const branches: Record<Relative, Branch> = {
     evidence: 'Researchers compared great ape genomes and modelled the way DNA passed through ancestral populations. Their human–chimpanzee split also dates our split from the branch that led to bonobos.',
     study: 'Yoo and colleagues, 2025', url: 'https://doi.org/10.1038/s41586-025-08816-3',
   },
+  mouse: {
+    when: '89 million', range: '73–101 million',
+    story: 'While dinosaurs still walked the Earth, a population of mammals gave rise to two branches. One led to rodents like the mouse. Our branch includes the primates.',
+    evidence: 'Researchers compared genes from mammals and used fossils to put dates on the tree. Table S4, node 30, gives an estimate for the group that includes primates and rodents.',
+    study: 'Janecka and colleagues, 2007', url: 'https://www.bx.psu.edu/miller_lab/dist/flying_lemur_suppl.pdf#page=13',
+  },
+  zebrafish: {
+    when: '427 million', range: '418–438 million',
+    story: 'Our shared ancestor lived in water. One branch led to ray-finned fish like the zebrafish. On our branch, some descendants eventually walked on land.',
+    evidence: 'Researchers used fossils and changes in multiple genes to date the split between the two main branches of bony vertebrates. See Table 2.',
+    study: 'Broughton and colleagues, 2013', url: 'https://doi.org/10.1371/currents.tol.2ca8041495ffafd0c92756e75247483e',
+  },
   fly: animals, honeybee: animals, monarch: animals, fireant: animals, housespider: animals,
   yeast: {
     when: '1.08 billion', range: '0.98–1.19 billion',

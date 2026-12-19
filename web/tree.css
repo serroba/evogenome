@@ -6,14 +6,14 @@
 .tree-discovery .life-ribbon svg { width: clamp(44px, 5vw, 70px); }
 .tree-link { display: inline-block; padding: 6px 12px 11px; font-weight: 600; }
 
-body:is([data-section=tree],[data-section=cells]) { background: #061f20; color: #f9f6e9; }
-body:is([data-section=tree],[data-section=cells]) .top { background: #082825; border-color: #b5ebd321; }
-body:is([data-section=tree],[data-section=cells]) :is(.wordmark svg, footer a, main a) { color: #a5edcf; }
-body:is([data-section=tree],[data-section=cells]) #atlas-menu { border-color: #a5edcf55; }
-body:is([data-section=tree],[data-section=cells]) .chapters { color: var(--ink); }
-body:is([data-section=tree],[data-section=cells]) :focus-visible { outline-color: #ffda83; }
-body:is([data-section=tree],[data-section=cells]) main { max-width: none; margin: 0; padding: 0; }
-body:is([data-section=tree],[data-section=cells]) footer { color: #b5ceca; border-color: #ffffff26; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail]) { background: #061f20; color: #f9f6e9; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail]) .top { background: #082825; border-color: #b5ebd321; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail]) :is(.wordmark svg, footer a, main a) { color: #a5edcf; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail]) #atlas-menu { border-color: #a5edcf55; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail]) .chapters { color: var(--ink); }
+body:is([data-section=tree],[data-section=cells],[data-section=trail]) :focus-visible { outline-color: #ffda83; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail]) main { max-width: none; margin: 0; padding: 0; }
+body:is([data-section=tree],[data-section=cells],[data-section=trail]) footer { color: #b5ceca; border-color: #ffffff26; }
 .time-tree {
   --gold: #ffda83;
   --pale: #bbd6ce;
@@ -27,7 +27,7 @@ body:is([data-section=tree],[data-section=cells]) footer { color: #b5ceca; borde
 .time-tree button { color: inherit; background: none; border: 0; padding: 0; }
 .time-tree .tree-clear { color: var(--gold); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; min-height: 42px; }
 .tree-scene { position: relative; max-width: 1220px; margin-inline: auto; }
-.tree-stage { position: relative; height: clamp(420px, 100svh - 367px, 585px); overflow: hidden; user-select: none; }
+.tree-stage { container-type: inline-size; position: relative; height: clamp(420px, 100svh - 367px, 585px); overflow: hidden; user-select: none; }
 .tree-stage canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .tree-stage:active canvas { cursor: grabbing; }
 .time-tree .tree-tip, .time-tree .tree-node { position: absolute; left: 0; top: 0; touch-action: manipulation; }
@@ -156,7 +156,7 @@ body:is([data-section=tree],[data-section=cells]) footer { color: #b5ceca; borde
   .time-tree { --edge: 20px; }
   .tree-workspace { gap: 19px; }
 }
-@media (max-width: 1050px) {
+@container (max-width: 730px) {
   .tree-tip span { display: none; }
   .tree-tip b { display: block; font-weight: 600; }
 }
@@ -213,5 +213,5 @@ body:is([data-section=tree],[data-section=cells]) footer { color: #b5ceca; borde
 @media (max-width: 383px) {
   .tree-links { gap: 8px; }
   .tree-orbit span { display: none; }
-  .tree-tip b { font-size: 11px; }
+  .tree-tip b { font-size: 10px; }
 }

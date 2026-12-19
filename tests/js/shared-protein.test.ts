@@ -10,9 +10,11 @@ const read = (name: string): unknown => JSON.parse(readFileSync(new URL('../../w
 const life = read('life.json'), extra = read('tree-examples.json');
 const { rows, positions, shared } = sharedProtein(life, extra);
 
-test('the pine chloroplast and archaeal coding sequences translate to their NCBI proteins', () => {
+test('the curated coding sequences translate to their NCBI proteins', () => {
   // SHA-256 of the corresponding NCBI protein FASTA letters, excluding headers and whitespace.
   for (const [id, accession, length, digest] of [
+    ['mouse', 'NP_036182.1', 243, '34d7630d4ea6ceb7d14be6fadd7a18d655c6d5cb5db6bc1d9d18adf776da6780'],
+    ['zebrafish', 'NP_957447.1', 245, '0ffd31f9e100c607ec3cbcc29ab7a85085d9c616459b7a473d6c64c76286fcfa'],
     ['pine', 'YP_010449266.1', 217, 'f7ded21f664269fd3205e90875ae37ae1d4af9196d43c7fff237fa4913ecf938'],
     ['archaeon', 'WP_010869961.1', 208, '41c56b1bf91ec7f2949a86d160fc742eb8da937d278d33c246a25bbd44e8ed5b'],
   ] as const) {
@@ -25,7 +27,7 @@ test('the pine chloroplast and archaeal coding sequences translate to their NCBI
 });
 
 test('the shared columns exclude unaligned ends, gaps and species-specific insertions', () => {
-  assert.equal(Object.keys(rows).length, 12);
+  assert.equal(Object.keys(rows).length, 14);
   assert.equal(rows.human.sequence.length, 243);
   assert.equal(rows.pine.aligned[0], null);
   assert.equal(rows.honeybee.aligned[231]?.b, null);
@@ -45,7 +47,7 @@ test('the shared columns exclude unaligned ends, gaps and species-specific inser
   }
 });
 
-test('eight DNA spellings make the same consecutive glycine and valine in all twelve examples', () => {
+test('eight DNA spellings make the same consecutive glycine and valine in all fourteen examples', () => {
   const spellings = new Set<string>(), valine = new Set<string>();
   for (const id of species) {
     const gly = rows[id].aligned[179], val = rows[id].aligned[180];

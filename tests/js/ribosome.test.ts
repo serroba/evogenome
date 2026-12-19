@@ -14,7 +14,7 @@ const models = readModels(raw,library);
 
 test('measured chains and the high confidence part of the prediction agree with the DNA', () => {
   assert.deepEqual(Object.values(models).filter(m => m.evidence === 'measured').map(m => m.code).sort(),
-    ['4V88','6QZP','6XU6','7K00','9H3G']);
+    ['4V88','6QZP','6XU6','7K00','7OYA','9H3G','9KDW']);
   assert.equal(models.archaeon.evidence, 'prediction');
   assert.equal(models.archaeon.shape.trace.length,196);
   assert.equal(models.pine.evidence,'template');
@@ -35,7 +35,7 @@ test('measured chains and the high confidence part of the prediction agree with 
   }
 });
 
-test('all 66 pairs compare the same tree columns and retain the 12 shared sites', () => {
+test('all 91 pairs compare the same tree columns and retain the 12 shared sites', () => {
   let count = 0;
   for (const [i,id] of species.entries()) for (const other of species.slice(i+1)) {
     const left = models[id], right = models[other], sites = compareSites(left,right,library.shared);
@@ -55,7 +55,7 @@ test('all 66 pairs compare the same tree columns and retain the 12 shared sites'
     }
     count++;
   }
-  assert.equal(count,66);
+  assert.equal(count,91);
   assert.ok(compareSites(models.human,models.bonobo,library.shared).every(s => s.same));
   const yeast = compareSites(models.human,models.yeast,library.shared);
   assert.equal(yeast.length,223);
