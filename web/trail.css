@@ -6,7 +6,7 @@
 .trail-invite b { margin-left:auto; font-size:28px; color:#a5edcf; }
 .trail-invite:hover { background:#164b48; }
 .trail { --sun:#ffdc93; --ice:#b5d5cf; --line:#b6e9e428; max-width:1130px; margin:auto; padding:18px 22px 40px; }
-.trail :is(header, header div, nav, .trail-tools, .trail-actions, .trail-more, .trail-camera, .trail-examples, .trail-label, .trail-legend) { display:flex; align-items:center; gap:10px; }
+.trail :where(header, header div, nav, .trail-tools, .trail-actions, .trail-more, .trail-camera, .trail-examples, .trail-label, .trail-legend) { display:flex; align-items:center; gap:10px; }
 .trail :is(header, .trail-tools, .trail-actions, .trail-more) { justify-content:space-between; }
 .trail :is(select,button) { color:#eef9ee; min-height:42px; background:#143636; padding:7px 16px; border:1px solid var(--line); border-radius:30px; font:600 15px/1.1 system-ui,sans-serif; }
 .trail button:hover:enabled { background:#21504c; }
@@ -61,10 +61,10 @@
 .trail-more details[open] { width:100%; color:#d3e7df; }
 @media (max-width:740px) {
   .trail { padding:10px 12px 20px; }
-  .trail header div { gap:5px; font-size:15px; }
-  .trail select { max-width:37vw; padding:6px 8px; }
+  .trail header div { min-width:0; gap:5px; font-size:15px; }
+  .trail select { min-width:0; max-width:45vw; padding:6px 8px; text-overflow:ellipsis; }
   .trail header button { padding:6px 7px; font-size:14px; white-space:nowrap; }
-  .trail nav { gap:1px; margin:3px 0 0; }
+  .trail nav { gap:1px; margin:3px 0 0; flex-wrap:wrap; }
   .trail nav button { font-size:clamp(11px,3.1vw,14px); padding:0 2px; flex:auto; }
   .trail-story { margin:16px auto 10px; }
   .trail-story p { margin-top:9px; line-height:1.32; text-wrap:pretty; }
@@ -89,5 +89,11 @@
   .trail-invite { padding:14px; }
   .trail-invite span { flex-direction:column; }
   .trail-invite small { font-size:11px; }
+}
+@media (max-width:359px) {
+  .trail header { gap:6px; }
+  .trail header :is(div, select, button) { font-size:13px; }
+  .trail nav { display:grid; grid-template-columns:repeat(3,1fr); }
+  .trail nav button { font-size:13px; }
 }
 .trail [hidden] { display:none; }
