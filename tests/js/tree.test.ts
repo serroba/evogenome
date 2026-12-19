@@ -7,14 +7,16 @@ const apes = ['human', 'bonobo'] as const;
 const plants = ['pine', 'arabidopsis'] as const;
 const insects = ['fireant', 'honeybee', 'fly', 'monarch'] as const;
 const arthropods = [...insects, 'housespider'] as const;
-const animals = [...apes, ...arthropods] as const;
+const mammals = [...apes, 'mouse'] as const;
+const vertebrates = [...mammals, 'zebrafish'] as const;
+const animals = [...vertebrates, ...arthropods] as const;
 const eukaryotes = [...animals, 'yeast', ...plants] as const;
 const groups: readonly (readonly Species[])[] = [
-  apes, ['fireant', 'honeybee'], ['fly', 'monarch'], plants, insects, arthropods, animals,
+  apes, mammals, ['fireant', 'honeybee'], ['fly', 'monarch'], plants, insects, vertebrates, arthropods, animals,
   [...animals, 'yeast'], eukaryotes, [...eukaryotes, 'archaeon'], [...eukaryotes, 'archaeon', 'ecoli'],
 ];
 
-test('twelve species meet at eleven dated forks, from youngest to oldest', () => {
+test('fourteen species meet at thirteen dated forks, from youngest to oldest', () => {
   assert.deepEqual([...species].sort(), ['human', ...relatives, 'pine', 'archaeon'].sort());
   assert.equal(forks.length, groups.length);
   for (const [i, fork] of forks.entries()) {
@@ -25,10 +27,10 @@ test('twelve species meet at eleven dated forks, from youngest to oldest', () =>
     assert.ok(fork.title && fork.story && fork.study);
     assert.match(fork.url, /^https:\/\//);
   }
-  assert.deepEqual([1, 7, 8, 9, 11].map(step => ageAt(step)), [6, 634, 1080, 1610, 4200]);
+  assert.deepEqual([1, 2, 7, 9, 10, 11, 13].map(step => ageAt(step)), [6, 89, 427, 634, 1080, 1610, 4200]);
 });
 
-test('all 66 pairs meet at their first shared fork in either order', () => {
+test('all 91 pairs meet at their first shared fork in either order', () => {
   let pairs = 0;
   for (const [i, a] of species.entries()) {
     assert.equal(meeting(a, a), 0);
@@ -40,31 +42,31 @@ test('all 66 pairs meet at their first shared fork in either order', () => {
       pairs++;
     }
   }
-  assert.equal(pairs, 66);
+  assert.equal(pairs, 91);
 });
 
 test('time advances between stops but a lineage disappears only at a fork', () => {
   assert.equal(ageAt(-1), 0);
   assert.equal(ageAt(0), 0);
-  assert.equal(lineages(-1), 12);
-  assert.equal(lineages(0), 12);
+  assert.equal(lineages(-1), 14);
+  assert.equal(lineages(0), 14);
   for (const [i, fork] of forks.entries()) {
     const start = ageAt(i);
     assert.ok(Math.abs(ageAt(i + .25) - (start + (fork.age - start) / 4)) < 1e-8);
-    assert.equal(lineages(i + .99), 12 - i);
+    assert.equal(lineages(i + .99), 14 - i);
     assert.equal(ageAt(i + 1), fork.age);
-    assert.equal(lineages(i + 1), 11 - i);
+    assert.equal(lineages(i + 1), 13 - i);
   }
-  assert.equal(ageAt(12), 4200);
-  assert.equal(lineages(12), 1);
+  assert.equal(ageAt(14), 4200);
+  assert.equal(lineages(14), 1);
 });
 
 test('the clock labels today, partial steps and deep time in everyday units', () => {
   assert.equal(dateAt(0), 'Today');
   assert.equal(dateAt(.05), '300 thousand years ago');
   assert.equal(dateAt(.5), '3 million years ago');
-  assert.equal(dateAt(8), '1.08 billion years ago');
-  assert.equal(dateAt(11), '4.2 billion years ago');
+  assert.equal(dateAt(10), '1.08 billion years ago');
+  assert.equal(dateAt(13), '4.2 billion years ago');
 });
 
 test('visitors can follow both branches down from the root and return by the same path', () => {
@@ -84,5 +86,5 @@ test('visitors can follow both branches down from the root and return by the sam
   }
   assert.equal(parentOf(forks.length), undefined);
   visit(forks.length);
-  assert.equal(reached.size, 23);
+  assert.equal(reached.size, 27);
 });

@@ -3,7 +3,8 @@ import { align } from './align.ts';
 import { arr, int, obj, record, str, type Infer } from './check.ts';
 import { translate } from './genetics.ts';
 
-export const relatives = ['bonobo', 'fly', 'honeybee', 'monarch', 'fireant', 'housespider', 'yeast', 'arabidopsis', 'ecoli'] as const;
+export const storeRelatives = ['bonobo', 'fly', 'honeybee', 'monarch', 'fireant', 'housespider', 'yeast', 'arabidopsis', 'ecoli'] as const;
+export const relatives = [...storeRelatives, 'mouse', 'zebrafish'] as const;
 export type Relative = typeof relatives[number];
 export const families = ['ATP5F1B', 'GAPDH', 'RPS3'] as const;
 export type Family = typeof families[number];

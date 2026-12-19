@@ -69,7 +69,7 @@ test('build: the real preview page builds from the compiled app', { skip: !fs.ex
   assert.deepEqual(fs.readdirSync(out).sort(), ['.nojekyll', '_headers', 'index.html', 'js', 'style.css']);
   const folder = 'js/abcdef123456/';
   for (const mod of ['app', 'explore', 'dna-clock', 'variation', 'life', 'tree', 'tree-protein', 'cells', 'cell-scene', 'cell-model',
-    'ribosome', 'ribosome-model', 'ribosome-scene']) assert.ok(files.includes(folder + mod + '.js'));
+    'ribosome', 'ribosome-model', 'ribosome-scene', 'trail', 'trail-model', 'trail-scene']) assert.ok(files.includes(folder + mod + '.js'));
   for (const asset of ['life.json', 'life.svg', 'tree-examples.json', 'proteins/ribosome.json']) {
     assert.deepEqual(fs.readFileSync(path.join(out, folder + asset)), fs.readFileSync(path.join(web, asset)));
   }
