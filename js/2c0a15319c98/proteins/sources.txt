@@ -85,3 +85,47 @@ and 7F4D R Ile98 at Val265. Side-chain heavy atoms only. Colours identify
 the sample, with blue nitrogen, red oxygen and yellow sulfur. No energy
 minimisation or ancient fold prediction was performed. Neither view is
 an experimentally determined structure from an ancient individual.
+
+Ribosome comparison (ribosome.json)
+===================================
+PDB coordinate data are CC0, https://www.rcsb.org/pages/policies
+Each entry below gives the organism of the 3D reference, author chain,
+label asym ID and the span of the chain used (author numbering).
+
+Homo sapiens         SD / YA    1–227  https://www.rcsb.org/structure/6QZP
+Escherichia coli      C / C     2–207  https://www.rcsb.org/structure/7K00
+D. melanogaster      AD / U     3–229  https://www.rcsb.org/structure/6XU6
+A. thaliana          AA / AB    3–210  https://www.rcsb.org/structure/9H3G
+S. cerevisiae        AD / E     3–225  https://www.rcsb.org/structure/4V88 (assembly 1)
+Spinach chloroplast   c / HA    3–215  https://www.rcsb.org/structure/5X8P
+
+M. jannaschii uS3 coordinates come from AlphaFold DB, Google DeepMind
+and EMBL-EBI, AF-P54034-F1 v6 https://alphafold.ebi.ac.uk/entry/P54034
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Jumper et al. https://doi.org/10.1038/s41586-021-03819-2
+Varadi et al. https://doi.org/10.1093/nar/gkad1011
+Extracted C-alpha atoms 1–196, leaving out the tail below 70 pLDDT.
+The surrounding archaeal ribosome uses https://www.rcsb.org/structure/4V4N
+which fits a P. furiosus model to a low-resolution M. jannaschii map.
+Placement relative to that chain (BC / O) is approximate.
+
+Processing of the files in this comparison
+------------------------------------------
+Use label_atom_id CA for the uS3 polymer (model 1) in each mmCIF.
+seq lists the corresponding amino acids in coordinate order. trace stores
+C-alpha positions in tenths of an angstrom. Rigidly orient the structures
+by local protein alignment to human uS3 and a least-squares fit to matching
+backbone positions. Refit with distance cutoffs 20, 12, 8, 6, 5, 4 angstroms
+to reduce the influence of mobile ends. No scaling or shape changes.
+For context, cloud gives rounded centroids of other protein C-alpha and
+nucleic acid phosphorus atoms in 9 angstrom bins. Units are angstroms,
+with a fourth flag for predominantly nucleic acid. This is a simplified
+outline, not a density map. The highlighted trace is visible through it.
+
+Bonobo uses the human reference. Honey bee, fire ant, house spider and
+monarch use the fruit fly reference. Pine uses the spinach chloroplast
+reference. For these six cases only the sequence is species-specific.
+Match their translated uS3 to the reference chain by local alignment,
+skipping gaps. Compare all pairs via the human columns of the tree.
+Unpaired and unresolved residues are excluded from comparison counts.
+Colours show sequence differences. They do not predict structural effects.

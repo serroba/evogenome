@@ -37,6 +37,7 @@ export function proteinPanel(pick, reset, startHere = false) {
     const rows = el('div', { class: 'protein-rows' });
     const fact = el('p', { class: 'protein-fact', 'aria-live': 'polite' });
     const records = el('div'), heading = el('h2'), actions = el('div', { class: 'protein-actions' });
+    const zoom = el('a', { class: 'protein-zoom' }, 'Compare uS3 in 3D →');
     const next = (list) => list.find(i => i > (columns.at(-1) ?? 0)) ?? list[0] ?? 179;
     function show(ids) {
         group = ids;
@@ -44,6 +45,9 @@ export function proteinPanel(pick, reset, startHere = false) {
             return;
         const library = data;
         const all = group.length === species.length;
+        const first = all ? 'human' : group[0] ?? 'human';
+        const second = all ? 'ecoli' : group[1] ?? (first === 'human' ? 'ecoli' : 'human');
+        zoom.href = '#/cells?a=' + first + '&b=' + second + '&zoom=protein';
         put(heading, all ? 'One protein we all share' : group.length === 1 ? names[group[0] ?? 'human'] + ' · uS3' : 'One protein across this fork');
         const strings = new Set();
         const words = new Set();
@@ -84,7 +88,7 @@ export function proteinPanel(pick, reset, startHere = false) {
         if (!alive)
             return;
         data = sharedProtein(life, extra);
-        put(root, heading, el('p', {}, 'Cells use tiny machines called ribosomes to build proteins. All 12 species carry DNA for a part called uS3.'), fact, actions, el('div', { class: 'protein-head' }, el('span', {}, 'Species'), el('span', {}, 'DNA'), el('span', {}, 'Protein')), rows, records, el('details', { class: 'protein-method' }, el('summary', {}, 'How were these letters matched?'), el('p', {}, 'We translate one DNA reference per species and line up each protein with human uS3. Of ' + String(data.positions.length) + ' positions we can compare across all 12, ' + String(data.shared.length) + ' have the same building block in every example. Gold marks those matches.'), el('p', {}, 'Gly and Val stand for glycine and valine. The opening pair is at positions 180 and 181 in the human protein. Tap a species to see its own sequence and source.'), el('p', {}, 'The pine example comes from a chloroplast, the part of a plant cell that captures sunlight. Chloroplasts descended from bacteria, so this gene has its own history. Dates on the tree come from separate studies.')));
+        put(root, heading, el('p', {}, 'Cells use tiny machines called ribosomes to build proteins. All 12 species carry DNA for a part called uS3.'), fact, actions, zoom, el('div', { class: 'protein-head' }, el('span', {}, 'Species'), el('span', {}, 'DNA'), el('span', {}, 'Protein')), rows, records, el('details', { class: 'protein-method' }, el('summary', {}, 'How were these letters matched?'), el('p', {}, 'We translate one DNA reference per species and line up each protein with human uS3. Of ' + String(data.positions.length) + ' positions we can compare across all 12, ' + String(data.shared.length) + ' have the same building block in every example. Gold marks those matches.'), el('p', {}, 'Gly and Val stand for glycine and valine. The opening pair is at positions 180 and 181 in the human protein. Tap a species to see its own sequence and source.'), el('p', {}, 'The pine example comes from a chloroplast, the part of a plant cell that captures sunlight. Chloroplasts descended from bacteria, so this gene has its own history. Dates on the tree come from separate studies.')));
         show(group);
         if (startHere)
             root.scrollIntoView();
