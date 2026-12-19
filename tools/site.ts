@@ -38,7 +38,7 @@ const media = [
   'fossils/cro-magnon.webp', 'fossils/la-ferrassie.webp', 'fossils/harbin.mp4', 'fossils/sources.txt',
   'fossils/cro-magnon.bin', 'fossils/la-ferrassie.bin',
   'proteins/6J8J.json', 'proteins/7F4D.json', 'proteins/MC1R.json', 'proteins/SCN9A.json',
-  'proteins/sequences.json', 'proteins/sources.txt',
+  'proteins/sequences.json', 'proteins/sources.txt', 'proteins/ribosome.json',
 ];
 
 /** Security headers for every page, in Cloudflare Pages' `_headers` format (GitHub Pages ignores the file).

@@ -1,6 +1,7 @@
 import { cells, cellSources, explainCell, type CellKind, type Feature } from './cell-model.ts';
 import { drawCell, featureAt, type Spot } from './cell-scene.ts';
 import { portrait } from './life.ts';
+import { showRibosomes } from './ribosome.ts';
 import { names, species, type Species } from './tree-model.ts';
 import { el, put } from './ui.ts';
 
@@ -23,9 +24,11 @@ export function showCells(view: HTMLElement, q: URLSearchParams): () => void {
   const requested = (key: string): Species | undefined => species.find(id => id === q.get(key));
   const a = requested('a') ?? 'human', b = requested('b');
   let pair: [Species, Species] = [a, b && b !== a ? b : a === 'ecoli' ? 'human' : 'ecoli'];
+  if (q.get('zoom') === 'ribosome' || q.get('zoom') === 'protein') return showRibosomes(view,q,pair);
   let feature = features.find(f => f === q.get('feature')) ?? 'dna';
   const camera = { yaw: 0, tilt: 0 };
   const title = el('h1'), hint = el('p'), meet = el('a', {}, 'Find their shared ancestor →');
+  const zoom = el('a', { class: 'cell-zoom' }, 'Zoom into ribosomes →');
   const tabs = features.map(f => el('button', { type: 'button', 'data-feature': f,
     onclick: () => { feature = f; update(); } }, topics[f][0]));
   const shortcuts = presets.map(([left,right,label]) => el('button', { type: 'button',
@@ -79,7 +82,8 @@ export function showCells(view: HTMLElement, q: URLSearchParams): () => void {
       if (!start.moved) {
         const rect = canvas.getBoundingClientRect();
         const hit = featureAt(spots, e.clientX - rect.left, e.clientY - rect.top);
-        if (hit) { feature = hit; update(); }
+        if (hit === 'ribosomes' && feature === hit) zoom.click();
+        else if (hit) { feature = hit; update(); }
       }
       start = undefined;
     };
@@ -121,6 +125,7 @@ export function showCells(view: HTMLElement, q: URLSearchParams): () => void {
   put(view, el('article', { class: 'cell-lab' },
     el('header', {}, el('div', { class: 'cell-kicker' }, 'Compare cells'), title, hint),
     el('div', { class: 'cell-tabs', role: 'group', 'aria-label': 'Highlight a cell feature' }, tabs),
+    zoom,
     el('div', { class: 'cell-instructions' }, 'Drag either cell to turn both. Tap a part to explore.',
       el('button', { type: 'button', onclick: reset }, 'Reset view')),
     el('div', { class: 'cell-pair' }, sides.map(s => s.root)),
@@ -136,6 +141,8 @@ export function showCells(view: HTMLElement, q: URLSearchParams): () => void {
     const params = 'a=' + pair[0] + '&b=' + pair[1];
     if (save) history.replaceState(null, '', '#/cells?' + params + (feature === 'dna' ? '' : '&feature=' + feature));
     meet.href = '#/tree?' + params;
+    zoom.hidden = feature !== 'ribosomes';
+    zoom.href = '#/cells?' + params + '&zoom=ribosome';
     title.textContent = topics[feature][1];
     hint.textContent = topics[feature][2];
     tabs.forEach((tab,i) => { tab.setAttribute('aria-pressed', String(features[i] === feature)); });

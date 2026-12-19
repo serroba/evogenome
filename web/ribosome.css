@@ -1,0 +1,107 @@
+.cell-zoom:not([hidden]), .protein-zoom {
+  display: inline-block; font-size: 16px; font-weight: 650; margin-top: 9px; padding: 9px 0;
+}
+.cell-lab a.cell-zoom:not([hidden]) { color: #ffdb8b; }
+.ribo-loading { text-align: center; padding: 20vh 20px; }
+.ribo-lab {
+  --line: #a5edcf3d; --accent: #ffda83; --soft: #bfdad4;
+  max-width: 1140px; padding: 17px clamp(12px, 4vw, 42px) 50px; margin: auto;
+  text-align: center; color: #fffcf2;
+}
+.ribo-lab nav, .ribo-toolbar, .ribo-camera, .ribo-actions, .ribo-choice, .ribo-level, .ribo-legend {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.ribo-lab nav, .ribo-toolbar { justify-content: space-between; }
+.ribo-lab nav > a { font-size: 15px; font-weight: 600; text-underline-offset: 4px; width: 122px; padding-block: 10px; text-align: right; }
+.ribo-lab nav a.ribo-back { text-align: left; }
+.ribo-lab button {
+  border: 1px solid var(--line); border-radius: 30px; font-size: 15px; font-weight: 600;
+  padding: 8px 18px; min-height: 44px; background: transparent; color: inherit;
+}
+.ribo-lab button:disabled { opacity: .45; cursor: default; }
+.ribo-lab button:not(:disabled):hover { border-color: #a5edcf; }
+.ribo-level { padding: 3px; background: #0f3433; border: 1px solid var(--line); border-radius: 40px; gap: 2px; }
+.ribo-level button { border-color: transparent; min-height: 38px; line-height: 1.1; }
+.ribo-level [aria-pressed=true], .ribo-enter button { background: var(--accent); color: #112f2e; }
+.ribo-lab h1 { font: 400 clamp(32px, 4vw, 46px)/1.1 Georgia, serif; letter-spacing: -.04em; margin: 16px 0 6px; }
+.ribo-lab header p { color: var(--soft); margin: auto; font-size: 17px; text-wrap: balance; }
+.ribo-toolbar { margin: 14px 0 9px; }
+.ribo-camera { gap: 5px; }
+.ribo-ruler { display: grid; justify-items: center; gap: 3px; font-size: 12px; width: 88px; color: var(--soft); }
+.ribo-rule { height: 6px; border: 1px solid; border-top: none; }
+.ribo-camera button { font-size: 22px; line-height: 1; width: 44px; padding: 0; }
+.ribo-camera button:last-child { border-color: transparent; width: auto; font-size: 14px; color: #a5edcf; padding: 0 8px; }
+.ribo-camera output { width: 46px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.ribo-legend { gap: 20px; font-size: 15px; }
+.ribo-legend span { display: flex; align-items: center; gap: 7px; }
+.ribo-legend span::before { content: ''; width: 11px; height: 11px; border-radius: 50%; background: #7999b0; }
+.ribo-legend .match::before { background: #43d7b8; }
+.ribo-legend .diff::before { background: #ff7863; }
+.ribo-legend .gold::before { background: var(--accent); }
+.ribo-pair {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px;
+}
+.ribo-panel {
+  display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0;
+  border-radius: 24px; background: radial-gradient(ellipse at 50% 55%, #124449 0%, #092c31 54%, #082528 91%);
+  min-width: 0; padding: 12px; border: 1px solid var(--line);
+}
+.ribo-art svg { display: block; height: 43px; width: 54px; }
+.ribo-choice { min-width: 0; }
+.ribo-choice select {
+  width: min(230px,70%); min-height: 44px; background: #082828; color: #fffcf2;
+  padding: 4px 10px; border: 1px solid #a9e7da66; border-radius: 10px;
+  font: 600 19px var(--sans); color-scheme: dark;
+}
+body[data-section=cells] main .ribo-source { align-self: start; justify-self: center; color: var(--soft); font-size: 14px; padding: 6px 0; }
+.ribo-panel canvas {
+  display: block; width: 100%; aspect-ratio: 1.35; max-height: 385px;
+  cursor: grab; touch-action: none; border-radius: 8px;
+}
+.ribo-panel canvas:active { cursor: grabbing; }
+.ribo-letter { margin: 5px 10px 2px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ribo-letter > span { font-size: 14px; color: var(--soft); }
+.ribo-letter div { font-size: 21px; line-height: 1.4; margin: 3px 0; }
+.ribo-letter strong { font-weight: 600; color: var(--accent); }
+.ribo-letter code { letter-spacing: .09em; font: 600 18px var(--mono); }
+.ribo-enter button { padding: 12px 24px; font-size: 17px; margin: 22px 0 0; }
+.ribo-fact { margin: 15px auto 11px; font-size: 18px; text-wrap: balance; }
+.ribo-behind { margin: 12px auto 0; color: var(--accent); font-size: 14px; text-wrap: balance; }
+.ribo-actions button:first-child:not(:disabled) { background: #ffab96; color: #252420; }
+.ribo-hint { color: var(--soft); font-size: 15px; text-wrap: balance; margin: 13px auto 0; }
+.ribo-lab details { color: var(--soft); max-width: 780px; margin: 18px auto; border-top: 1px solid var(--line); padding-top: 12px; }
+.ribo-lab details p { text-align: left; }
+.ribo-lab summary { cursor: pointer; color: #a5edcf; font-weight: 600; padding: 10px 0; }
+@media (max-width: 680px) {
+  .ribo-lab { padding: 9px 9px 28px; }
+  .ribo-lab nav { gap: 3px; }
+  .ribo-lab nav > a { font-size: 13px; width: auto; }
+  .ribo-level { padding: 2px; }
+  .ribo-level button { padding: 3px 8px; font-size: 13px; }
+  .ribo-lab h1 { margin: 11px auto 5px; font-size: 30px; }
+  .ribo-lab header p, .ribo-fact { font-size: 15px; line-height: 1.35; }
+  .ribo-lab header p { min-height: 2.7em; }
+  .ribo-toolbar { flex-direction: column; gap: 5px; margin: 11px 0 6px; }
+  .ribo-legend { font-size: 14px; gap: 13px; }
+  .ribo-camera { gap: 4px; }
+  .ribo-ruler { width: 70px; }
+  .ribo-camera button { min-height: 40px; width: 42px; }
+  .ribo-pair { gap: 6px; }
+  .ribo-panel { border-radius: 15px; padding: 7px 6px 8px; }
+  .ribo-art { display: none; }
+  .ribo-choice select { width: 100%; min-width: 0; font-size: 16px; padding: 2px; }
+  .ribo-panel canvas { width: calc(100% + 12px); margin-inline: -6px; aspect-ratio: .88; }
+  body[data-section=cells] main .ribo-source { font-size: 12px; text-wrap: balance; line-height: 1.25; }
+  .ribo-letter { margin: 0; padding: 5px 0 0; }
+  .ribo-letter > span { font-size: 13px; }
+  .ribo-letter div, .ribo-letter code { font-size: 16px; line-height: 1.2; text-wrap: balance; }
+  .ribo-actions { gap: 5px; align-items: stretch; }
+  .ribo-actions button { font-size: 14px; padding: 7px 8px; line-height: 1.25; text-wrap: balance; }
+  .ribo-lab .ribo-hint { font-size: 14px; }
+}
+@media (max-width: 365px) {
+  .ribo-level button { padding-inline: 4px; font-size: 12px; }
+  .ribo-choice select { font-size: 15px; }
+  .ribo-lab h1 { font-size: 27px; }
+  .ribo-actions button { font-size: 13px; padding: 6px; }
+}

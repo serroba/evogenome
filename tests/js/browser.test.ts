@@ -1197,9 +1197,37 @@ test('the packaged public preview works under a subpath with only the files Clou
       }
       assert.equal(explanations.size, 4);
       assert.equal(await page.run('location.hash'), '#/cells?a=pine&b=archaeon&feature=ribosomes');
+      await page.run('document.querySelector(".cell-zoom").click()');
+      await waitForElement('.ribo-panel');
+      assert.equal(await page.run('location.hash'), '#/cells?a=pine&b=archaeon&zoom=ribosome');
+      assert.equal(await page.run('document.documentElement.scrollWidth'), 320);
+      assert.deepEqual(await page.run('Array.from(document.querySelectorAll(".ribo-source"), s=>s.textContent)'),
+        ['Spinach chloroplast template ↗', 'AlphaFold prediction ↗']);
+      await page.run('document.querySelector(".ribo-enter button").click()');
+      await waitForElement('.ribo-compare:not([hidden])');
+      await page.run(`document.querySelector('[aria-label="Reset both views"]').click()`);
+      const plots = 'Array.from(document.querySelectorAll(".ribo-panel canvas"), c => c.toDataURL())';
+      const original = await page.run(plots) as string[];
+      assert.equal(original.length,2);
+      await page.run('document.querySelector(".ribo-panel canvas").dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowLeft"}))');
+      await sleep(250);
+      const rotated = await page.run(plots) as string[];
+      assert.ok(original.every((image,i) => image !== rotated[i]));
+      await page.run('document.querySelector(".ribo-actions button:last-child").click()');
+      assert.match(String(await page.run('document.querySelector(".ribo-fact").textContent')), /All 12 species/);
+      assert.equal(await page.run('new Set(Array.from(document.querySelectorAll(".ribo-letter strong"), el => el.textContent)).size'), 1);
+      await page.run('document.querySelector(".ribo-actions button").click()');
+      assert.equal(await page.run('new Set(Array.from(document.querySelectorAll(".ribo-letter strong"), el => el.textContent)).size'), 2);
+      assert.equal(await page.run('document.documentElement.scrollWidth'), 320);
+      await page.run('document.querySelector(".ribo-back").click()');
+      await waitForElement('.cell-pair');
+      assert.equal(await page.run('location.hash'), '#/cells?a=pine&b=archaeon&feature=ribosomes');
       await page.run('document.querySelector(".cell-protein").click()');
       await waitForElement('.protein-record[open]');
       assert.equal(await page.run('location.hash'), '#/tree?a=pine&view=protein');
+      await page.run('document.querySelector(".protein-zoom").click()');
+      await waitForElement('.ribo-panel');
+      assert.equal(await page.run('location.hash'), '#/cells?a=pine&b=human&zoom=protein');
     } finally { await page.send('Emulation.clearDeviceMetricsOverride'); }
     await go('#/change?step=5');
     await waitForElement('[data-clock-source=illustration]');
