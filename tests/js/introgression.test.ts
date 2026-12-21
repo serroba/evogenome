@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copiesAt, highlighted, patterns, pgr, sites, totalCopies } from '../../web/src/introgression.ts';
+import { ancestralTail, copiesAt, focalIndex, highlighted, oase, patterns, pgr, singleSiteCopies, singleSitePattern, sites, totalCopies } from '../../web/src/introgression.ts';
 
 test('PGR sites preserve the published interval and the two Altai calls per position', () => {
   assert.equal(pgr.start - 129269, 100877202);
@@ -28,4 +28,29 @@ test('counts of letters include all phased patterns, even those outside the thre
   assert.equal(patterns[2].copies, 20);
   assert.equal(patterns[2].letters.slice(4), highlighted.letters.slice(4));
   assert.equal(patterns[2].letters.slice(0, 4), patterns[0].letters.slice(0, 4));
+});
+
+test('a single A can occur without any of the other nine highlighted letters', () => {
+  assert.equal(focalIndex, 9);
+  assert.equal(singleSitePattern, 'CTTAACGGTA');
+  assert.equal(singleSiteCopies, 1);
+  assert.equal(copiesAt(focalIndex) - highlighted.copies - singleSiteCopies, 34);
+});
+
+test('conditional length model reproduces the published rounded tail and rate sensitivity', () => {
+  assert.equal(ancestralTail(1).toFixed(2), '0.02');
+  assert.equal(ancestralTail(0.5).toFixed(2), '0.21');
+});
+
+test('the seven inferred Oase segments stay on the five hg19 chromosome tracks', () => {
+  assert.deepEqual(oase.map(row => row.chromosome), [4, 5, 6, 9, 12]);
+  assert.equal(oase.reduce((sum,row) => sum + row.spans.length, 0), 7);
+  for (const row of oase) {
+    assert.ok(row.length <= oase[0].length);
+    let previous = 0;
+    for (const [start,end] of row.spans) {
+      assert.ok(previous < start && start < end && end <= row.length);
+      previous = end;
+    }
+  }
 });

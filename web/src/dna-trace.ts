@@ -1,3 +1,4 @@
+import { ancestryEvidence } from './ancestry-evidence.ts';
 import { svg } from './draw.ts';
 import { copiesAt, encounter, highlighted, patterns, pgr, sites, totalCopies } from './introgression.ts';
 import { el, fmt, put } from './ui.ts';
@@ -57,26 +58,30 @@ export function dnaTrace(q: URLSearchParams, save: () => void): HTMLElement {
   }
   const initial = sites.findIndex(s => s.id === q.get('trace'));
   choose(initial < 0 ? sites.length - 1 : initial);
-  return el('section', { class: 'atlas-panel trace' },
+  const evidence = ancestryEvidence();
+  const trace = el('section', { class: 'atlas-panel trace' },
     el('div', { class: 'atlas-night' },
       el('a', { class: 'trace-back', href: encounter }, '← Family tree'),
       el('h2', {}, 'Chromosome 11 · PGR'),
       el('p', {}, '10 sites across ' + fmt(pgr.end - pgr.start + 1) + ' DNA letters'),
       lens, grid, el('p', { class: 'trace-tip' }, count, 'Tap a column to compare. Gaps between sites vary.')),
     el('div', { class: 'atlas-caption' },
-      el('h2', {}, 'A pattern passed down together'),
-      el('p', {}, 'One matching letter could come from our distant common ancestor. ', el('strong', {}, 'A long run of matches'),
-        ' is a clue that the two groups met again much later.'),
-      el('p', {}, 'Look at the gold letters. Among 2,504 people, we found all ten together on ' + fmt(highlighted.copies) + ' chromosome copies. Another ' + fmt(patterns[2].copies) + ' share just the last six.'),
+      el('h2', {}, 'What do the matches tell us?'),
+      el('p', {}, 'Among 2,504 people, we found all ten gold letters together on ' + fmt(highlighted.copies) + ' chromosome copies. Another ' + fmt(patterns[2].copies) + ' share just the last six.'),
+      el('p', {}, 'We picked sites that tend to travel together and match the Altai woman. These ten sites alone can’t tell us how the letters got here.'),
+      el('button', { type: 'button', class: 'trace-open', onclick: () => {
+        evidence.querySelector('h2')?.focus({ preventScroll: true });
+        evidence.scrollIntoView({ block: 'start' });
+      } }, 'Could this have happened in us alone? ↓'),
       detail,
       el('a', { href: '#/change?step=4&gen=80' }, 'Why do pieces get shorter? →')),
-    el('details', { class: 'trace-sources' }, el('summary', {}, 'How do we know it came from Neandertals?'),
-      el('p', {}, 'Every generation, chromosome copies can swap pieces. A long matching stretch is unlikely to have stayed together since the ancient split between our lineages.'),
-      el('p', {}, 'Researchers tested that explanation using 28 variants around PGR. The length and pattern support later interbreeding. ',
+    el('details', { class: 'trace-sources' }, el('summary', {}, 'Where did these letters come from?'),
+      el('p', {}, 'Researchers identified this region using 28 variants around PGR. We show ten sites from a separate comparison. ',
         el('a', { href: 'https://doi.org/10.1093/molbev/msaa119' }, 'Zeberg and colleagues (2020) ↗')),
-      el('p', {}, 'We selected ten sites that vary together in the modern sample and where the Altai woman carried the highlighted letter. Her two letters at each site are shown together. We don’t know which ones ran together on one chromosome.'),
+      el('p', {}, 'The Altai woman’s two letters at each site are shown together. We don’t know which ones ran together on one chromosome.'),
       el('p', {}, 'The three most common patterns are shown. Another 52 copies have other combinations. Each person contributed two chromosome copies. These counts depend on how researchers inferred which letters travelled together.'),
       el('p', {}, `GRCh38 · chromosome 11 · ${fmt(pgr.start)}–${fmt(pgr.end)} · forward strand. `,
         el('a', { href: 'https://doi.org/10.1038/nature12886' }, 'Altai genome ↗'), ' · ',
         el('a', { href: 'https://doi.org/10.1038/nature15393' }, '1000 Genomes Phase 3 ↗'))));
+  return el('div', {}, trace, evidence);
 }

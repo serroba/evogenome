@@ -46,3 +46,32 @@ export const highlighted = patterns[1];
 export function copiesAt(index: number): number {
   return patterns.reduce((n, row) => n + (row.letters[index] === highlighted.letters[index] ? row.copies : 0), 0);
 }
+
+// Hold the A at rs1042838 fixed, then examine the other nine selected sites.
+// A match at just that site is consistent with several histories, including recombination.
+export const focalIndex = sites.findIndex(site => site.id === 'rs1042838');
+export const focalLetter = highlighted.letters.charAt(focalIndex);
+export const singleSitePattern = patterns[0].letters.slice(0, focalIndex) + focalLetter +
+  patterns[0].letters.slice(focalIndex + 1);
+export const singleSiteCopies = patterns.find(p => p.letters === singleSitePattern)?.copies ?? 0;
+
+// Zeberg et al. (2020), Evidence for Introgression. Given a shared site
+// inherited before the split, the distances to the first break on its two
+// sides are modelled as independent exponentials. Their sum has a gamma(2)
+// distribution. This is a conditional tail probability, not ancestry odds.
+export function ancestralTail(rateFactor: 1 | 0.5): number {
+  const generations = (200_000 + 100_000) / 25;
+  const breaksPerBase = rateFactor * 0.87 / 100 / 1_000_000;
+  const x = (pgr.end - pgr.start + 1) * breaksPerBase * generations;
+  return (1 + x) * Math.exp(-x);
+}
+
+// Fu et al. (2015), supplementary table S5.1. Approximate physical endpoints
+// and hg19 chromosome lengths in millions of bases. These are separate from PGR.
+export const oase = [
+  { chromosome: 4, length: 191.154276, spans: [[90.094, 115.953]] },
+  { chromosome: 5, length: 180.915260, spans: [[85.046, 147.953]] },
+  { chromosome: 6, length: 171.115067, spans: [[6.005, 17.957], [72.044, 88]] },
+  { chromosome: 9, length: 141.213431, spans: [[0.257, 27.978], [88.025, 113.983]] },
+  { chromosome: 12, length: 133.851895, spans: [[26.037, 91.946]] },
+] as const;

@@ -42,3 +42,40 @@ are one-based and inclusive. Keep allele order on the forward chromosome strand.
 shared period of gene flow at about 50,500–43,500 years ago from many genomes.
 The arrow marks its approximate midpoint. It represents populations, without
 identifying a particular parent, a single event or all contacts between groups.
+
+## What else could explain a match?
+
+The comparison fixes A at rs1042838 (site 10) and looks at the same nine
+other markers on each of 358 inferred copies. One copy has the common
+pattern at all nine, 323 have the highlighted pattern at all nine, and 34
+have a mixture. A single substitution could turn the common pattern into the
+first example. This observation alone cannot distinguish mutation, shuffling
+of inherited material or errors in phasing. [Lek et al. (2016)](https://pmc.ncbi.nlm.nih.gov/articles/PMC5018207/)
+describe recurrent mutations in human populations generally.
+
+The older inheritance exercise follows the length test in the PGR study above.
+Given a site shared through inheritance before the split, the model treats
+distances to breakpoints on either side as independent exponential variables.
+Their sum follows a gamma distribution of shape two. See the supplementary
+methods of [Huerta-Sánchez et al. (2014)](https://doi.org/10.1038/nature13408).
+For length L, recombination rate r per base per generation and combined
+branch duration t generations, the upper tail is (1 + x) exp(−x), with x = Lrt.
+
+Using the PGR paper's conservative branch durations (200,000 and 100,000
+years), 25 years per generation, 0.87 cM/Mb and the 56,211-base span gives
+0.0194, consistent with the authors' rounded 0.02. Halving the rate gives
+0.2092. This second setting is a sensitivity check. Neither value estimates
+the odds of interbreeding or the rate of repeated mutation. The 100 dots
+display the rounded conditional model prediction.
+
+## Evidence from a different genome
+
+[Fu et al. (2015)](https://doi.org/10.1038/nature14558) inferred seven large
+segments in Oase 1. The map uses the approximate physical endpoints in
+[supplementary table S5.1](https://pmc.ncbi.nlm.nih.gov/articles/instance/4537386/bin/NIHMS688129-supplement-1.pdf#page=15)
+and GRCh37 chromosome lengths from the UCSC hg19 chain. The five bars share
+a base-pair scale. The study used genetic lengths and simulations for the
+estimate of four to six generations. The seven intervals were selected for
+clarity and do not capture all Neandertal ancestry in this individual.
+This provides a separate line of evidence for contact between the groups.
+It does not assign the PGR variant to a particular ancestor.

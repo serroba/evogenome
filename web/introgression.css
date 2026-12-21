@@ -40,3 +40,39 @@
   .trace-sources { padding: 0 24px 22px; }
   .trace-sources[open] { grid-column: 1/-1; padding-top: 20px; }
 }
+
+/* Weigh a matching letter against a block of DNA and a separate ancient genome. */
+.trace button.trace-open { font-weight: 600; border: 0; }
+.evidence-lab { margin: 24px 0; scroll-margin-top: 16px; }
+.evidence-steps, .evidence-rates { display: flex; gap: 4px; }
+.evidence-steps { margin: 12px 0 8px; }
+.evidence-steps button, .evidence-rates button { flex: 1; padding: 9px 4px; font-size: clamp(13px, 3.6vw, 16px); }
+.evidence-steps button[aria-pressed=true] { background: var(--ink); color: white; }
+.evidence-lab .atlas-night { padding: 22px clamp(12px, 3vw, 26px); }
+.evidence-lab h3 { font-size: 20px; line-height: 1.25; margin: 0 0 10px; }
+.evidence-lab .atlas-night p { color: #d3e9e1; font-size: 15px; }
+.evidence-lab .atlas-night button:focus-visible { outline-color: white; }
+.evidence-lab .atlas-night .evidence-note { font-size: 14px; margin: 12px 0 0; }
+.evidence-lab .atlas-caption { padding-bottom: 20px; }
+.evidence-lab details { font-size: 14px; }
+.evidence-lab summary { font-weight: 600; cursor: pointer; padding: 6px 0; }
+.evidence-letters { font-size: 14px; }
+.evidence-row { display: grid; grid-template-columns: repeat(10,minmax(0,1fr)); gap: 3px; margin: 4px 0 12px; }
+.evidence-row > * { background: #ffffff14; color: #b5e8d6; text-align: center; font: bold 18px/34px var(--mono); border-radius: 4px; }
+.evidence-row .gold, .evidence-dots .gold, .evidence-reveal { background: #ffbf69; color: #352211; }
+.evidence-reveal { width: 100%; margin-top: 4px; border: none; font-weight: 600; padding: 10px; }
+.evidence-next { display: block; margin-top: 8px; color: #0f493a; font-weight: 600; background: #d5f3eb; border: 0; padding: 10px; }
+.evidence-next:hover { background: #aee9dc; }
+.evidence-reveal:hover { background: #ffdcab; }
+.evidence-rates button { color: white; background: none; border: 1px solid #80b4a5; }
+.evidence-rates button[aria-pressed=true] { background: #b2f2de; color: #0d382c; }
+.evidence-model { display: grid; grid-template-columns: 42% 1fr; align-items: center; gap: 5%; margin: 18px 0; }
+.evidence-dots { display: grid; grid-template-columns: repeat(10,1fr); gap: 3px; }
+.evidence-dots i { aspect-ratio: 1; background: #689388; border-radius: 50%; }
+.evidence-result strong { color: #ffbf69; font-size: clamp(18px, 3.7vw, 23px); line-height: 1.2; }
+.evidence-result span { display: block; font-size: 13px; }
+.evidence-fossil button { width: 100%; display: grid; grid-template-columns: 32px 1fr; align-items: center; background: none; color: white; border: 1px solid transparent; padding: 8px 5px 8px 0; }
+.evidence-fossil button:is([aria-pressed=true],:hover) { border-color: #aeeed8; background: #ffffff0c; }
+.evidence-fossil span { display: block; height: 14px; background: #659588; position: relative; overflow: hidden; border-radius: 8px; }
+.evidence-fossil i { position: absolute; top: 0; bottom: 0; background: #ffbf69; }
+.evidence-lab .atlas-night .evidence-lengths { color: #ffdb9d; font-weight: bold; margin-top: 12px; }
