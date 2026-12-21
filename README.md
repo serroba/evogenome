@@ -8,9 +8,9 @@ Every supporting exhibit should help answer a question about that history. Cells
 changes in DNA can do. Ancient genomes and fossils show what survives, what we can compare and where
 our evidence runs out.
 
-The site names its data sources and labels illustrations and simulations. No accounts or tracking by Evogenome,
-and no server-side code: the site is static files, and the browser fetches just the pieces it needs with HTTP
-range requests.
+The site names its data sources and labels illustrations and simulations. No account is needed.
+The browser loads static files and fetches just the pieces it needs with HTTP range requests.
+On evogenome.bio, you can turn off [site diagnostics](#site-diagnostics) in the footer.
 
 **Status: prototype.** The teaching text and models have not yet been reviewed by experts.
 
@@ -198,6 +198,31 @@ The build also writes `_headers`, the security headers Cloudflare Pages sends wi
 policy that allows only the site's own files, no framing by other sites, and no camera, microphone or location
 access. A new chapter that loads anything from another site needs an entry there (`HEADERS` in `tools/site.ts`).
 How to report a security problem: [SECURITY.md](SECURITY.md).
+
+## Site diagnostics
+
+On **evogenome.bio** and **www.evogenome.bio**, the footer’s **Privacy and site diagnostics**
+checkbox controls reporting to Honeycomb. Turning it off clears pending reports and saves the preference
+in local storage. The site honors Do Not Track and Global Privacy Control. Local builds, previews on
+pages.dev, the GitHub Pages mirror and the full genome explorer do not report.
+
+The browser sends chapter opens, selected feature uses, page load and first paint timings, the first
+slow frame (at least 100 ms, where supported), and error categories. Each signal counts at most once
+per chapter visit, up to 40 reports per page load. The site groups viewport widths below 768 pixels
+as small. These are counts of events, unsuitable for counting people or reconstructing sessions.
+
+The [Pages Function](functions/telemetry.ts) accepts small same-origin batches at `/telemetry`.
+It constructs independent OpenTelemetry spans for the `evogenome-web` service with the release commit,
+production environment and [approved fields](web/src/telemetry-schema.ts). Cloudflare handles the
+incoming request. The function sends Honeycomb no visitor IP, cookies, URLs, search text, gene choices,
+error messages, stack traces or persistent IDs. Delivery is best effort and never blocks exploration.
+
+The publish workflow copies the function and shared schema to `gh-pages` for Cloudflare to compile
+separately. Configure `HONEYCOMB_INGEST_KEY` once as an encrypted **production** variable in the
+`evogenome` Pages project, using an ingest key for Honeycomb’s `evogenome-web` environment.
+Keep the key out of Git, client builds and GitHub Actions. After rotating it, redeploy through CI.
+Without the key the endpoint returns 503. Verify a release in Honeycomb by filtering on
+`service.version` (first 12 commit characters) and grouping by `name` and `app.chapter`.
 
 ## Data sources
 

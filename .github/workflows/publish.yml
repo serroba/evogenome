@@ -49,6 +49,8 @@ jobs:
           npm ci --ignore-scripts
           npm run build
           node --experimental-strip-types --no-warnings=ExperimentalWarning tools/site.ts "$RUNNER_TEMP/site" "$COMMIT"
+          # Pages compiles functions/ separately from the static dist/ files. Secrets stay in Pages.
+          cp --parents functions/telemetry.ts web/src/telemetry-schema.ts "$RUNNER_TEMP/site/"
       - name: Nothing but the site goes out
         run: |
           cd "$RUNNER_TEMP/site"
