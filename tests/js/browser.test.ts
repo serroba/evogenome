@@ -111,6 +111,15 @@ before(async () => {
   const preview = handler(path.join(dir, 'preview'), path.join(dir, 'no-data'));
   server = http.createServer((req, res) => {
     const url = req.url ?? '/';
+    if (url === '/telemetry') {
+      // Exercise the browser's real POST headers against the same constraints as Pages.
+      const valid = req.method === 'POST' && req.headers.origin === base && req.headers.referer === undefined &&
+        req.headers.cookie === undefined && req.headers['content-type'] === 'application/json' &&
+        Number(req.headers['content-length']) > 0 && Number(req.headers['content-length']) <= 2048;
+      req.resume();
+      res.writeHead(valid ? 204 : 403).end();
+      return;
+    }
     if (!url.startsWith('/preview/')) { full(req, res); return; }
     req.url = url.slice('/preview'.length);
     preview(req, res);
@@ -1121,12 +1130,17 @@ test('without WebGL2, each 3D view says what it needs and offers a way on', asyn
 test('Honeycomb diagnostics omit selections, respect browser privacy and discard pending reports on opt-out', async () => {
   await snapshot();
   try {
-    await page.send('Page.navigate', { url: base + '/#/' });
+    // Use a distinct document so leaving the fixture discards its listeners and restores the app.
+    await page.send('Page.navigate', { url: base + '/?diagnostics=fixture#/' });
     await ready();
     const result = await page.run(`(async () => {
       const { startMonitoring } = await import('/js/telemetry.js');
-      const reports = [];
-      window.fetch = (url, options) => { reports.push([url, options]); return Promise.reject(new Error('offline')); };
+      const reports = [], send = window.fetch.bind(window);
+      window.fetch = (url, options) => {
+        const delivery = send(url, options);
+        reports.push([url, options, delivery]);
+        return delivery;
+      };
       const prod = 'https://evogenome.bio';
       const unstamped = startMonitoring(prod);
       document.head.insertAdjacentHTML('beforeend', '<meta name="evogenome-commit" content="abcdef012345">');
@@ -1156,9 +1170,11 @@ test('Honeycomb diagnostics omit selections, respect browser privacy and discard
       window.dispatchEvent(new Event('pagehide'));
       const persisted = localStorage.getItem('evogenome.telemetry.off');
       localStorage.removeItem('evogenome.telemetry.off');
-      return [!unstamped && !local && !gpc && !dnt, persisted, reports.length, ...reports[0]];
+      const [url, options, response] = reports[0];
+      return [!unstamped && !local && !gpc && !dnt, persisted, reports.length, url, options, (await response).status];
     })()`);
-    const [blocked, stored, count, url, options] = result as [boolean, string, number, string, RequestInit];
+    const [blocked, stored, count, url, options, status] = result as [boolean, string, number, string, RequestInit, number];
+    assert.equal(status, 204);
     assert.deepEqual([blocked, stored, count, url], [true, '1', 1, '/telemetry']);
     assert.equal(options.credentials, 'omit');
     assert.equal(options.referrerPolicy, 'no-referrer');
