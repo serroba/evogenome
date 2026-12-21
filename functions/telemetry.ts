@@ -7,12 +7,16 @@ const attribute = (key: string, stringValue: string) => ({ key, value: { stringV
 const randomId = () => crypto.randomUUID().replaceAll('-', '');
 const reply = (status: number) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
 
-function span({ name, chapter, ms }: Reading, device: string, now: number) {
+function span({ name, chapter, ms, resource, frame }: Reading, device: string, now: number) {
   const error = name.startsWith('error.');
   return {
     traceId: randomId(), spanId: randomId().slice(0, 16), name, kind: 1,
     startTimeUnixNano: String(now - ms) + '000000', endTimeUnixNano: String(now) + '000000',
     attributes: [attribute('app.chapter', chapter), attribute('app.viewport', device),
+      ...(resource ? [attribute('app.resource.kind', resource)] : []),
+      ...(frame ? [attribute('app.frame.longest_script', frame.source),
+        { key: 'app.frame.blocking_ms', value: { intValue: String(frame.blockingMs) } },
+        { key: 'app.frame.script_ms', value: { intValue: String(frame.scriptMs) } }] : []),
       { key: 'error', value: { boolValue: error } }],
     status: { code: error ? 2 : 1 },
   };

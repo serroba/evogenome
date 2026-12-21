@@ -163,7 +163,7 @@ export function showTree(view: HTMLElement, q: URLSearchParams): () => void {
           : 'The blue plane marks one moment in time. Each glowing dot on it is one ancestral branch. Watch two dots merge at a gold fork. Each stop has equal space, even when the time between stops varies.'));
     }
   }
-  function update(): void {
+  function update(paint = true): void {
     const when = dateAt(step), branches = lineages(step);
     date.textContent = when;
     count.textContent = branches === 1 ? '1 ancestral branch' : String(branches) + ' branches';
@@ -172,7 +172,8 @@ export function showTree(view: HTMLElement, q: URLSearchParams): () => void {
     rail.style.setProperty('--progress', String(step / forks.length * 100) + '%');
     prev.disabled = step === 0; next.disabled = step === forks.length;
     nodes.forEach((node, i) => { node.setAttribute('aria-pressed', String(step === i + 1)); });
-    explain(); draw();
+    explain();
+    if (paint) draw();
   }
   function labelPlay(running: boolean): void {
     const label = running ? 'Pause' : step === forks.length ? 'Replay' : 'Travel back';
@@ -259,6 +260,7 @@ export function showTree(view: HTMLElement, q: URLSearchParams): () => void {
   canvas.onlostpointercapture = e => { pointers.delete(e.pointerId); };
   const resize = new ResizeObserver(draw);
   resize.observe(stage);
-  update(); labelPlay(false);
+  update(false); // The initial ResizeObserver notification draws the tree.
+  labelPlay(false);
   return () => { pause(); resize.disconnect(); proteins.dispose(); };
 }

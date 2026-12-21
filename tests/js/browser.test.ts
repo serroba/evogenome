@@ -49,6 +49,7 @@ const WEB = path.join(ROOT, 'web');
 let dir = '', data = '', base = '', server: http.Server | null = null, chrome: ChildProcess | null = null;
 let page: Cdp;
 const problems: string[] = [];
+const previewArtRequests: string[] = [];
 
 // ---------- the smallest DevTools-protocol client that does the job ----------
 interface Message { id?: number; method?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: { message: string } }
@@ -121,6 +122,15 @@ before(async () => {
       return;
     }
     if (!url.startsWith('/preview/')) { full(req, res); return; }
+    // Simulate one interrupted illustration load. A persistent network block
+    // would deny the recovery request as well.
+    if (url.startsWith('/preview/js/abcdef123456/cell.svg')) {
+      previewArtRequests.push(url);
+      if (previewArtRequests.length === 1) {
+        res.writeHead(503, { 'Cache-Control': 'no-store' }).end();
+        return;
+      }
+    }
     req.url = url.slice('/preview'.length);
     preview(req, res);
   });
@@ -1152,6 +1162,13 @@ test('Honeycomb diagnostics omit selections, respect browser privacy and discard
       privacy('doNotTrack', '1');
       const dnt = startMonitoring(prod);
       privacy('doNotTrack', '0');
+      // Supply the same entries regardless of host speed or browser support.
+      let observe;
+      window.PerformanceObserver = class {
+        static supportedEntryTypes = ['long-animation-frame'];
+        constructor(callback) { observe = callback; }
+        observe() {}
+      };
       const monitoring = startMonitoring(prod);
       const setting = document.querySelector('footer input:enabled');
       monitoring.open('tree');
@@ -1162,6 +1179,16 @@ test('Honeycomb diagnostics omit selections, respect browser privacy and discard
       document.body.append(button);
       button.click();
       button.click();
+      button.dispatchEvent(new Event('error'));
+      const image = document.querySelector('img[data-art=cell]');
+      image.dispatchEvent(new Event('error'));
+      observe({ getEntries: () => [
+        { entryType: 'long-animation-frame', duration: 99 },
+        { entryType: 'long-animation-frame', duration: 125, blockingDuration: 61.8, scripts: [
+          { duration: 6, sourceURL: 'secret?gene=HBB' },
+          { duration: 87.3, sourceURL: 'https://example.com/secret/ribosome.js' },
+        ] },
+      ] });
       document.dispatchEvent(new Event('webglcontextlost'));
       window.dispatchEvent(new Event('pagehide'));
       monitoring.open('home');
@@ -1179,11 +1206,15 @@ test('Honeycomb diagnostics omit selections, respect browser privacy and discard
     assert.equal(options.credentials, 'omit');
     assert.equal(options.referrerPolicy, 'no-referrer');
     assert.ok(typeof options.body === 'string');
-    assert.doesNotMatch(options.body, /secret|HBB/);
+    assert.doesNotMatch(options.body, /secret|HBB|\.js|\.svg/);
     const body = JSON.parse(options.body) as { events: { chapter: string; name: string }[] };
     assert.deepEqual(body.events.map(e => [e.chapter, e.name]), [
-      ['tree', 'chapter.open'], ['tree', 'feature.tree'], ['tree', 'error.webgl_lost'],
+      ['tree', 'chapter.open'], ['tree', 'feature.tree'], ['tree', 'error.resource'],
+      ['tree', 'render.slow_frame'], ['tree', 'error.webgl_lost'],
     ]);
+    assert.deepEqual(body.events[2], { chapter: 'tree', name: 'error.resource', ms: 0, resource: 'cell' });
+    assert.deepEqual(body.events[3], { chapter: 'tree', name: 'render.slow_frame', ms: 125,
+      frame: { blockingMs: 62, scriptMs: 93, source: 'protein' } });
     assert.deepEqual(take(), []);
   } finally {
     await snapshot();
@@ -1203,14 +1234,19 @@ test('the packaged public preview works under a subpath with only the files Clou
   try {
     await page.send('Page.navigate', { url: base + '/preview/#/' });
     await ready();
+    await waitForElement('img[data-art=cell][src$="?retry=1"]');
+    assert.deepEqual(previewArtRequests, ['/preview/js/abcdef123456/cell.svg', '/preview/js/abcdef123456/cell.svg?retry=1']);
     assert.ok(await shows(/How does DNA tell time/));
     assert.equal(await page.run('document.querySelector("footer input")'), null);
     assert.equal(await page.run('getComputedStyle(document.querySelector(".clock-figure")).display'), 'flex');
     await page.run('Promise.all([...document.images].map(i => i.decode()))');
     assert.equal(await page.run('document.querySelectorAll("#chapters a").length'), 12);
     assert.equal(await page.run('document.querySelector(".starters")'), null);
+    assert.deepEqual(await page.run(`performance.getEntriesByType('resource')
+      .filter(e => ['tree.js', 'ribosome.js', 'gene.js', 'data.js', 'skull-story.js', 'explore.js'].includes(e.name.split('/').pop())).map(e => e.name)`), []);
     await page.run(`document.querySelector('.life-ribbon[href="#/tree"]').click()`);
     await waitForElement('.protein-row');
+    await ready(); // Wait for the initial canvas resize before comparing pixels.
     assert.equal(await page.run('document.querySelectorAll(".tree-tip").length'), 14);
     assert.equal(await page.run('document.querySelectorAll(".tree-node").length'), 13);
     assert.equal(await page.run('document.querySelector(".tree-count").textContent'), '14 branches');
@@ -1465,9 +1501,34 @@ test('the packaged public preview works under a subpath with only the files Clou
       await page.run('document.querySelector(".cell-protein").click()');
       await waitForElement('.protein-record[open]');
       assert.equal(await page.run('location.hash'), '#/tree?a=pine&view=protein');
-      await page.run('document.querySelector(".protein-zoom").click()');
+      await page.run(`(() => {
+        performance.clearResourceTimings();
+        const ctx = CanvasRenderingContext2D.prototype, put = ctx.putImageData;
+        window.paints = 0;
+        ctx.putImageData = function (...args) {
+          if (this.canvas.closest('.ribo-panel')) window.paints++;
+          return put.apply(this, args);
+        };
+        window.restorePaint = () => { ctx.putImageData = put; };
+        document.querySelector(".protein-zoom").click();
+      })()`);
       await waitForElement('.ribo-panel');
+      await ready();
+      assert.equal(await page.run('window.restorePaint(); window.paints'), 2);
+      assert.deepEqual(await page.run(`performance.getEntriesByType('resource')
+        .filter(e => e.name.endsWith('life.json') || e.name.endsWith('tree-examples.json')).map(e => e.name)`), []);
       assert.equal(await page.run('location.hash'), '#/cells?a=pine&b=human&zoom=protein');
+      // Moving only the ring must match a fresh render of the new selection.
+      assert.deepEqual(await page.run(`(async () => {
+        const capture = () => ${plots};
+        const before = capture();
+        document.querySelector('.ribo-actions button').click();
+        const stepped = capture();
+        document.querySelector('[aria-label="Zoom in"]').click();
+        await new Promise(requestAnimationFrame);
+        document.querySelector('[aria-label="Reset both views"]').click();
+        return capture().map((image, i) => image === stepped[i] && image !== before[i]);
+      })()`), [true, true]);
     } finally { await page.send('Emulation.clearDeviceMetricsOverride'); }
     await go('#/tree?a=human');
     await waitForElement('.tree-family:not([hidden])');

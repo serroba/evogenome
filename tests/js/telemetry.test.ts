@@ -33,7 +33,12 @@ test('Pages accepts only same-origin, bounded batches with known dimensions', as
     [post({ ...batch, device: 'browser' }), 400], [post({ ...batch, events: [] }), 400],
     [post({ ...batch, events: Array.from({ length: 9 }, () => event) }), 400],
   ];
-  for (const bad of [{ name: 'secret' }, { chapter: 'tree?gene=HBB' }, { ms: -1 }, { ms: 2.5 }, { ms: 60001 }]) {
+  const frame = { blockingMs: 56, scriptMs: 98, source: 'protein' };
+  for (const bad of [{ name: 'secret' }, { chapter: 'tree?gene=HBB' }, { ms: -1 }, { ms: 2.5 }, { ms: 60001 },
+    { frame }, { resource: 'cell' }, { name: 'error.resource', resource: '/secret.svg' },
+    { name: 'render.slow_frame', frame: { ...frame, source: 'secret.js' } },
+    { name: 'render.slow_frame', frame: { ...frame, blockingMs: '56' } },
+    { name: 'render.slow_frame', frame: { ...frame, scriptMs: 60001 } }]) {
     invalid.push([post({ ...batch, events: [event, { ...event, ...bad }] }), 400]);
   }
   for (const [request, status] of invalid) {
@@ -45,6 +50,8 @@ test('Pages accepts only same-origin, bounded batches with known dimensions', as
 test('OTLP carries the release, duration and error category without visitor-controlled fields or headers', async () => {
   const request = post({ ...batch, url: 'sensitive', events: [
     { ...event, search: 'sensitive' }, { ...event, name: 'error.script', ms: 0, message: 'sensitive' },
+    { ...event, name: 'error.resource', ms: 0, resource: 'portrait', url: 'sensitive' },
+    { ...event, name: 'render.slow_frame', frame: { source: 'clock', scriptMs: 9, blockingMs: 0, url: 'sensitive' } },
   ] }, { cookie: 'sensitive', referer: 'sensitive', 'x-forwarded-for': 'sensitive' });
   let outbound: Request | undefined;
   const result = await collect({ request, env }, (url, options) => {
@@ -63,12 +70,18 @@ test('OTLP carries the release, duration and error category without visitor-cont
   assert.match(json, /evogenome-web/);
   assert.match(json, /0123456789ab/);
   const spans = (JSON.parse(json) as { resourceSpans: [{ scopeSpans: [{ spans: {
-    name: string; startTimeUnixNano: string; endTimeUnixNano: string;
+    name: string; startTimeUnixNano: string; endTimeUnixNano: string; attributes: { key: string; value: unknown }[];
     status: { code: number }; traceId: string; spanId: string;
   }[] }] }] }).resourceSpans[0].scopeSpans[0].spans;
   const [load, error] = spans;
   assert.ok(load && error);
-  assert.deepEqual(spans.map(s => s.name), ['page.load', 'error.script']);
+  assert.deepEqual(spans.map(s => s.name), ['page.load', 'error.script', 'error.resource', 'render.slow_frame']);
+  assert.deepEqual(spans[2]?.attributes.find(a => a.key === 'app.resource.kind')?.value, { stringValue: 'portrait' });
+  assert.deepEqual(spans[3]?.attributes.filter(a => a.key.startsWith('app.frame.')), [
+    { key: 'app.frame.longest_script', value: { stringValue: 'clock' } },
+    { key: 'app.frame.blocking_ms', value: { intValue: '0' } },
+    { key: 'app.frame.script_ms', value: { intValue: '9' } },
+  ]);
   assert.equal(BigInt(load.endTimeUnixNano) - BigInt(load.startTimeUnixNano), 1234000000n);
   assert.match(load.traceId, /^[0-9a-f]{32}$/);
   assert.match(load.spanId, /^[0-9a-f]{16}$/);

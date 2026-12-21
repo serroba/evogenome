@@ -100,6 +100,7 @@ export function drawTree(canvas: HTMLCanvasElement, frame: Frame): void {
     const z = p.x * sin + p.z * cos;
     return { x: cx + radius * (p.x * cos - p.z * sin), y: yAt(p.step) + depthRadius * z, depth: z };
   };
+  ctx.lineCap = 'round';
   for (let i = 0; i <= count; i++) ring(ctx, cx, yAt(i), radius, depthRadius, false);
   ring(ctx, cx, yAt(step), radius, depthRadius, true);
   const chosen = Number.isInteger(step) && step > 0 ? descendants(step) : [];
@@ -109,7 +110,6 @@ export function drawTree(canvas: HTMLCanvasElement, frame: Frame): void {
     const parent = project(e.b), tip = project(e.a);
     return { ...e, selected, parent, tip, depth: (tip.depth + parent.depth) / 2 };
   }).sort((a,b) => a.selected === b.selected ? a.depth - b.depth : Number(a.selected) - Number(b.selected));
-  ctx.lineCap = 'round';
   for (const e of projected) {
     const ink = e.selected ? '#ffda83' : e.ink;
     ctx.globalAlpha = e.selected ? 1 : picked.length > 0 ? .28 : .77 + e.depth * .17;

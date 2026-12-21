@@ -207,7 +207,10 @@ in local storage. The site honors Do Not Track and Global Privacy Control. Local
 pages.dev, the GitHub Pages mirror and the full genome explorer do not report.
 
 The browser sends chapter opens, selected feature uses, page load and first paint timings, the first
-slow frame (at least 100 ms, where supported), and error categories. Each signal counts at most once
+slow frame (at least 100 ms, where supported), and error categories. Slow frames include main-thread
+blocking time, total reported script time and a category for the longest script (clock, protein, other
+or none). Resource errors include a fixed category such as a stylesheet or a Home illustration.
+Each signal counts at most once
 per chapter visit, up to 40 reports per page load. The site groups viewport widths below 768 pixels
 as small. These are counts of events, unsuitable for counting people or reconstructing sessions.
 

@@ -78,9 +78,9 @@ export function mountClock(root: HTMLElement, params: URLSearchParams): () => vo
     const angle = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : elapsed * .009;
     points = drawCopies(canvas, angle, visible(), chosen);
   }
-  function redraw(): void {
+  function redraw(paint = true): void {
     const shown = visible(), count = shown.length;
-    render();
+    if (paint) render();
     legend.textContent = differences(count) + ' in 1 million letters';
     const first = shown.filter(d => d.copy === 0).length;
     canvas.setAttribute('aria-label', 'Two DNA copies. ' + fmt(first) + ' changes on A, ' + fmt(count-first) + ' on B.');
@@ -137,7 +137,9 @@ export function mountClock(root: HTMLElement, params: URLSearchParams): () => vo
     track.hidden = i !== 0; result.hidden = i === 0; rate.hidden = i !== 1;
     rerun.hidden = onwards.hidden = i !== 2; next.hidden = i === 2;
     next.textContent = i === 0 ? 'Read the molecular clock →' : 'Test the estimate →';
-    redraw();
+    // ResizeObserver delivers the initial size before paint. Drawing here too
+    // would build both helices twice and force layout while mounting the page.
+    redraw(!initialLoad);
     if (!initialLoad) {
       save();
       title.focus({ preventScroll: true });

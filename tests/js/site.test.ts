@@ -34,6 +34,24 @@ test('closure: a missing module is an error', () => {
   assert.throws(() => closure(path.join(web, 'js'), 'explore.js'), /gone\.js is imported/);
 });
 
+test('lazy chapters and their dependencies ship without preloading them on Home', () => {
+  const web = webFolder({
+    'index.html': PAGE, 'style.css': '',
+    'js/app.js': 'import "./home.js"; const open = () => import("./lazy.js");',
+    'js/home.js': '', 'js/lazy.js': 'import "./renderer.js";', 'js/renderer.js': '',
+  });
+  const out = path.join(web, 'out');
+  const files = build(web, out, '0123456789ab', []);
+  const page = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  assert.match(page, /rel="modulepreload" href="js\/0123456789ab\/home\.js"/);
+  for (const name of ['lazy.js', 'renderer.js']) {
+    assert.ok(files.includes('js/0123456789ab/' + name));
+    assert.ok(!page.includes(name));
+  }
+  fs.writeFileSync(path.join(web, 'js/lazy.js'), 'import("./missing.js")');
+  assert.throws(() => build(web, out, '0123456789ab', []), /missing\.js is imported/);
+});
+
 test('build: the page, its style and its modules, stamped with the commit', () => {
   const web = webFolder({
     'index.html': PAGE, 'style.css': 'body{}',

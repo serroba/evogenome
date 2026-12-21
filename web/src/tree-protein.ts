@@ -1,8 +1,8 @@
 // Each row follows the same human protein position back to its own DNA.
-import { asset, el, put } from './ui.ts';
+import { el, put } from './ui.ts';
 import { portrait } from './life.ts';
 import { AMINO } from './genetics.ts';
-import { sharedProtein, type ProteinRow, type SharedProtein } from './shared-protein.ts';
+import { loadSharedProtein, type ProteinRow, type SharedProtein } from './shared-protein.ts';
 import { names, species, type Species } from './tree-model.ts';
 
 const amino = (letter: string): string => AMINO[letter]?.[1] ?? letter;
@@ -98,15 +98,10 @@ export function proteinPanel(pick: (id: Species) => void, reset: () => void, sta
       return box;
     }) : null);
   }
-  async function read(file: string): Promise<unknown> {
-    const response = await fetch(asset(file));
-    if (!response.ok) throw new Error('Missing reference');
-    return response.json();
-  }
   put(root, el('p', {}, 'Reading the DNA…'));
-  void Promise.all([read('life.json'),read('tree-examples.json')]).then(([life, extra]) => {
+  void loadSharedProtein().then(protein => {
     if (!alive) return;
-    data = sharedProtein(life, extra);
+    data = protein;
     put(root, heading, el('p', {}, 'Cells use tiny machines called ribosomes to build proteins. All 14 species carry DNA for a part called uS3.'),
       fact, actions, zoom,
       el('div', { class: 'protein-head' }, el('span', {}, 'Species'), el('span', {}, 'DNA'), el('span', {}, 'Protein')),
