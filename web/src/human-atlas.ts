@@ -2,6 +2,9 @@ import { traitView } from './trait-view.ts';
 import { migrations } from './migrations.ts';
 import { asset, el, fmt, publicPreview, put } from './ui.ts';
 import { PARTED } from './kinship.ts';
+import { contactAge, traceDNA } from './introgression.ts';
+import { dnaTrace } from './dna-trace.ts';
+import { svg } from './draw.ts';
 
 import { skulls3D } from './skulls.ts';
 
@@ -16,15 +19,9 @@ const moments = [
   { age: PARTED.nean_deni, x: 96, y: 133, title: 'Two sister lineages', text: 'Neandertals and Denisovans began to separate. They share a more recent common ancestor with each other than either does with us.', step: 6, source: split },
   { age: 120000, x: 168, y: 101, title: 'A toe bone in Siberia', text: 'DNA preserved in a toe bone from Denisova Cave allows us to read the genome of an individual Neandertal woman.', step: 5, source: split },
   { age: 90000, x: 218, y: 133, title: 'A daughter of both groups', text: 'Denny had a Neandertal mother and a Denisovan father. The short bridge between branches represents her parents.', step: 4, source: 'https://pubmed.ncbi.nlm.nih.gov/30135579/' },
-  { age: 45000, x: 266, y: 40, title: 'An encounter recorded in DNA', text: 'Early Homo sapiens in Europe already carried long stretches of Neandertal DNA inherited from ancestors who met a few thousand years earlier.', step: 3, source: 'https://doi.org/10.1038/s41586-024-08420-x' },
-  { age: 0, x: 318, y: 40, title: 'One surviving lineage', text: 'Everyone living today belongs to Homo sapiens. Some people also carry stretches of DNA inherited from Neandertals or Denisovans.', step: 1, source: split },
+  { age: contactAge, x: 266, y: 40, title: 'When our branches met again', text: 'Neandertals and Homo sapiens had children together. The gold arrow follows DNA those children inherited from Neandertals.', step: 3, source: 'https://doi.org/10.1126/science.adq3010' },
+  { age: 0, x: 318, y: 40, title: 'Pieces of that meeting survive', text: 'Over generations, chromosomes swapped pieces, breaking long stretches into shorter ones. Many people with ancestry outside Africa carry about 1–2% Neandertal DNA. The pieces vary from person to person.', step: 1, source: 'https://www.mpg.de/23832006/1205-evan-new-timeline-for-neandertal-gene-flow-event-150495-x' },
 ] as const;
-
-function svg(tag: string, attrs: Record<string, string | number>): SVGElement {
-  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-  return node;
-}
 
 function marker(x: number, y: number, label: string, action: () => void): HTMLButtonElement {
   return el('button', { type: 'button', class: 'atlas-pin', 'aria-label': label, title: label,
@@ -32,10 +29,11 @@ function marker(x: number, y: number, label: string, action: () => void): HTMLBu
 }
 
 function timeline(a: Human, b: Human, q: URLSearchParams, save: () => void): HTMLElement {
-  const graphic = svg('svg', { viewBox: '0 0 340 194', 'aria-hidden': 'true' });
+  const graphic = svg('svg', { viewBox: '0 0 340 194', 'aria-label': 'Human lineages and the passage of Neandertal DNA into Homo sapiens' });
   const chart = el('div', { class: 'atlas-chart' }, graphic);
   const caption = el('div', { class: 'atlas-caption', 'aria-live': 'polite' });
   const stamp = el('strong');
+  const today = el('button', { type: 'button', onclick: () => { select(moments.length - 1); } }, 'Today');
   const rail = el('input', { type: 'range', min: 0, max: moments.length - 1, step: 1, 'aria-label': 'Time in human evolution' });
   const path = (d: string, stroke: string, width = 4): void => {
     graphic.append(svg('path', { d, stroke, 'stroke-width': width, 'stroke-linecap': 'round', fill: 'none' }));
@@ -50,23 +48,37 @@ function timeline(a: Human, b: Human, q: URLSearchParams, save: () => void): HTM
     graphic.append(label);
   };
   branch('human', 'M24 93C59 93 48 40 95 40H318', 86, 26);
-  branch('neandertal', 'M96 133C126 133 115 101 154 101H278', 154, 87);
+  branch('neandertal', 'M96 133C126 133 115 101 154 101H278', 114, 87);
   branch('denisovan', 'M96 133C126 133 115 165 154 165H278', 154, 186);
   path('M218 101V165', '#f6ebd4', 2);
+  // Keep the main lineages visible. The thin gold strand traces one contribution to our ancestry.
+  const arc = 'M237 101C255 101 240 58 266 49';
+  const inherited = svg('path', { d: 'M277 47H312', stroke: colour.neandertal, 'stroke-width': 3, 'stroke-linecap': 'round' });
+  const flow = svg('a', { class: 'atlas-flow', href: traceDNA, 'aria-label': 'Trace Neandertal DNA into chromosome 11' },
+    svg('path', { d: arc, stroke: 'transparent', 'stroke-width': 28, fill: 'none' }),
+    svg('path', { d: arc, stroke: colour.neandertal, 'stroke-width': 4, fill: 'none' }),
+    svg('path', { class: 'signal', d: arc, stroke: 'white', 'stroke-width': 4, 'stroke-linecap': 'round', fill: 'none' }),
+    svg('path', { d: 'M259 44L273 47L264 56Z', fill: colour.neandertal }),
+    inherited,
+    svg('text', { x: 265, y: 78, fill: colour.neandertal, 'font-weight': 700, 'font-size': 13 }, 'DNA ↗'));
   const cursor = svg('path', { stroke: '#edf7ea', 'stroke-dasharray': '3 4', opacity: 0.65 });
-  graphic.append(cursor);
+  graphic.append(cursor, flow);
   const buttons = moments.map((m, i) => marker(m.x, m.y, m.title, () => { select(i); }));
   chart.append(...buttons);
   function select(i: number): void {
     const m = moments[i];
     if (!m) return;
     const age = m.age === 0 ? 'Today' : fmt(m.age) + ' years ago';
-    stamp.textContent = age;
+    stamp.textContent = (m.age === contactAge ? 'About ' : '') + age;
+    flow.classList.toggle('future', m.age > contactAge);
+    inherited.setAttribute('stroke-dasharray', m.age === 0 ? '8 6 4 6 2 6' : 'none');
     rail.value = String(i);
     rail.setAttribute('aria-valuetext', age);
     cursor.setAttribute('d', `M${m.x} 0V194`);
     buttons.forEach((button, j) => { button.setAttribute('aria-pressed', String(i === j)); });
     put(caption, el('h2', {}, m.title), el('p', {}, m.text),
+      m.age === contactAge ? el('p', {}, 'Scientists date the main exchange to roughly 50,500–43,500 years ago. Move to Today to see what survived.') : null,
+      m.age <= contactAge ? el('a', { class: 'trace-open', href: traceDNA }, 'Find this DNA on chromosome 11 →') : null,
       publicPreview ? el('a', { href: '#/change?step=4&gen=80' }, 'Date an encounter through DNA →')
         : el('a', { href: '#/relatives?step=' + String(m.step) }, 'Visit in 3D →'),
       m.step === 4 ? el('a', { href: '#/denny' }, 'Discover Denny’s story →') : null,
@@ -74,10 +86,11 @@ function timeline(a: Human, b: Human, q: URLSearchParams, save: () => void): HTM
     q.set('age', String(m.age)); save();
   }
   rail.oninput = () => { select(rail.valueAsNumber); };
-  const start = moments.findIndex(m => String(m.age) === q.get('age'));
-  select(start < 0 ? (a === 'neandertal' ? 3 : 0) : start);
+  const age = q.get('age') === '45000' ? String(contactAge) : q.get('age');
+  const start = moments.findIndex(m => String(m.age) === age);
+  select(start < 0 ? (a === 'neandertal' ? 3 : b === 'neandertal' ? 4 : 0) : start);
   return el('div', { class: 'atlas-panel' }, el('div', { class: 'atlas-night' }, stamp, chart, rail,
-    el('div', { class: 'atlas-scale' }, '650,000 years ago', el('span', {}, 'Today'))), caption,
+    el('div', { class: 'atlas-scale' }, el('button', { type: 'button', onclick: () => { select(0); } }, '650,000 years ago'), today)), caption,
     el('p', { class: 'fine' }, 'Tap a dot or drag through six events. Dates are approximate. Spacing and branch ends are schematic.'));
 }
 
@@ -165,18 +178,27 @@ export function atlas(a: Human, b: Human, q: URLSearchParams, pairs: HTMLElement
     for (const link of pairs.querySelectorAll('a')) {
       const next = new URLSearchParams(q);
       next.set('pair', link.dataset['pair'] ?? '');
+      next.delete('trace');
+      if (q.has('trace')) next.delete('age');
       link.href = '#/humans?' + next.toString();
     }
   }
   const modes = ['Time', 'Fossils', 'Anatomy', 'Globe', 'Genes'];
   const buttons = modes.map(mode => el('button', { type: 'button', onclick: () => { choose(mode); } }, mode));
-  function choose(mode: string): void {
+  function choose(mode: string, openTrace = false): void {
+    if (!openTrace) q.delete('trace');
     q.set('view', mode.toLowerCase());
     buttons.forEach((button, i) => { button.setAttribute('aria-pressed', String(modes[i] === mode)); });
-    put(panel, mode === 'Genes' ? traitView(a,b,q,save) : mode === 'Fossils' ? fossils(a, b, q, save) : mode === 'Anatomy' ? anatomy(a, b, q, save) : mode === 'Globe' ? migrations(a,b,q,save) : timeline(a, b, q, save));
+    put(panel, openTrace ? dnaTrace(q, save)
+      : mode === 'Genes' ? traitView(a,b,q,save)
+      : mode === 'Fossils' ? fossils(a, b, q, save)
+      : mode === 'Anatomy' ? anatomy(a, b, q, save)
+      : mode === 'Globe' ? migrations(a,b,q,save)
+      : timeline(a, b, q, save));
     save();
   }
   tabs.append(...buttons);
-  choose(modes.find(mode => mode.toLowerCase() === q.get('view')) ?? 'Time');
+  const initial = modes.find(mode => mode.toLowerCase() === q.get('view')) ?? 'Time';
+  choose(initial, initial === 'Time' && b === 'neandertal' && q.has('trace'));
   return el('section', {}, tabs, panel);
 }

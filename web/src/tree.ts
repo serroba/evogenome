@@ -1,4 +1,5 @@
 import { el, put } from './ui.ts';
+import { encounter } from './introgression.ts';
 import { svg } from './draw.ts';
 import { portrait } from './life.ts';
 import { childrenOf, dateAt, descendants, forks, label as nodeLabel, lineages, meeting, names, parentOf, species, type NodeId, type Species } from './tree-model.ts';
@@ -61,6 +62,7 @@ export function showTree(view: HTMLElement, q: URLSearchParams): () => void {
   const next = control('Next stop', 'M9 5l7 7-7 7', () => { go(Math.floor(step) + 1); });
   const play = el('button', { type: 'button', class: 'tree-play', onclick: toggle });
   const chrom = el('a', { class: 'tree-chromosomes' }, 'Compare chromosomes →');
+  const family = el('a', { class: 'tree-family', href: encounter }, 'How did Neandertal DNA reach us? →');
   const dna = el('a', { class: 'tree-dna', href: '#/life' }, 'Compare DNA →');
   const cells = el('a', { class: 'tree-cells', href: '#/cells' }, el('span', {}, 'Compare '), 'cells →');
   const walk = el('nav', { class: 'tree-walk', 'aria-label': 'Follow a branch' });
@@ -85,7 +87,7 @@ export function showTree(view: HTMLElement, q: URLSearchParams): () => void {
     el('div', { class: 'tree-workspace' },
       el('div', { class: 'tree-left' },
         el('div', { class: 'tree-scene' }, stage, orbit), walk,
-        el('div', { class: 'tree-lesson' }, story, dna, chrom)),
+        el('div', { class: 'tree-lesson' }, story, dna, chrom, family)),
       proteins.root), sources()));
 
   let frame = 0, timer = 0, lastStory = '';
@@ -128,6 +130,7 @@ export function showTree(view: HTMLElement, q: URLSearchParams): () => void {
     const examples = fork && !a ? childrenOf(stop).map(child => descendants(child)[0]) : [];
     const left = a ?? examples[0] ?? 'human';
     const right = b ?? examples[1] ?? (left === 'ecoli' || left === 'archaeon' ? 'human' : 'ecoli');
+    family.hidden = !picked.includes('human');
     chrom.href = '#/chromosomes?a=' + left + '&b=' + right;
     cells.href = '#/cells?a=' + left + '&b=' + right;
     prompt.textContent = a ? b ? names[a] + ' + ' + names[b] : names[a] + ' · Choose a second species'

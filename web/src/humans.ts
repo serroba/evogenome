@@ -1,6 +1,7 @@
 // A pair can be explored without WebGL or a mounted genome store.
 import { optionalJson } from './data.ts';
 import { threeSchema } from './schemas.ts';
+import { traceDNA } from './introgression.ts';
 import { atlas, type Human } from './human-atlas.ts';
 import { perTenThousand } from './kinship.ts';
 import { el, fmt, publicPreview, put } from './ui.ts';
@@ -38,6 +39,7 @@ export function showHumans(view: HTMLElement, params: URLSearchParams): void {
     el('a', { 'data-pair': p.key, href: '#/humans?pair=' + p.key, 'aria-current': p === pair ? 'page' : null },
       el('span', {}, groups[p.a].name), el('span', {}, '+ ' + groups[p.b].name))));
   const restoreFocus = document.activeElement?.closest('.human-pairs');
+  const followTrace = view.querySelector('.humans') !== null && (params.has('trace') || view.querySelector('.trace') !== null);
   put(view, el('article', { class: 'humans' },
     el('h1', {}, 'The human family'), nav, atlas(a, b, params, nav),
     el('details', { class: 'human-samples' }, el('summary', {}, 'Whose DNA are we comparing?'),
@@ -50,9 +52,20 @@ export function showHumans(view: HTMLElement, params: URLSearchParams): void {
         el('a', { href: '#/kin?step=4&group=' + pair.group }, 'Find shared letters on chromosomes'),
         el('a', { href: '#/kin?step=6' }, 'Explore clues to appearance'))),
     el('section', { class: 'human-story' }, el('h2', {}, pair.title), el('p', {}, pair.story),
-      el('div', { class: 'human-links' }, el('a', { href: publicPreview ? '#/denny' : '#/relatives?step=' + (sisters ? '4' : '3') }, 'See where the branches meet again'),
+      el('div', { class: 'human-links' },
+        b === 'neandertal' ? el('a', { href: traceDNA }, 'Read the letters on chromosome 11 →') : null,
+        publicPreview ? (sisters ? el('a', { href: '#/denny' }, 'Meet Denny →') : null)
+          : el('a', { href: '#/relatives?step=' + (sisters ? '4' : '3') }, 'See where the branches meet again'),
         el('a', { href: pair.study }, pair.author)))));
   if (restoreFocus) nav.querySelector<HTMLAnchorElement>('a[aria-current]')?.focus({ preventScroll: true });
+  else if (followTrace) {
+    const panel = view.querySelector<HTMLElement>('.atlas-panel');
+    if (panel) {
+      panel.tabIndex = -1;
+      panel.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: 'nearest' });
+    }
+  }
   if (publicPreview) return;
 
   void optionalJson('three/genome.json', threeSchema).then(t => {

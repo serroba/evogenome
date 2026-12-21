@@ -6,6 +6,7 @@ import { threeSchema, type Three } from './schemas.ts';
 import { guide, guess, recap, type Guide } from './teach.ts';
 import { svg, title } from './draw.ts';
 import { el, publicPreview, put, fmt, bp, remember } from './ui.ts';
+import { traceDNA } from './introgression.ts';
 import { passOn, piecesLeft, shareOf, type Seg } from './changing.ts';
 
 const STEPS = ['A copying mistake', 'One copy from each parent', 'Shuffled every generation', 'Pieces get shorter', 'Differences as a clock'] as const;
@@ -78,6 +79,7 @@ export function showChange(view: HTMLElement, params: URLSearchParams): () => vo
     put(panel,
       el('p', { class: 'count' }, `Step ${step + 1} of ${STEPS.length}`),
       el('h2', {}, STEPS[step]),
+      step === 3 ? el('a', { href: traceDNA }, 'See a real stretch of Neandertal DNA on chromosome 11 →') : null,
       guide(t),
       step === STEPS.length - 1 ? recap('Two ways to read time in DNA', [
         'New letters can accumulate on both branches of a family tree. Their number helps us estimate when two copies of DNA shared an ancestor.',
