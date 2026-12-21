@@ -24,6 +24,7 @@ import { showRead } from "./read.js";
 import { showRun } from "./run.js";
 import { showChange } from "./change.js";
 import { mountKaryotype } from "./karyotype.js";
+import { startMonitoring } from "./telemetry.js";
 const view = byId('view'), crumbs = byId('crumbs'), source = byId('source'), search = byId('search');
 function setCrumbs(parts, includeGenomes = true) {
     if (includeGenomes)
@@ -159,6 +160,7 @@ document.addEventListener('focusin', e => {
         closeMenu();
 });
 let leave = null;
+const monitoring = publicPreview ? startMonitoring() : undefined;
 async function route() {
     closeMenu();
     const [path = '', query = ''] = location.hash.replace(/^#\/?/, '').split('?');
@@ -198,6 +200,8 @@ async function route() {
             location.replace(`#/cell?${query}`);
             return;
         } // old links to the journey
+        if (changed)
+            monitoring?.open(section);
         if (first === undefined || first === 'skulls') {
             setCrumbs([], false);
             setSource(section === 'skulls' ? 'skulls' : 'home');
@@ -319,6 +323,7 @@ async function route() {
         }
     }
     catch (e) {
+        monitoring?.routeError();
         console.error(e);
         const message = e instanceof Error ? e.message : String(e);
         put(view, el('section', { class: 'intro' }, el('h1', {}, 'That page could not be loaded'), el('p', {}, `${message} Check that the data folder is available, then `, el('a', { href: '#/' }, 'start again'), '.')));
