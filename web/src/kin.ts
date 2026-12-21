@@ -5,6 +5,7 @@
 // Logic and teaching text for the groups are in kinship.ts. Hand-written teaching text: NOT yet reviewed by a biologist.
 import * as data from './data.ts';
 import { threeSchema, traitsSchema, type Three, type ThreeGene, type ThreeSite, type Traits } from './schemas.ts';
+import { contactAge, traceDNA } from './introgression.ts';
 import { eyeQuestion, traitCards } from './looks.ts';
 import { guide, plain } from './teach.ts';
 import { el, put, fmt, bp, link, remember, hex } from './ui.ts';
@@ -132,6 +133,7 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
       el('p', { class: 'count' }, `Step ${step + 1} of ${STEPS.length}`),
       el('h2', {}, STEPS[step]),
       step === LOOKS ? navBelow : null,
+      step <= 1 || (step === 3 && focus === 'nean_us') ? el('a', { href: traceDNA }, 'How do we recognise inherited Neandertal DNA? →') : null,
       guide(step === LOOKS ? t : { ...t, whyTitle: 'Why it is drawn this way' }),
       extra());
   }
@@ -151,7 +153,7 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
           + 'Studies of the Neandertal DNA that living people carry find pieces that both lighten and darken skin and hair (Dannemann and Kelso 2017), another reason to expect Neandertals varied. Body shape, from bones: short and stocky with a wide chest and a large nose, a build suited to cold. ' };
       case 0: return {
         see: 'The family tree of three kinds of human and the chimpanzee, our closest living relative. Each fork is where one population split in two; the dates are published estimates with wide margins. '
-          + 'The tips stand for real genomes: a Neandertal woman who lived in the Altai mountains of Siberia roughly 120,000 years ago, a Denisovan girl from the same cave, and 2,504 people alive today from 26 populations on five continents.',
+          + 'The gold arrow shows DNA passing from Neandertals to our ancestors roughly 47,000 years ago. The tips represent groups sampled at different times: a Neandertal woman who lived in the Altai mountains of Siberia roughly 120,000 years ago, a Denisovan girl from the same cave, and 2,504 people alive today from 26 populations on five continents.',
         why: 'The chimpanzee is here to tell old letters from new ones. Where the three humans and the chimpanzee have different letters, the chimpanzee\'s letter is most likely the older one, the letter of the ancestor all four share, and the other one is newer: it changed somewhere on the human side. Which of the three carry the newer letter says on which line it changed. '
           + 'The lines are drawn on a squeezed time scale so the last 650,000 years still show beside the 6.5 million since the chimpanzee line split off.',
         try: 'Drag to turn the tree. Then go on to see the same tree measured in letters.' };
@@ -311,6 +313,16 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
     for (const j of joins) rods.push(...at(j.a), ...at(j.b), r * 0.8, ...(counted ? GREY : ink));
     rods.push(...at([(lines.stem.a[0] + lines.chimp.a[0]) / 2, 0, 0]), ...at([(lines.stem.a[0] + lines.chimp.a[0]) / 2, -0.25, 0]), r * 0.8, ...(counted ? GREY : ink));
     for (const tip of TIPS) beads.push(...at(lines[tip.id].b), 0, 0, 0, r * 2.2, ...(tip.id === 'chimp' ? GREY : ink));
+    // A crossing between populations, on the same square-root time axis as the forks.
+    // The next view measures letter counts, where this date has no vertical coordinate.
+    if (!counted) {
+      const y = lines.us.b[1] - Math.sqrt(contactAge / 1e6);
+      const left = lines.nean.b[0], right = lines.us.b[0], gold = hex('#da8a17');
+      const point = (x: number, dy = 0): V3 => at([x, y + dy, 0]);
+      rods.push(...point(left), ...point(right), r * .68, ...gold);
+      for (const dy of [-.105, .105]) rods.push(...point(right - .2, dy), ...point(right - .04), r * .68, ...gold);
+      if (!calm) beads.push(...point(left + (right - left) * ((clock / 3) % 1)), 0, 0, 0, r * 1.4, ...gold);
+    }
     // living people's variety: a fan of twigs above our tip
     if (counted) {
       const tip = lines.us.b, on = lit('us_some'), n = 9;
@@ -338,7 +350,7 @@ export function showKin(view: HTMLElement, params: URLSearchParams): () => void 
       if (humanBar) fork(humanBar.b, years(PARTED.us), 7);
       if (archaicBar) fork(archaicBar.b, years(PARTED.nean_deni), -7);
       fork(lines.chimp.b, 'today');
-      where.textContent = 'Time runs upwards, squeezed: the lowest fork is ten times older than the one above it.';
+      where.textContent = 'Time runs upwards. Gold shows Neandertal DNA entering our lineage about 47,000 years ago.';
       return;
     }
     // numbers beside the lines; a break across the long ones

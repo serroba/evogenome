@@ -1,0 +1,42 @@
+/* A gold strand leaves the Neandertal branch. The moving dash follows the direction of inheritance. */
+.atlas-scale button { background: none; border: none; color: inherit; padding: 5px 0; text-decoration: underline; text-underline-offset: 3px; }
+.atlas-scale button:focus-visible { outline-color: white; }
+.atlas-flow { cursor: pointer; }
+.atlas-flow .signal { stroke-dasharray: 5 68; stroke-dashoffset: 6; }
+.atlas-flow:hover .signal, .atlas-flow:focus-visible .signal { stroke-dasharray: none; }
+.atlas-flow:focus-visible { outline-color: white; }
+.atlas-flow.future { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-flow:not(.future) .signal { animation: pass-dna 3s linear infinite; }
+  @keyframes pass-dna { to { stroke-dashoffset: -67; } }
+}
+.atlas-caption .trace-open { display: table; background: #ffdfac; color: #422709; border-radius: 8px; padding: 10px 14px; margin: 12px 0; text-decoration: none; }
+.atlas-caption .trace-open:hover { background: #ffbf69; }
+.trace .atlas-night { padding: 16px clamp(10px, 3vw, 26px); }
+.trace-back { color: #a4edd8; font-weight: 600; display: inline-block; padding: 4px 0 10px; }
+.trace .atlas-night p { color: #cee2db; font-size: 14px; margin: 4px 0 8px; }
+.trace-lens { width: 100%; display: block; }
+.trace-lens .selected path { stroke: white; stroke-width: 3; }
+.trace-grid { display: grid; grid-template-columns: repeat(10,minmax(0,1fr)); grid-template-rows: repeat(4, 26px 34px); }
+.trace-grid > span { grid-column: 1/-1; align-self: end; pointer-events: none; font-size: 14px; color: #edf8ee; padding-bottom: 2px; }
+.trace-grid button { display: grid; grid-template-rows: subgrid; grid-row: 1/9; padding: 0; background: none; border: none; color: #bae7dc; font: bold 18px var(--mono); }
+.trace-grid button > * { margin: 1px; display: flex; align-items: center; justify-content: center; border-radius: 5px; background: #ffffff10; }
+.trace-grid button > :first-child { grid-row: 2; font-size: clamp(12px, 3.4vw, 16px); }
+.trace-grid button > :nth-child(2) { grid-row: 4; }
+.trace-grid button > :nth-child(3) { grid-row: 6; }
+.trace-grid button > :nth-child(4) { grid-row: 8; }
+.trace-grid button > b.gold { color: #39200a; background: #ffbf69; }
+.trace-grid button span .gold { color: #ffbf69; }
+.trace-grid button[aria-pressed=true] > * { outline: 2px solid white; outline-offset: 1px; }
+.trace-grid button:hover > * { box-shadow: inset 0 0 0 1px #fff; }
+.trace-grid button:focus-visible { outline-color: white; }
+.trace .atlas-night .trace-tip { margin: 14px 0 0; }
+.trace-tip strong { display: block; color: #ffdb9d; font-size: clamp(14px, 3.7vw, 16px); }
+.trace-detail { border-left: 3px solid #d99130; padding-left: 12px; font-size: 15px; margin-top: 14px; }
+.trace-detail a { margin-left: 8px; }
+.trace-sources { padding: 12px 18px 18px; font-size: 14px; }
+.trace-sources summary { cursor: pointer; font-weight: 600; }
+@media (min-width: 800px) {
+  .trace-sources { padding: 0 24px 22px; }
+  .trace-sources[open] { grid-column: 1/-1; padding-top: 20px; }
+}

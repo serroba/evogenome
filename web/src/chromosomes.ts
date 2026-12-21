@@ -11,6 +11,7 @@ import {
   type References,
 } from './chromosome-model.ts';
 import { drawChromosome, type Pose } from './chromosome-scene.ts';
+import { traceDNA } from './introgression.ts';
 import { showMicroscopy } from './microscopy.ts';
 import { portrait } from './life.ts';
 import { type Family } from './life-model.ts';
@@ -611,6 +612,10 @@ function mount(view: HTMLElement, q: URLSearchParams, refs: References): () => v
           el('a', { href: '#/chromosomes?a=human&b=bonobo&gene=' + family }, 'Why do bonobos have one more pair? →')
         )
       );
+    if (sides.some(i => genome(i).id === 'human' && selected[i].name === '11')) {
+      story.append(el('p', {}, 'Elsewhere on human chromosome 11, some people carry a stretch of Neandertal DNA. ',
+        el('a', { href: traceDNA }, 'Find it near the PGR gene →')));
+    }
     const target = new URLSearchParams(params);
     target.set('gene', family);
     for (const i of sides) if (selected[i] !== genes[i].chromosome) target.set(i === 0 ? 'left' : 'right', selected[i].name);

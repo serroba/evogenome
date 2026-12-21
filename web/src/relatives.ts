@@ -2,6 +2,7 @@
 // Measured numbers come from the archaic genomes themselves (build/v0/archaic). Published numbers are labelled as such.
 // Hand-written teaching text: NOT yet reviewed by a teacher or a biologist.
 import { guide, rich, plain, guess as ask, recap, type Choice } from './teach.ts';
+import { traceDNA } from './introgression.ts';
 import { svg, title as svgTitle } from './draw.ts';
 import { el, put, fmt, remember, hex, type Child } from './ui.ts';
 import * as data from './data.ts';
@@ -500,6 +501,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
     put(panel,
       el('p', { class: 'count' }, `Step ${i + 1} of ${STEPS.length}`),
       el('h2', {}, s.kind === 'gene' ? geneNow().title : s.name),
+      s.kind === 'time' && s.years === 45000 ? el('a', { href: traceDNA }, 'Find an inherited stretch on chromosome 11 →') : null,
       guide({ lead: s.lead, see: s.see, why, whyTitle: s.whyTitle ?? (s.kind === 'time' ? 'How we know' : 'Why it is drawn this way'), try: [rich(s.try), extra], deeper: s.deeper }),
       i === STEPS.length - 1 ? el('div', { class: 'genecard onward' },
         el('h3', {}, 'Where the data comes from'),
