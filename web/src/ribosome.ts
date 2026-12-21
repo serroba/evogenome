@@ -2,7 +2,7 @@ import { AMINO } from './genetics.ts';
 import { portrait } from './life.ts';
 import { compareSites, modelLink, readModels, type Model, type Pair, type Site } from './ribosome-model.ts';
 import { exposed, molecularCanvas, project, scaleFor, type Camera } from './ribosome-scene.ts';
-import { sharedProtein } from './shared-protein.ts';
+import { loadSharedProtein } from './shared-protein.ts';
 import { names, species, type Species } from './tree-model.ts';
 import { asset, el, put } from './ui.ts';
 
@@ -20,8 +20,7 @@ export async function loadRibosomes(abort: AbortController): Promise<{ models: M
     if (!response.ok) throw new Error('Missing reference');
     return response.json();
   }
-  const [life, extra, raw] = await Promise.all([read('life.json'), read('tree-examples.json'), read('proteins/ribosome.json')]);
-  const data = sharedProtein(life, extra);
+  const [data, raw] = await Promise.all([loadSharedProtein(), read('proteins/ribosome.json')]);
   return { models: readModels(raw, data), shared: data.shared };
 }
 
@@ -78,6 +77,7 @@ function mount(view: HTMLElement, q: URLSearchParams, pair: Pair, models: Models
       if (pair[other] === id) pair[other] = pair[i];
       pair[i] = id;
       choosePair(site.column);
+      draw();
       save();
     };
     const art = el('span', { class: 'ribo-art' }), source = el('a', { class: 'ribo-source' });
@@ -149,6 +149,7 @@ function mount(view: HTMLElement, q: URLSearchParams, pair: Pair, models: Models
   }
   function resetCamera(): void {
     cancelAnimationFrame(frame);
+    clearTimeout(settling);
     Object.assign(camera,pose());
     draw();
   }
@@ -242,9 +243,10 @@ function mount(view: HTMLElement, q: URLSearchParams, pair: Pair, models: Models
         el('a', { href: 'https://www.ncbi.nlm.nih.gov/protein/' + m.row.gene.protein },m.row.gene.protein + ' ↗'),
         id === 'archaeon' ? el('a', { href: 'https://www.rcsb.org/structure/4V4N' }, ' · Ribosome context ↗') : null));
     }
-    describe(); draw();
+    describe();
   }
   choosePair(Number(q.get('site'))-1);
+  // The first observer notification paints both panels together at their final size.
   const observer = new ResizeObserver(() => { draw(); });
   panels.forEach(p => { observer.observe(p.canvas); });
   return () => { observer.disconnect(); cancelAnimationFrame(frame); clearTimeout(settling); };

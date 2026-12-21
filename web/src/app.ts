@@ -1,31 +1,10 @@
 import { chapters, showHome } from './home.ts';
 import { showLife } from './life.ts';
-import { showTrail } from './trail.ts';
-import { showTree } from './tree.ts';
-import { showChromosomes } from './chromosomes.ts';
-import { showCells } from './cells.ts';
 import { relatives } from './life-model.ts';
-import { showVariation } from './variation.ts';
-import { showDenny } from './denny.ts';
-import { showHumans } from './humans.ts';
 // Routing, page chrome, and the two overview pages (organisms, one genome).
-import * as data from './data.ts';
 import type { Chromosome, Meta } from './data.ts';
 import type { Row } from './search.ts';
 import { el, put, fmt, bp, link, chromLabel, byId, publicPreview } from './ui.ts';
-import { showChromosome } from './track.ts';
-import { showGene } from './gene.ts';
-import { STARTERS } from './stories.ts';
-import { showJourney } from './journey.ts';
-import { showMito } from './mito.ts';
-import { showExplore } from './explore.ts';
-import { showRelatives } from './relatives.ts';
-import { showCompare } from './compare.ts';
-import { showKin } from './kin.ts';
-import { showRead } from './read.ts';
-import { showRun } from './run.ts';
-import { showChange } from './change.ts';
-import { mountKaryotype } from './karyotype.ts';
 import { startMonitoring } from './telemetry.ts';
 
 const view = byId('view'), crumbs = byId('crumbs'), source = byId('source'), search = byId('search');
@@ -64,6 +43,7 @@ function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read
 // ---------- organisms ----------
 async function showOrganisms(): Promise<void> {
   setCrumbs([]); setSource(null); search.hidden = true;
+  const data = await import('./data.ts');
   const list = await data.catalog();
   const maxLen = Math.max(...list.map((o) => o.length));
   const maxGenes = Math.max(...list.map((o) => o.genes['protein_coding'] ?? 0));
@@ -103,8 +83,11 @@ function densityCanvas(c: Chromosome, peak: number): HTMLCanvasElement {
   return cv;
 }
 async function showGenome(slug: string): Promise<() => void> {
+  const [data, { STARTERS }, { mountKaryotype }] = await Promise.all([
+    import('./data.ts'), import('./stories.ts'), import('./karyotype.ts'),
+  ]);
   const m = await data.meta(slug);
-  setCrumbs([[m.common, null]]); setSource(m); enableSearch(slug);
+  setCrumbs([[m.common, null]]); setSource(m); enableSearch(slug, data);
   const longest = Math.max(...m.chromosomes.map((c) => c.length));
   // genes per letter in the most crowded stretch of any nuclear chromosome (organelles are far denser)
   const nuclear = m.chromosomes.filter((c) => c.type === 'Chromosome');
@@ -141,7 +124,7 @@ async function showGenome(slug: string): Promise<() => void> {
 
 // ---------- gene search ----------
 let searchSlug: string | null = null;
-function enableSearch(slug: string): void {
+function enableSearch(slug: string, data: typeof import('./data.ts')): void {
   search.hidden = false;
   if (searchSlug === slug) return;
   searchSlug = slug;
@@ -177,9 +160,39 @@ document.addEventListener('click', e => { if (e.target instanceof Node && !menu.
 document.addEventListener('focusin', e => {
   if (e.target instanceof Node && !menu.contains(e.target) && !chapterNav.contains(e.target)) closeMenu();
 });
+// Load a chapter's renderer only when it is opened. These literal imports are
+// also followed at publish time, so every deep link works under a subpath.
+function staticChapter(show: (root: HTMLElement, q: URLSearchParams) => void) {
+  return (root: HTMLElement, q: URLSearchParams) => { show(root, q); return null; };
+}
+const lessons = {
+  trail: async () => (await import('./trail.ts')).showTrail,
+  tree: async () => (await import('./tree.ts')).showTree,
+  chromosomes: async () => (await import('./chromosomes.ts')).showChromosomes,
+  cells: async () => (await import('./cells.ts')).showCells,
+  variation: async () => staticChapter((await import('./variation.ts')).showVariation),
+  denny: async () => staticChapter((await import('./denny.ts')).showDenny),
+  humans: async () => staticChapter((await import('./humans.ts')).showHumans),
+  relatives: async () => (await import('./relatives.ts')).showRelatives,
+  compare: async () => (await import('./compare.ts')).showCompare,
+  kin: async () => (await import('./kin.ts')).showKin,
+  read: async () => (await import('./read.ts')).showRead,
+  run: async () => (await import('./run.ts')).showRun,
+  change: async () => (await import('./change.ts')).showChange,
+  cell: async (q: URLSearchParams) => {
+    const side = publicPreview ? 'explore' : q.get('path');
+    if (publicPreview && q.get('path') === 'mito') q.set('at', 'mito');
+    if (side === 'mito') return (await import('./mito.ts')).showMito;
+    if (side === 'explore') return (await import('./explore.ts')).showExplore;
+    return (await import('./journey.ts')).showJourney;
+  },
+};
+const isLesson = (name: string): name is keyof typeof lessons => Object.hasOwn(lessons, name);
+let navigation = 0;
 let leave: (() => void) | null = null;
 const monitoring = publicPreview ? startMonitoring() : undefined;
 async function route(): Promise<void> {
+  const visit = ++navigation;
   closeMenu();
   const [path = '', query = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const q = new URLSearchParams(query);
@@ -194,6 +207,7 @@ async function route(): Promise<void> {
     }
   }
   if (publicPreview && first && !chapters.some(c => c.route === first)) {
+    view.classList.remove('loading');
     setCrumbs([], false);
     put(source, el('a', { href: 'https://github.com/serroba/evogenome' }, 'About the full explorer'));
     put(view, el('section', { class: 'intro' },
@@ -217,44 +231,41 @@ async function route(): Promise<void> {
     if (changed) monitoring?.open(section);
     if (first === undefined || first === 'skulls') {
       setCrumbs([], false); setSource(section === 'skulls' ? 'skulls' : 'home'); search.hidden = true;
-      leave = showHome(view, q, section === 'skulls');
+      const skulls = section === 'skulls' ? await import('./skull-story.ts') : undefined;
+      if (visit !== navigation) return;
+      leave = showHome(view, q, skulls?.skullStory(q));
     }
-    else if (first === 'chromosomes') { setCrumbs([], false); setSource('chromosomes'); search.hidden = true; leave = showChromosomes(view, q); }
     else if (first === 'life') { setCrumbs([], false); setSource('life'); search.hidden = true; leave = showLife(view, q); }
-    else if (first === 'trail') { setCrumbs([], false); setSource('trail'); search.hidden = true; leave = showTrail(view, q); }
-    else if (first === 'tree') { setCrumbs([], false); setSource('tree'); search.hidden = true; leave = showTree(view, q); }
-    else if (first === 'cells') { setCrumbs([], false); setSource('cells'); search.hidden = true; leave = showCells(view, q); }
-    else if (first === 'variation') { setCrumbs([], false); setSource('variation'); search.hidden = true; showVariation(view); }
-    else if (first === 'denny') { setCrumbs([], false); setSource('denny'); search.hidden = true; showDenny(view, q); }
-    else if (first === 'cell') {
-      setCrumbs([], false); setSource('journey'); search.hidden = true;
-      const side = publicPreview ? 'explore' : q.get('path');
-      if (publicPreview && q.get('path') === 'mito') q.set('at', 'mito');
-      leave = side === 'mito' ? showMito(view, q) : side === 'explore' ? showExplore(view, q) : showJourney(view, q);
+    else if (isLesson(first)) {
+      setCrumbs([], false); search.hidden = true;
+      setSource(first === 'cell' ? 'journey' : first === 'humans' ? 'kin' : first);
+      const show = await lessons[first](q);
+      if (visit !== navigation) return;
+      leave = show(view, q);
     }
     else if (first === 'genomes') await showOrganisms();
-    else if (first === 'read') { setCrumbs([], false); setSource('read'); search.hidden = true; leave = showRead(view, q); }
-    else if (first === 'change') { setCrumbs([], false); setSource('change'); search.hidden = true; leave = showChange(view, q); }
-    else if (first === 'run') { setCrumbs([], false); setSource('run'); search.hidden = true; leave = showRun(view, q); }
-    else if (first === 'humans') { setCrumbs([], false); setSource('kin'); search.hidden = true; showHumans(view, q); }
-    else if (first === 'kin') { setCrumbs([], false); setSource('kin'); search.hidden = true; leave = showKin(view, q); }
-    else if (first === 'compare') { setCrumbs([], false); setSource('compare'); search.hidden = true; leave = showCompare(view, q); }
-    else if (first === 'relatives') { setCrumbs([], false); setSource('relatives'); search.hidden = true; leave = showRelatives(view, new URLSearchParams(query)); }
     else if (second === undefined) leave = await showGenome(first);
     else {
+      const data = await import('./data.ts');
       const m = await data.meta(first);
+      if (visit !== navigation) return;
       const c = m.chromosomes.find((x) => x.name === second);
       if (!c) throw new Error(`${m.common} has no piece called "${second}".`);
-      setSource(m); enableSearch(m.slug);
+      setSource(m); enableSearch(m.slug, data);
       if (third === 'gene' && fourth) {
         setCrumbs([[m.common, link(m.slug)], [chromLabel(c), link(m.slug, c.name)], [fourth, null]]);
+        const { showGene } = await import('./gene.ts');
+        if (visit !== navigation) return;
         leave = await showGene(view, m, c, fourth);
       } else {
         setCrumbs([[m.common, link(m.slug)], [chromLabel(c), null]]);
+        const { showChromosome } = await import('./track.ts');
+        if (visit !== navigation) return;
         leave = await showChromosome(view, m, c, new URLSearchParams(query));
       }
     }
   } catch (e: unknown) {
+    if (visit !== navigation) return;
     monitoring?.routeError();
     console.error(e);
     const message = e instanceof Error ? e.message : String(e);

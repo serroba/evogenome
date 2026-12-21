@@ -18,15 +18,21 @@ export function imports(js: string): string[] {
   return [...found].sort();
 }
 
-/** Every module reachable from `entry` in the folder `js`, entry included, sorted. Throws on a missing one. */
-export function closure(js: string, entry: string): string[] {
+/** Package literal dynamic imports too, but leave them out of the initial preload list. */
+export function closure(js: string, entry: string, includeLazy = true): string[] {
   const seen = new Set<string>(), todo = [entry];
   for (let name = todo.pop(); name !== undefined; name = todo.pop()) {
     if (seen.has(name)) continue;
     const file = path.join(js, name);
     if (!fs.existsSync(file)) throw new Error(`${name} is imported but ${file} does not exist: run npm run build first`);
     seen.add(name);
-    todo.push(...imports(fs.readFileSync(file, 'utf8')));
+    const source = fs.readFileSync(file, 'utf8');
+    todo.push(...imports(source));
+    if (includeLazy) {
+      for (const match of source.matchAll(/\bimport\(\s*["']\.\/([\w.-]+\.js)["']\s*\)/g)) {
+        if (match[1] !== undefined) todo.push(match[1]);
+      }
+    }
   }
   return [...seen].sort();
 }
@@ -71,12 +77,14 @@ export function build(web: string, out: string, commit: string, assets: readonly
     throw new Error('web/index.html is missing the preview entry point or stamp');
   }
   const modules = closure(path.join(web, 'js'), 'app.js');
+  const preload = closure(path.join(web, 'js'), 'app.js', false)
+    .map(name => '<link rel="modulepreload" href="' + folder + '/' + name + '">').join('\n');
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(path.join(out, folder), { recursive: true });
   const written = ['.nojekyll', '_headers', 'index.html', 'style.css'];
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
   fs.writeFileSync(path.join(out, '_headers'), HEADERS);
-  fs.writeFileSync(path.join(out, 'index.html'), index);
+  fs.writeFileSync(path.join(out, 'index.html'), index.replace('</head>', preload + '\n</head>'));
   const css = styles.map(file => fs.readFileSync(path.join(web, file), 'utf8')).join('\n')
     .replace(/url\((['"]?)([\w.-]+\.svg)\1\)/g, 'url("' + folder + '/$2")');
   fs.writeFileSync(path.join(out, 'style.css'), css);

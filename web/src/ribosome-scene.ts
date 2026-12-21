@@ -71,6 +71,8 @@ export function molecularCanvas(canvas: HTMLCanvasElement): Viewer {
   let w = 0, h = 0, dpi = 1;
   let buffer = new Float32Array(), ink = new Uint8Array(), ids = new Int16Array();
   let image: ImageData;
+  let previous: { model: Model; sites: Site[]; side: number; yaw: number; tilt: number; scale: number;
+    trace: Point[]; hue: Uint8Array; radius: number } | undefined;
 
   // Splat a sphere into the depth buffer. Neighbouring samples overlap
   // along the interpolated backbone, so crossings hide the far strand.
@@ -100,7 +102,10 @@ export function molecularCanvas(canvas: HTMLCanvasElement): Viewer {
       const edge = !Number.isFinite(dx+dy);
       const normal = edge ? 0 : 1 / Math.sqrt(1+dx*dx+dy*dy);
       const light = edge ? .3 : Math.max(0,(.78-.36*dx-.51*dy)*normal);
-      const spec = edge ? 0 : Math.pow(Math.max(0,(.945-.18*dx-.27*dy)*normal),26);
+      // Same specular exponent, without calling pow for each lit pixel.
+      const glint = edge ? 0 : Math.max(0,(.945-.18*dx-.27*dy)*normal);
+      const square = glint*glint, fourth = square*square, eighth = fourth*fourth;
+      const spec = eighth*eighth*eighth*square;
       const shadow = ((buffer[k-jump] ?? 0)>z+jump ? .12 : 0) + ((buffer[k-jump*w] ?? 0)>z+jump ? .14 : 0);
       const strength = (.35 + .71*light - shadow) * (colour < 2 ? .82 : 1);
       const shine = 80*spec + 23*(1-normal);
@@ -109,7 +114,6 @@ export function molecularCanvas(canvas: HTMLCanvasElement): Viewer {
       rgba[off+2] = rgb[2]*strength + shine;
       rgba[off+3] = colour < 2 ? 255*fade : 255;
     }
-    pen.putImageData(image,0,0);
   }
   function paint(proj: Projection, model: Model, sites: Site[], side: 0 | 1,
     selected: number, camera: Camera, scale: number, moving: boolean): boolean {
@@ -118,14 +122,23 @@ export function molecularCanvas(canvas: HTMLCanvasElement): Viewer {
     if (width === 0 || height === 0) return false;
     // The guided journey also uses this canvas for cells and DNA.
     if (w !== width || h !== height || canvas.width !== width || canvas.height !== height) {
+      previous = undefined;
       w = canvas.width = width; h = canvas.height = height;
       buffer = new Float32Array(w*h); ink = new Uint8Array(w*h); ids = new Int16Array(w*h);
       image = pen.createImageData(w,h);
     }
     pen.resetTransform();
-    buffer.fill(-Infinity); ids.fill(-1);
-    const { detail } = camera;
+    const { detail, yaw, tilt } = camera;
     const s = scale*dpi;
+    // At overview zoom the selected residue doesn't move the camera. Restore
+    // the shaded pixels and move just the ring when stepping between sites.
+    const stable = !moving && detail === 1 && camera.zoom <= 1;
+    if (stable && previous?.model === model && previous.sites === sites && previous.side === side &&
+        previous.yaw === yaw && previous.tilt === tilt && previous.scale === s) {
+      return highlight(selected, previous.trace, previous.hue, previous.radius);
+    }
+    previous = undefined;
+    buffer.fill(-Infinity); ids.fill(-1);
     const pixel = ([x,y,z]: Point): Point => [w/2+(x-proj.frame.cx)*s,h/2+(y-proj.frame.cy)*s,z*s];
     const fade = 1-limit(detail*1.25);
     if (fade > 0) proj.cloud.forEach((p,i) => {
@@ -137,9 +150,11 @@ export function molecularCanvas(canvas: HTMLCanvasElement): Viewer {
     const hue = new Uint8Array(trace.length).fill(2);
     for (const site of sites) hue[site.indices[side]] = site.same ? 3 : 4;
     const radius = mix(2.65,1.25,detail)*s;
+    // At high zoom nine samples already overlap by more than 80% of the
+    // diameter. An odd cap keeps the residue boundary halfway between samples.
+    const n = Math.min(9, Math.max(2, Math.ceil(4*s/(moving ? 2.1 : 1.25))));
     trace.forEach((b,i) => {
       const a = trace[i-1] ?? b, c = trace[i+1] ?? b, d = trace[i+2] ?? c;
-      const n = Math.max(2, Math.ceil(4*s/(moving ? 2.1 : 1.25)));
       for (let j=0; j<n; j++) {
         const t = j/n, idx = t < .5 || i === trace.length-1 ? i : i+1;
         const x = curve(a[0],b[0],c[0],d[0],t);
@@ -149,8 +164,13 @@ export function molecularCanvas(canvas: HTMLCanvasElement): Viewer {
       }
     });
     shade(fade,s);
+    if (stable) previous = { model, sites, side, yaw, tilt, scale: s, trace, hue, radius };
+    return highlight(detail > .95 ? selected : -1, trace, hue, radius);
+  }
+  function highlight(selected: number, trace: Point[], hue: Uint8Array, radius: number): boolean {
+    pen.putImageData(image,0,0);
     const mark = trace[selected];
-    if (mark && detail > .95) {
+    if (mark) {
       const [x,y] = mark, r = Math.max(7*dpi,radius*1.6);
       const covered = ids[Math.round(y)*w+Math.round(x)] !== selected;
       pen.save();

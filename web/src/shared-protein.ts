@@ -4,6 +4,7 @@ import { DataError, int, obj, parse, str } from './check.ts';
 import { translate } from './genetics.ts';
 import { compareLetters, geneSchema, lifeSchema, type Example, type Triplet } from './life-model.ts';
 import { species, type Species } from './tree-model.ts';
+import { asset } from './ui.ts';
 
 const sample = obj({ common: str, scientific: str, accession: str, length: int, url: str, genes: obj({ RPS3: geneSchema }) });
 export const extraSchema = obj({ pine: sample, archaeon: sample });
@@ -26,6 +27,21 @@ export interface SharedProtein {
   // Both lists are zero-based indices into the human protein.
   shared: number[];
   positions: number[];
+}
+
+// The tree, cells and guided journey all read the same two versioned references.
+// Share the alignment, including an in-flight read, but let failed reads retry.
+let reference: Promise<SharedProtein> | undefined;
+export function loadSharedProtein(): Promise<SharedProtein> {
+  async function read(file: string): Promise<unknown> {
+    const response = await fetch(asset(file));
+    if (!response.ok) throw new Error('Missing reference');
+    return response.json();
+  }
+  reference ??= Promise.all([read('life.json'), read('tree-examples.json')])
+    .then(([life, extra]) => sharedProtein(life, extra))
+    .catch((e: unknown) => { reference = undefined; throw e; });
+  return reference;
 }
 
 export function sharedProtein(life: unknown, extra: unknown): SharedProtein {
