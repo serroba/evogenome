@@ -26,6 +26,7 @@ import { showRead } from './read.ts';
 import { showRun } from './run.ts';
 import { showChange } from './change.ts';
 import { mountKaryotype } from './karyotype.ts';
+import { startMonitoring } from './telemetry.ts';
 
 const view = byId('view'), crumbs = byId('crumbs'), source = byId('source'), search = byId('search');
 
@@ -177,6 +178,7 @@ document.addEventListener('focusin', e => {
   if (e.target instanceof Node && !menu.contains(e.target) && !chapterNav.contains(e.target)) closeMenu();
 });
 let leave: (() => void) | null = null;
+const monitoring = publicPreview ? startMonitoring() : undefined;
 async function route(): Promise<void> {
   closeMenu();
   const [path = '', query = ''] = location.hash.replace(/^#\/?/, '').split('?');
@@ -212,6 +214,7 @@ async function route(): Promise<void> {
   view.classList.add('loading');
   try {
     if (parts.length === 0 && q.has('stop')) { location.replace(`#/cell?${query}`); return; }   // old links to the journey
+    if (changed) monitoring?.open(section);
     if (first === undefined || first === 'skulls') {
       setCrumbs([], false); setSource(section === 'skulls' ? 'skulls' : 'home'); search.hidden = true;
       leave = showHome(view, q, section === 'skulls');
@@ -252,6 +255,7 @@ async function route(): Promise<void> {
       }
     }
   } catch (e: unknown) {
+    monitoring?.routeError();
     console.error(e);
     const message = e instanceof Error ? e.message : String(e);
     put(view, el('section', { class: 'intro' },

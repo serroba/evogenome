@@ -111,6 +111,15 @@ before(async () => {
   const preview = handler(path.join(dir, 'preview'), path.join(dir, 'no-data'));
   server = http.createServer((req, res) => {
     const url = req.url ?? '/';
+    if (url === '/telemetry') {
+      // Exercise the browser's real POST headers against the same constraints as Pages.
+      const valid = req.method === 'POST' && req.headers.origin === base && req.headers.referer === undefined &&
+        req.headers.cookie === undefined && req.headers['content-type'] === 'application/json' &&
+        Number(req.headers['content-length']) > 0 && Number(req.headers['content-length']) <= 2048;
+      req.resume();
+      res.writeHead(valid ? 204 : 403).end();
+      return;
+    }
     if (!url.startsWith('/preview/')) { full(req, res); return; }
     req.url = url.slice('/preview'.length);
     preview(req, res);
@@ -1118,6 +1127,71 @@ test('without WebGL2, each 3D view says what it needs and offers a way on', asyn
   }
 });
 
+test('Honeycomb diagnostics omit selections, respect browser privacy and discard pending reports on opt-out', async () => {
+  await snapshot();
+  try {
+    // Use a distinct document so leaving the fixture discards its listeners and restores the app.
+    await page.send('Page.navigate', { url: base + '/?diagnostics=fixture#/' });
+    await ready();
+    const result = await page.run(`(async () => {
+      const { startMonitoring } = await import('/js/telemetry.js');
+      const reports = [], send = window.fetch.bind(window);
+      window.fetch = (url, options) => {
+        const delivery = send(url, options);
+        reports.push([url, options, delivery]);
+        return delivery;
+      };
+      const prod = 'https://evogenome.bio';
+      const unstamped = startMonitoring(prod);
+      document.head.insertAdjacentHTML('beforeend', '<meta name="evogenome-commit" content="abcdef012345">');
+      const local = startMonitoring();
+      const privacy = (name, value) => Object.defineProperty(navigator, name, { configurable: true, value });
+      privacy('globalPrivacyControl', true);
+      const gpc = startMonitoring(prod);
+      privacy('globalPrivacyControl', false);
+      privacy('doNotTrack', '1');
+      const dnt = startMonitoring(prod);
+      privacy('doNotTrack', '0');
+      const monitoring = startMonitoring(prod);
+      const setting = document.querySelector('footer input:enabled');
+      monitoring.open('tree');
+      monitoring.open('secret?gene=HBB');
+      const button = document.createElement('button');
+      button.className = 'tree-tip';
+      button.textContent = 'secret';
+      document.body.append(button);
+      button.click();
+      button.click();
+      document.dispatchEvent(new Event('webglcontextlost'));
+      window.dispatchEvent(new Event('pagehide'));
+      monitoring.open('home');
+      setting.click();
+      monitoring.routeError();
+      window.dispatchEvent(new Event('pagehide'));
+      const persisted = localStorage.getItem('evogenome.telemetry.off');
+      localStorage.removeItem('evogenome.telemetry.off');
+      const [url, options, response] = reports[0];
+      return [!unstamped && !local && !gpc && !dnt, persisted, reports.length, url, options, (await response).status];
+    })()`);
+    const [blocked, stored, count, url, options, status] = result as [boolean, string, number, string, RequestInit, number];
+    assert.equal(status, 204);
+    assert.deepEqual([blocked, stored, count, url], [true, '1', 1, '/telemetry']);
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.referrerPolicy, 'no-referrer');
+    assert.ok(typeof options.body === 'string');
+    assert.doesNotMatch(options.body, /secret|HBB/);
+    const body = JSON.parse(options.body) as { events: { chapter: string; name: string }[] };
+    assert.deepEqual(body.events.map(e => [e.chapter, e.name]), [
+      ['tree', 'chapter.open'], ['tree', 'feature.tree'], ['tree', 'error.webgl_lost'],
+    ]);
+    assert.deepEqual(take(), []);
+  } finally {
+    await snapshot();
+    await page.send('Page.navigate', { url: base + '/#/' });
+    await ready();
+  }
+});
+
 test('the packaged public preview works under a subpath with only the files Cloudflare Pages copies', async () => {
   const site = path.join(dir, 'site');
   build(WEB, site, 'abcdef123456');
@@ -1130,6 +1204,7 @@ test('the packaged public preview works under a subpath with only the files Clou
     await page.send('Page.navigate', { url: base + '/preview/#/' });
     await ready();
     assert.ok(await shows(/How does DNA tell time/));
+    assert.equal(await page.run('document.querySelector("footer input")'), null);
     assert.equal(await page.run('getComputedStyle(document.querySelector(".clock-figure")).display'), 'flex');
     await page.run('Promise.all([...document.images].map(i => i.decode()))');
     assert.equal(await page.run('document.querySelectorAll("#chapters a").length'), 12);
