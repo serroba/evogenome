@@ -44,7 +44,8 @@ export async function collect({ request, env }: Context, send: typeof fetch): Pr
   }];
   try {
     const result = await send('https://api.honeycomb.io/v1/traces', {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
+      // Pages does not support redirect: 'error' by default. Never forward the key to a redirect target.
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(5000),
       headers: { 'Content-Type': 'application/json', 'x-honeycomb-team': key },
       body: JSON.stringify({ resourceSpans }),
     });
