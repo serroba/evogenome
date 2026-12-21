@@ -1,4 +1,3 @@
-import { skullStory } from "./skull-story.js";
 import { mountClock } from "./dna-clock.js";
 import { portrait } from "./life.js";
 import { asset, el, link, publicPreview, put, recall } from "./ui.js";
@@ -47,15 +46,30 @@ function chapterIndex() {
     }
     return el('details', { class: 'library', open: continuing }, el('summary', {}, continuing ? 'Chapters and saved places' : 'Browse all chapters'), index, publicPreview ? null : el('div', { class: 'starters' }, el('strong', {}, 'Jump to a gene'), genes.map(([g, chr, topic]) => el('a', { class: 'chip', href: link('human', chr, g) }, topic, ' · ', el('code', {}, g)))));
 }
+const illustrations = {
+    drift: 'drift.svg', pieces: 'pieces.svg', cave: 'cave.svg', cell: 'cell.svg',
+    skulls: 'fossils/cro-magnon.webp', faces: 'neandertal.jpg',
+};
+function artwork(name, lazy = false) {
+    const src = asset(illustrations[name]);
+    const image = el('img', { alt: '', 'data-art': name, loading: lazy ? 'lazy' : 'eager' });
+    // A single fresh request can recover from an interrupted or cached failed load.
+    image.addEventListener('error', () => {
+        if (image.isConnected)
+            image.src = src + '?retry=1';
+    }, { once: true });
+    image.src = src;
+    return image;
+}
 function story(href, image, label, question) {
-    return el('a', { class: 'discovery', href }, el('span', { class: 'discovery-art' }, el('img', { src: asset(image), alt: '', loading: 'lazy' })), el('span', { class: 'discovery-copy' }, el('span', { class: 'discovery-label' }, label), el('strong', {}, question)), el('span', { class: 'discovery-arrow', 'aria-hidden': 'true' }, '→'));
+    return el('a', { class: 'discovery', href }, el('span', { class: 'discovery-art' }, artwork(image, true)), el('span', { class: 'discovery-copy' }, el('span', { class: 'discovery-label' }, label), el('strong', {}, question)), el('span', { class: 'discovery-arrow', 'aria-hidden': 'true' }, '→'));
 }
 export function showHome(view, q, skulls) {
     const exhibit = el('div', { class: 'exhibit' });
-    put(view, el('div', { class: 'home' }, exhibit, el('section', { class: 'discoveries', 'aria-labelledby': 'discover-title' }, el('a', { class: 'trail-invite', href: '#/trail' }, el('span', {}, ['human', 'yeast'].map(portrait)), el('div', {}, el('small', {}, 'Guided 3D journey'), el('strong', {}, 'What DNA do you share with a fungus?')), el('b', { 'aria-hidden': 'true' }, '→')), el('div', { class: 'tree-discovery' }, el('a', { class: 'life-ribbon', href: '#/life' }, el('span', {}, ['bonobo', 'monarch'].map(portrait)), el('strong', {}, 'Compare human DNA with eleven species'), el('b', { 'aria-hidden': 'true' }, '→')), el('a', { class: 'life-ribbon', href: '#/tree' }, el('span', {}, ['arabidopsis', 'honeybee'].map(portrait)), el('strong', {}, 'Travel back through the 3D tree of life'), el('b', { 'aria-hidden': 'true' }, '→'))), el('h2', { id: 'discover-title' }, skulls ? 'What can DNA tell us?' : 'More clues in our DNA'), el('div', { class: 'stories' }, story('#/variation', 'drift.svg', 'Genetic drift', 'Can a change spread by chance alone?'), story('#/change?step=4&gen=80', 'pieces.svg', 'A second clock', 'How can a piece of DNA date an encounter?'), story('#/denny', 'cave.svg', 'Denny’s story', 'What happens when two branches meet again?')), el('nav', { class: 'evidence', 'aria-label': 'Supporting exhibits' }, el('a', { href: '#/cell?path=explore' }, el('img', { src: asset('cell.svg'), alt: '' }), 'Find DNA inside a cell'), skulls ? el('a', { href: '#/' }, 'Try the molecular clock →') :
-        el('a', { href: '#/skulls' }, el('img', { src: asset('fossils/cro-magnon.webp'), alt: '' }), 'Compare two skulls'), el('a', { href: '#/humans?view=anatomy&model=faces' }, el('img', { src: asset('neandertal.jpg'), alt: '', loading: 'lazy' }), 'Explore imagined faces')), chapterIndex())));
+    put(view, el('div', { class: 'home' }, exhibit, el('section', { class: 'discoveries', 'aria-labelledby': 'discover-title' }, el('a', { class: 'trail-invite', href: '#/trail' }, el('span', {}, ['human', 'yeast'].map(portrait)), el('div', {}, el('small', {}, 'Guided 3D journey'), el('strong', {}, 'What DNA do you share with a fungus?')), el('b', { 'aria-hidden': 'true' }, '→')), el('div', { class: 'tree-discovery' }, el('a', { class: 'life-ribbon', href: '#/life' }, el('span', {}, ['bonobo', 'monarch'].map(portrait)), el('strong', {}, 'Compare human DNA with eleven species'), el('b', { 'aria-hidden': 'true' }, '→')), el('a', { class: 'life-ribbon', href: '#/tree' }, el('span', {}, ['arabidopsis', 'honeybee'].map(portrait)), el('strong', {}, 'Travel back through the 3D tree of life'), el('b', { 'aria-hidden': 'true' }, '→'))), el('h2', { id: 'discover-title' }, skulls ? 'What can DNA tell us?' : 'More clues in our DNA'), el('div', { class: 'stories' }, story('#/variation', 'drift', 'Genetic drift', 'Can a change spread by chance alone?'), story('#/change?step=4&gen=80', 'pieces', 'A second clock', 'How can a piece of DNA date an encounter?'), story('#/denny', 'cave', 'Denny’s story', 'What happens when two branches meet again?')), el('nav', { class: 'evidence', 'aria-label': 'Supporting exhibits' }, el('a', { href: '#/cell?path=explore' }, artwork('cell'), 'Find DNA inside a cell'), skulls ? el('a', { href: '#/' }, 'Try the molecular clock →') :
+        el('a', { href: '#/skulls' }, artwork('skulls'), 'Compare two skulls'), el('a', { href: '#/humans?view=anatomy&model=faces' }, artwork('faces', true), 'Explore imagined faces')), chapterIndex())));
     if (skulls) {
-        put(exhibit, skullStory(q));
+        put(exhibit, skulls);
         return null;
     }
     return mountClock(exhibit, q);

@@ -1,4 +1,4 @@
-import { batchSize, isChapter, isProduction, isRelease } from "./telemetry-schema.js";
+import { batchSize, isChapter, isProduction, isRelease, isResource } from "./telemetry-schema.js";
 import { el } from "./ui.js";
 const preference = 'evogenome.telemetry.off';
 const features = [
@@ -8,6 +8,40 @@ const features = [
     ['.chr-grid button, .chr-microscope', 'feature.chromosome'],
     ['.trace-open, .evidence-reveal, .evidence-steps button', 'feature.ancestry'],
 ];
+function resourceKind(target) {
+    if (target instanceof HTMLImageElement) {
+        const art = target.dataset['art'];
+        return isResource(art) ? art : 'image';
+    }
+    if (target instanceof SVGUseElement)
+        return 'portrait';
+    if (target instanceof HTMLScriptElement)
+        return 'script';
+    if (target instanceof HTMLLinkElement) {
+        if (target.rel === 'stylesheet')
+            return 'stylesheet';
+        if (target.rel === 'preload' || target.rel === 'modulepreload')
+            return 'preload';
+    }
+    if (target instanceof HTMLMediaElement || target instanceof HTMLSourceElement)
+        return 'media';
+    return undefined;
+}
+const milliseconds = (ms) => Math.min(60_000, Math.max(0, Math.round(ms)));
+function frameDetails(entry) {
+    let total = 0, longest = 0;
+    let source = 'none';
+    for (const script of entry.scripts) {
+        total += script.duration;
+        if (script.duration <= longest)
+            continue;
+        longest = script.duration;
+        const url = script.sourceURL;
+        source = /\/(dna-clock|clock-helix)\.js$/.test(url) ? 'clock'
+            : /\/ribosome(-scene)?\.js$/.test(url) ? 'protein' : 'other';
+    }
+    return { source, blockingMs: milliseconds(entry.blockingDuration), scriptMs: milliseconds(total) };
+}
 /** Called only in the packaged public app. All other hosts, including GitHub Pages, stay offline. */
 export function startMonitoring(origin = location.origin) {
     const release = document.querySelector('meta[name="evogenome-commit"]')?.content;
@@ -40,12 +74,12 @@ export function startMonitoring(origin = location.origin) {
             body: JSON.stringify({ release, device, events: events.splice(0) }),
         }).catch(() => { });
     }
-    function record(name, ms = 0) {
+    function record(name, ms = 0, details = {}) {
         if (!control.checked || remaining === 0 || seen.has(name))
             return;
         seen.add(name); // One of each signal per chapter visit, including repeated render failures.
         remaining--;
-        events.push({ name, chapter, ms: Math.min(60_000, Math.max(0, Math.round(ms))) });
+        events.push({ name, chapter, ms: milliseconds(ms), ...details });
         if (events.length >= batchSize || document.hidden)
             flush();
         else
@@ -74,7 +108,15 @@ export function startMonitoring(origin = location.origin) {
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', () => { if (document.hidden)
         flush(); });
-    window.addEventListener('error', e => { record(e.target === window ? 'error.script' : 'error.resource'); }, true);
+    window.addEventListener('error', e => {
+        if (e.target === window) {
+            record('error.script');
+            return;
+        }
+        const resource = resourceKind(e.target);
+        if (resource)
+            record('error.resource', 0, { resource });
+    }, true);
     window.addEventListener('unhandledrejection', () => { record('error.promise'); });
     document.addEventListener('webglcontextlost', () => { record('error.webgl_lost'); }, true);
     document.addEventListener('webglcontextcreationerror', () => { record('error.webgl_unavailable'); }, true);
@@ -91,8 +133,9 @@ export function startMonitoring(origin = location.origin) {
             for (const entry of list.getEntries()) {
                 if (entry.name === 'first-contentful-paint')
                     record('page.first_contentful_paint', entry.startTime);
-                if (entry.entryType === 'long-animation-frame' && entry.duration >= 100)
-                    record('render.slow_frame', entry.duration);
+                if (entry.entryType === 'long-animation-frame' && entry.duration >= 100) {
+                    record('render.slow_frame', entry.duration, { frame: frameDetails(entry) });
+                }
             }
         });
         for (const type of ['paint', 'long-animation-frame']) {

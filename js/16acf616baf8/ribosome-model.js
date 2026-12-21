@@ -20,8 +20,17 @@ function model(id, row, shape) {
     const [code, origin] = sources[id];
     const evidence = id === 'archaeon' ? 'prediction' :
         (['human', 'mouse', 'zebrafish', 'fly', 'yeast', 'arabidopsis', 'ecoli'].includes(id) ? 'measured' : 'template');
+    const offset = row.sequence.indexOf(shape.seq);
+    if (evidence !== 'template' && offset < 0)
+        throw new DataError('Sequence disagrees with ' + code);
+    // Validate all references on load, but align templates only when a pair uses them.
+    let points;
+    return { code, origin, evidence, shape, row,
+        get points() { return points ??= mapPoints(row, shape, evidence === 'template' ? -1 : offset); } };
+}
+function mapPoints(row, shape, offset) {
     const mapping = new Map();
-    if (evidence === 'template') {
+    if (offset < 0) {
         const { rows, a, b, columns } = align(row.sequence, shape.seq);
         let from = a[0], to = b[0];
         for (let k = 0; k < columns; k++) {
@@ -35,9 +44,6 @@ function model(id, row, shape) {
         }
     }
     else {
-        const offset = row.sequence.indexOf(shape.seq);
-        if (offset < 0)
-            throw new DataError('Sequence disagrees with ' + code);
         shape.trace.forEach((_, i) => mapping.set(i + offset, i));
     }
     const points = new Map();
@@ -48,7 +54,7 @@ function model(id, row, shape) {
         if (index !== undefined)
             points.set(column, index);
     });
-    return { code, origin, evidence, shape, row, points };
+    return points;
 }
 export function readModels(raw, protein) {
     const structures = parse(record(structure), raw, 'ribosome.json');

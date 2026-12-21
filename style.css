@@ -390,7 +390,7 @@ canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2
 .atlas-caption { padding: 18px 18px 0; }
 .atlas-caption a { display: inline-block; padding: 5px 0; margin-right: 20px; font-weight: 600; }
 .atlas-panel .fine { padding: 0 18px 6px; color: var(--muted); font-size: 13px; }
-.atlas-map { background: url("js/ca51c5f5fb17/land.svg") center/contain no-repeat; }
+.atlas-map { background: url("js/16acf616baf8/land.svg") center/contain no-repeat; }
 .atlas-map span { position: absolute; white-space: nowrap; font-size: 13px; font-weight: 600; text-shadow: 0 1px 3px #001f19, 0 0 4px #001f19; }
 .atlas-bones { display: grid; grid-template-columns: 1fr 1fr; text-align: center; gap: 8px; padding-bottom: 22px; }
 .atlas-bones img { width: 100%; max-width: 250px; display: block; margin: auto; }
@@ -953,7 +953,7 @@ body[data-section=denny] footer { color: #bdd4cc; border-color: #a5edcf33; }
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
-  background: linear-gradient(#08282542, #082825d9), url("js/ca51c5f5fb17/cave.svg") center / cover;
+  background: linear-gradient(#08282542, #082825d9), url("js/16acf616baf8/cave.svg") center / cover;
   border-radius: 16px;
   padding: 18px 6px;
 }

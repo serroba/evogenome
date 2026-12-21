@@ -1,8 +1,8 @@
 // Each row follows the same human protein position back to its own DNA.
-import { asset, el, put } from "./ui.js";
+import { el, put } from "./ui.js";
 import { portrait } from "./life.js";
 import { AMINO } from "./genetics.js";
-import { sharedProtein } from "./shared-protein.js";
+import { loadSharedProtein } from "./shared-protein.js";
 import { names, species } from "./tree-model.js";
 const amino = (letter) => AMINO[letter]?.[1] ?? letter;
 function record(id, row, start) {
@@ -77,17 +77,11 @@ export function proteinPanel(pick, reset, startHere = false) {
             return box;
         }) : null);
     }
-    async function read(file) {
-        const response = await fetch(asset(file));
-        if (!response.ok)
-            throw new Error('Missing reference');
-        return response.json();
-    }
     put(root, el('p', {}, 'Reading the DNA…'));
-    void Promise.all([read('life.json'), read('tree-examples.json')]).then(([life, extra]) => {
+    void loadSharedProtein().then(protein => {
         if (!alive)
             return;
-        data = sharedProtein(life, extra);
+        data = protein;
         put(root, heading, el('p', {}, 'Cells use tiny machines called ribosomes to build proteins. All 14 species carry DNA for a part called uS3.'), fact, actions, zoom, el('div', { class: 'protein-head' }, el('span', {}, 'Species'), el('span', {}, 'DNA'), el('span', {}, 'Protein')), rows, records, el('details', { class: 'protein-method' }, el('summary', {}, 'How were these letters matched?'), el('p', {}, 'We translate one DNA reference per species and line up each protein with human uS3. Of ' + String(data.positions.length) + ' positions we can compare across all 14, ' + String(data.shared.length) + ' have the same building block in every example. Gold marks those matches.'), el('p', {}, 'Gly and Val stand for glycine and valine. The opening pair is at positions 180 and 181 in the human protein. Tap a species to see its own sequence and source.'), el('p', {}, 'The pine example comes from a chloroplast, the part of a plant cell that captures sunlight. Chloroplasts descended from bacteria, so this gene has its own history. Dates on the tree come from separate studies.')));
         show(group);
         if (startHere)

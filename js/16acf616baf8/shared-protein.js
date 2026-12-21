@@ -4,8 +4,24 @@ import { DataError, int, obj, parse, str } from "./check.js";
 import { translate } from "./genetics.js";
 import { compareLetters, geneSchema, lifeSchema } from "./life-model.js";
 import { species } from "./tree-model.js";
+import { asset } from "./ui.js";
 const sample = obj({ common: str, scientific: str, accession: str, length: int, url: str, genes: obj({ RPS3: geneSchema }) });
 export const extraSchema = obj({ pine: sample, archaeon: sample });
+// The tree, cells and guided journey all read the same two versioned references.
+// Share the alignment, including an in-flight read, but let failed reads retry.
+let reference;
+export function loadSharedProtein() {
+    async function read(file) {
+        const response = await fetch(asset(file));
+        if (!response.ok)
+            throw new Error('Missing reference');
+        return response.json();
+    }
+    reference ??= Promise.all([read('life.json'), read('tree-examples.json')])
+        .then(([life, extra]) => sharedProtein(life, extra))
+        .catch((e) => { reference = undefined; throw e; });
+    return reference;
+}
 export function sharedProtein(life, extra) {
     const library = parse(lifeSchema, life, 'life.json');
     const more = parse(extraSchema, extra, 'tree-examples.json');

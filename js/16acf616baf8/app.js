@@ -1,29 +1,7 @@
 import { chapters, showHome } from "./home.js";
 import { showLife } from "./life.js";
-import { showTrail } from "./trail.js";
-import { showTree } from "./tree.js";
-import { showChromosomes } from "./chromosomes.js";
-import { showCells } from "./cells.js";
 import { relatives } from "./life-model.js";
-import { showVariation } from "./variation.js";
-import { showDenny } from "./denny.js";
-import { showHumans } from "./humans.js";
-// Routing, page chrome, and the two overview pages (organisms, one genome).
-import * as data from "./data.js";
 import { el, put, fmt, bp, link, chromLabel, byId, publicPreview } from "./ui.js";
-import { showChromosome } from "./track.js";
-import { showGene } from "./gene.js";
-import { STARTERS } from "./stories.js";
-import { showJourney } from "./journey.js";
-import { showMito } from "./mito.js";
-import { showExplore } from "./explore.js";
-import { showRelatives } from "./relatives.js";
-import { showCompare } from "./compare.js";
-import { showKin } from "./kin.js";
-import { showRead } from "./read.js";
-import { showRun } from "./run.js";
-import { showChange } from "./change.js";
-import { mountKaryotype } from "./karyotype.js";
 import { startMonitoring } from "./telemetry.js";
 const view = byId('view'), crumbs = byId('crumbs'), source = byId('source'), search = byId('search');
 function setCrumbs(parts, includeGenomes = true) {
@@ -61,6 +39,7 @@ async function showOrganisms() {
     setCrumbs([]);
     setSource(null);
     search.hidden = true;
+    const data = await import("./data.js");
     const list = await data.catalog();
     const maxLen = Math.max(...list.map((o) => o.length));
     const maxGenes = Math.max(...list.map((o) => o.genes['protein_coding'] ?? 0));
@@ -87,10 +66,13 @@ function densityCanvas(c, peak) {
     return cv;
 }
 async function showGenome(slug) {
+    const [data, { STARTERS }, { mountKaryotype }] = await Promise.all([
+        import("./data.js"), import("./stories.js"), import("./karyotype.js"),
+    ]);
     const m = await data.meta(slug);
     setCrumbs([[m.common, null]]);
     setSource(m);
-    enableSearch(slug);
+    enableSearch(slug, data);
     const longest = Math.max(...m.chromosomes.map((c) => c.length));
     // genes per letter in the most crowded stretch of any nuclear chromosome (organelles are far denser)
     const nuclear = m.chromosomes.filter((c) => c.type === 'Chromosome');
@@ -111,7 +93,7 @@ async function showGenome(slug) {
 }
 // ---------- gene search ----------
 let searchSlug = null;
-function enableSearch(slug) {
+function enableSearch(slug, data) {
     search.hidden = false;
     if (searchSlug === slug)
         return;
@@ -159,9 +141,42 @@ document.addEventListener('focusin', e => {
     if (e.target instanceof Node && !menu.contains(e.target) && !chapterNav.contains(e.target))
         closeMenu();
 });
+// Load a chapter's renderer only when it is opened. These literal imports are
+// also followed at publish time, so every deep link works under a subpath.
+function staticChapter(show) {
+    return (root, q) => { show(root, q); return null; };
+}
+const lessons = {
+    trail: async () => (await import("./trail.js")).showTrail,
+    tree: async () => (await import("./tree.js")).showTree,
+    chromosomes: async () => (await import("./chromosomes.js")).showChromosomes,
+    cells: async () => (await import("./cells.js")).showCells,
+    variation: async () => staticChapter((await import("./variation.js")).showVariation),
+    denny: async () => staticChapter((await import("./denny.js")).showDenny),
+    humans: async () => staticChapter((await import("./humans.js")).showHumans),
+    relatives: async () => (await import("./relatives.js")).showRelatives,
+    compare: async () => (await import("./compare.js")).showCompare,
+    kin: async () => (await import("./kin.js")).showKin,
+    read: async () => (await import("./read.js")).showRead,
+    run: async () => (await import("./run.js")).showRun,
+    change: async () => (await import("./change.js")).showChange,
+    cell: async (q) => {
+        const side = publicPreview ? 'explore' : q.get('path');
+        if (publicPreview && q.get('path') === 'mito')
+            q.set('at', 'mito');
+        if (side === 'mito')
+            return (await import("./mito.js")).showMito;
+        if (side === 'explore')
+            return (await import("./explore.js")).showExplore;
+        return (await import("./journey.js")).showJourney;
+    },
+};
+const isLesson = (name) => Object.hasOwn(lessons, name);
+let navigation = 0;
 let leave = null;
 const monitoring = publicPreview ? startMonitoring() : undefined;
 async function route() {
+    const visit = ++navigation;
     closeMenu();
     const [path = '', query = ''] = location.hash.replace(/^#\/?/, '').split('?');
     const q = new URLSearchParams(query);
@@ -177,6 +192,7 @@ async function route() {
         }
     }
     if (publicPreview && first && !chapters.some(c => c.route === first)) {
+        view.classList.remove('loading');
         setCrumbs([], false);
         put(source, el('a', { href: 'https://github.com/serroba/evogenome' }, 'About the full explorer'));
         put(view, el('section', { class: 'intro' }, el('h1', {}, 'This chapter needs the full genome collection'), el('p', {}, 'The public preview includes the interactive stories. ', el('a', { href: '#/' }, 'Explore how DNA changes over time →'))));
@@ -206,13 +222,10 @@ async function route() {
             setCrumbs([], false);
             setSource(section === 'skulls' ? 'skulls' : 'home');
             search.hidden = true;
-            leave = showHome(view, q, section === 'skulls');
-        }
-        else if (first === 'chromosomes') {
-            setCrumbs([], false);
-            setSource('chromosomes');
-            search.hidden = true;
-            leave = showChromosomes(view, q);
+            const skulls = section === 'skulls' ? await import("./skull-story.js") : undefined;
+            if (visit !== navigation)
+                return;
+            leave = showHome(view, q, skulls?.skullStory(q));
         }
         else if (first === 'life') {
             setCrumbs([], false);
@@ -220,109 +233,48 @@ async function route() {
             search.hidden = true;
             leave = showLife(view, q);
         }
-        else if (first === 'trail') {
+        else if (isLesson(first)) {
             setCrumbs([], false);
-            setSource('trail');
             search.hidden = true;
-            leave = showTrail(view, q);
-        }
-        else if (first === 'tree') {
-            setCrumbs([], false);
-            setSource('tree');
-            search.hidden = true;
-            leave = showTree(view, q);
-        }
-        else if (first === 'cells') {
-            setCrumbs([], false);
-            setSource('cells');
-            search.hidden = true;
-            leave = showCells(view, q);
-        }
-        else if (first === 'variation') {
-            setCrumbs([], false);
-            setSource('variation');
-            search.hidden = true;
-            showVariation(view);
-        }
-        else if (first === 'denny') {
-            setCrumbs([], false);
-            setSource('denny');
-            search.hidden = true;
-            showDenny(view, q);
-        }
-        else if (first === 'cell') {
-            setCrumbs([], false);
-            setSource('journey');
-            search.hidden = true;
-            const side = publicPreview ? 'explore' : q.get('path');
-            if (publicPreview && q.get('path') === 'mito')
-                q.set('at', 'mito');
-            leave = side === 'mito' ? showMito(view, q) : side === 'explore' ? showExplore(view, q) : showJourney(view, q);
+            setSource(first === 'cell' ? 'journey' : first === 'humans' ? 'kin' : first);
+            const show = await lessons[first](q);
+            if (visit !== navigation)
+                return;
+            leave = show(view, q);
         }
         else if (first === 'genomes')
             await showOrganisms();
-        else if (first === 'read') {
-            setCrumbs([], false);
-            setSource('read');
-            search.hidden = true;
-            leave = showRead(view, q);
-        }
-        else if (first === 'change') {
-            setCrumbs([], false);
-            setSource('change');
-            search.hidden = true;
-            leave = showChange(view, q);
-        }
-        else if (first === 'run') {
-            setCrumbs([], false);
-            setSource('run');
-            search.hidden = true;
-            leave = showRun(view, q);
-        }
-        else if (first === 'humans') {
-            setCrumbs([], false);
-            setSource('kin');
-            search.hidden = true;
-            showHumans(view, q);
-        }
-        else if (first === 'kin') {
-            setCrumbs([], false);
-            setSource('kin');
-            search.hidden = true;
-            leave = showKin(view, q);
-        }
-        else if (first === 'compare') {
-            setCrumbs([], false);
-            setSource('compare');
-            search.hidden = true;
-            leave = showCompare(view, q);
-        }
-        else if (first === 'relatives') {
-            setCrumbs([], false);
-            setSource('relatives');
-            search.hidden = true;
-            leave = showRelatives(view, new URLSearchParams(query));
-        }
         else if (second === undefined)
             leave = await showGenome(first);
         else {
+            const data = await import("./data.js");
             const m = await data.meta(first);
+            if (visit !== navigation)
+                return;
             const c = m.chromosomes.find((x) => x.name === second);
             if (!c)
                 throw new Error(`${m.common} has no piece called "${second}".`);
             setSource(m);
-            enableSearch(m.slug);
+            enableSearch(m.slug, data);
             if (third === 'gene' && fourth) {
                 setCrumbs([[m.common, link(m.slug)], [chromLabel(c), link(m.slug, c.name)], [fourth, null]]);
+                const { showGene } = await import("./gene.js");
+                if (visit !== navigation)
+                    return;
                 leave = await showGene(view, m, c, fourth);
             }
             else {
                 setCrumbs([[m.common, link(m.slug)], [chromLabel(c), null]]);
+                const { showChromosome } = await import("./track.js");
+                if (visit !== navigation)
+                    return;
                 leave = await showChromosome(view, m, c, new URLSearchParams(query));
             }
         }
     }
     catch (e) {
+        if (visit !== navigation)
+            return;
         monitoring?.routeError();
         console.error(e);
         const message = e instanceof Error ? e.message : String(e);
