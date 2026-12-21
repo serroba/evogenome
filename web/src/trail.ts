@@ -1,6 +1,6 @@
 import { cells } from './cell-model.ts';
 import { drawCell } from './cell-scene.ts';
-import { portrait } from './life.ts';
+import { portrait } from './draw.ts';
 import { gestures, loadRibosomes } from './ribosome.ts';
 import { modelLink, type Site } from './ribosome-model.ts';
 import { molecularCanvas, project, scaleFor, type Camera } from './ribosome-scene.ts';

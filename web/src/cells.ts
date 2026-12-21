@@ -1,6 +1,6 @@
 import { cells, cellSources, explainCell, type CellKind, type Feature } from './cell-model.ts';
 import { drawCell, featureAt, type Spot } from './cell-scene.ts';
-import { portrait } from './life.ts';
+import { portrait } from './draw.ts';
 import { showRibosomes } from './ribosome.ts';
 import { names, species, type Species } from './tree-model.ts';
 import { el, put } from './ui.ts';

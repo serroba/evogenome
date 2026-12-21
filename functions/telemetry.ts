@@ -4,6 +4,8 @@ import type { Reading } from '../web/src/telemetry-schema.ts';
 
 interface Context { request: Request; env: { HONEYCOMB_INGEST_KEY?: string } }
 const attribute = (key: string, stringValue: string) => ({ key, value: { stringValue } });
+const timing = (key: string, ms: number | undefined) =>
+  ms === undefined ? [] : [{ key: 'app.frame.' + key, value: { intValue: String(ms) } }];
 const randomId = () => crypto.randomUUID().replaceAll('-', '');
 const reply = (status: number) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
 
@@ -15,8 +17,8 @@ function span({ name, chapter, ms, resource, frame }: Reading, device: string, n
     attributes: [attribute('app.chapter', chapter), attribute('app.viewport', device),
       ...(resource ? [attribute('app.resource.kind', resource)] : []),
       ...(frame ? [attribute('app.frame.longest_script', frame.source),
-        { key: 'app.frame.blocking_ms', value: { intValue: String(frame.blockingMs) } },
-        { key: 'app.frame.script_ms', value: { intValue: String(frame.scriptMs) } }] : []),
+        ...timing('blocking_ms', frame.blockingMs), ...timing('script_ms', frame.scriptMs),
+        ...timing('start_ms', frame.startMs), ...timing('before_render_ms', frame.beforeRenderMs)] : []),
       { key: 'error', value: { boolValue: error } }],
     status: { code: error ? 2 : 1 },
   };

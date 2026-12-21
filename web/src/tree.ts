@@ -1,7 +1,6 @@
 import { el, put } from './ui.ts';
 import { encounter } from './introgression.ts';
-import { svg } from './draw.ts';
-import { portrait } from './life.ts';
+import { portrait, svg } from './draw.ts';
 import { childrenOf, dateAt, descendants, forks, label as nodeLabel, lineages, meeting, names, parentOf, species, type NodeId, type Species } from './tree-model.ts';
 import { drawTree } from './tree-scene.ts';
 import { proteinPanel } from './tree-protein.ts';

@@ -3,7 +3,7 @@
 import { arr, DataError, int, obj, parse, record, tuple, type Infer } from './check.ts';
 import { type References } from './chromosome-model.ts';
 import { type Pose } from './chromosome-scene.ts';
-import { portrait } from './life.ts';
+import { portrait } from './draw.ts';
 import { gestures } from './ribosome.ts';
 import { names } from './tree-model.ts';
 import { el, fmt, put } from './ui.ts';

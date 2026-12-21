@@ -70,12 +70,14 @@ export function build(web: string, out: string, commit: string, assets: readonly
   // Keep every dependency under that directory, versioned with the entry point.
   const folder = 'js/' + short;
   const page = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
-  const styles: string[] = [];
-  const index = page.replace('<html ', '<html data-preview ')
+  // Home can paint before any chapter CSS is fetched. The local explorer
+  // continues to use the same stylesheets directly from the source template.
+  const initial: string[] = [], styles: string[] = [];
+  const index = page.replace('<html ', '<html data-preview data-chapter-styles="style.css?v=' + short + '" ')
     .replace('<head>', '<head>\n<meta name="evogenome-commit" content="' + short + '">')
-    .replace(/<link rel="stylesheet" href="([\w-]+\.css)">/g, (_, name: string) => {
-      styles.push(name);
-      return styles.length === 1 ? '<link rel="stylesheet" href="style.css?v=' + short + '">' : '';
+    .replace(/<link rel="stylesheet" href="([\w-]+\.css)"( data-initial)?>\n?/g, (_, name: string, inline?: string) => {
+      (inline ? initial : styles).push(name);
+      return '';
     })
     .replace('src="js/app.js"', 'src="' + folder + '/app.js"');
   if (styles.length === 0 || !index.includes('data-preview') || !index.includes('evogenome-commit') || !index.includes(folder + '/app.js')) {
@@ -89,10 +91,10 @@ export function build(web: string, out: string, commit: string, assets: readonly
   const written = ['.nojekyll', '_headers', 'index.html', 'style.css'];
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
   fs.writeFileSync(path.join(out, '_headers'), HEADERS);
-  fs.writeFileSync(path.join(out, 'index.html'), index.replace('</head>', preload + '\n</head>'));
-  const css = styles.map(file => fs.readFileSync(path.join(web, file), 'utf8')).join('\n')
+  const css = (files: string[]) => files.map(file => fs.readFileSync(path.join(web, file), 'utf8')).join('\n')
     .replace(/url\((['"]?)([\w.-]+\.svg)\1\)/g, 'url("' + folder + '/$2")');
-  fs.writeFileSync(path.join(out, 'style.css'), css);
+  fs.writeFileSync(path.join(out, 'index.html'), index.replace('</head>', () => preload + '\n<style>' + css(initial) + '</style>\n</head>'));
+  fs.writeFileSync(path.join(out, 'style.css'), css(styles));
   for (const file of assets) {
     const bytes = fs.readFileSync(path.join(web, file));
     // Lossless transfer keeps both original meshes below the publisher's 5 MiB limit.
