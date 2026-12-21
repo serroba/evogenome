@@ -1,6 +1,6 @@
 // Each row follows the same human protein position back to its own DNA.
 import { el, put } from './ui.ts';
-import { portrait } from './life.ts';
+import { portrait } from './draw.ts';
 import { AMINO } from './genetics.ts';
 import { loadSharedProtein, type ProteinRow, type SharedProtein } from './shared-protein.ts';
 import { names, species, type Species } from './tree-model.ts';

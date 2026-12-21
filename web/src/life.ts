@@ -1,16 +1,11 @@
 // A self-contained view of matched reference genes. Keep the observed differences,
 // study estimates and simulated clock distinct, even when changing the species.
 import { asset, bp, el, fmt, put } from './ui.ts';
-import { svg } from './draw.ts';
+import { portrait, svg } from './draw.ts';
 import { parse } from './check.ts';
 import { AMINO } from './genetics.ts';
 import { branches, type Branch } from './lineages.ts';
 import { compareLetters, families, lifeSchema, relatives, type Example, type Family, type Library, type Relative, type Triplet } from './life-model.ts';
-
-export function portrait(slug: string): SVGElement {
-  return svg('svg', { viewBox: '0 0 100 80', 'aria-hidden': 'true', class: 'life-portrait' },
-    svg('use', { href: asset('life.svg') + '#' + slug, width: 100, height: 80 }));
-}
 
 const jobs: Record<Family, string> = {
   ATP5F1B: 'Supplying energy',

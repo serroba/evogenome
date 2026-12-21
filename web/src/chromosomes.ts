@@ -13,7 +13,7 @@ import {
 import { drawChromosome, type Pose } from './chromosome-scene.ts';
 import { traceDNA } from './introgression.ts';
 import { showMicroscopy } from './microscopy.ts';
-import { portrait } from './life.ts';
+import { portrait } from './draw.ts';
 import { type Family } from './life-model.ts';
 import { gestures } from './ribosome.ts';
 import { names, species, type Species } from './tree-model.ts';

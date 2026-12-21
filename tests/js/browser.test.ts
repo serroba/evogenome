@@ -1184,7 +1184,7 @@ test('Honeycomb diagnostics omit selections, respect browser privacy and discard
       image.dispatchEvent(new Event('error'));
       observe({ getEntries: () => [
         { entryType: 'long-animation-frame', duration: 99 },
-        { entryType: 'long-animation-frame', duration: 125, blockingDuration: 61.8, scripts: [
+        { entryType: 'long-animation-frame', startTime: 8.1, renderStart: 115.8, duration: 125, blockingDuration: 61.8, scripts: [
           { duration: 6, sourceURL: 'secret?gene=HBB' },
           { duration: 87.3, sourceURL: 'https://example.com/secret/ribosome.js' },
         ] },
@@ -1214,7 +1214,7 @@ test('Honeycomb diagnostics omit selections, respect browser privacy and discard
     ]);
     assert.deepEqual(body.events[2], { chapter: 'tree', name: 'error.resource', ms: 0, resource: 'cell' });
     assert.deepEqual(body.events[3], { chapter: 'tree', name: 'render.slow_frame', ms: 125,
-      frame: { blockingMs: 62, scriptMs: 93, source: 'protein' } });
+      frame: { blockingMs: 62, scriptMs: 93, startMs: 8, beforeRenderMs: 108, source: 'protein' } });
     assert.deepEqual(take(), []);
   } finally {
     await snapshot();
@@ -1239,14 +1239,18 @@ test('the packaged public preview works under a subpath with only the files Clou
     assert.ok(await shows(/How does DNA tell time/));
     assert.equal(await page.run('document.querySelector("footer input")'), null);
     assert.equal(await page.run('getComputedStyle(document.querySelector(".clock-figure")).display'), 'flex');
+    assert.equal(await page.run('getComputedStyle(document.querySelector(".tree-discovery")).display'), 'grid');
+    assert.equal(await page.run('document.querySelector("link[rel=stylesheet]")'), null);
     await page.run('Promise.all([...document.images].map(i => i.decode()))');
     assert.equal(await page.run('document.querySelectorAll("#chapters a").length'), 12);
     assert.equal(await page.run('document.querySelector(".starters")'), null);
     assert.deepEqual(await page.run(`performance.getEntriesByType('resource')
-      .filter(e => ['tree.js', 'ribosome.js', 'gene.js', 'data.js', 'skull-story.js', 'explore.js'].includes(e.name.split('/').pop())).map(e => e.name)`), []);
+      .filter(e => e.name.includes('style.css') || ['life.js', 'align.js', 'tree.js', 'ribosome.js', 'gene.js',
+        'data.js', 'skull-story.js', 'explore.js'].includes(e.name.split('/').pop())).map(e => e.name)`), []);
     await page.run(`document.querySelector('.life-ribbon[href="#/tree"]').click()`);
     await waitForElement('.protein-row');
     await ready(); // Wait for the initial canvas resize before comparing pixels.
+    assert.equal(await page.run('getComputedStyle(document.querySelector(".tree-stage")).position'), 'relative');
     assert.equal(await page.run('document.querySelectorAll(".tree-tip").length'), 14);
     assert.equal(await page.run('document.querySelectorAll(".tree-node").length'), 13);
     assert.equal(await page.run('document.querySelector(".tree-count").textContent'), '14 branches');
@@ -1559,6 +1563,14 @@ test('the packaged public preview works under a subpath with only the files Clou
     assert.ok(await shows(/4.2 billion years ago/));
     await go('#/human/11/gene/HBB');
     assert.ok(await shows(/needs the full genome collection/));
+    assert.equal(await page.run('document.querySelectorAll("link[rel=stylesheet]").length'), 1);
+    assert.deepEqual(await page.run('performance.getEntriesByType("resource").filter(r => r.name.includes("/data/") || r.responseStatus >= 400).map(r => r.name)'), []);
+    // A fresh deep link must load its own styles without visiting Home first.
+    await snapshot();
+    await page.send('Page.navigate', { url: base + '/preview/?direct#/life?species=ecoli' });
+    await ready();
+    await waitForElement('.life-total');
+    assert.equal(await page.run('getComputedStyle(document.querySelector(".life-total")).marginTop'), '6px');
     assert.deepEqual(await page.run('performance.getEntriesByType("resource").filter(r => r.name.includes("/data/") || r.responseStatus >= 400).map(r => r.name)'), []);
     assert.deepEqual(take(), []);
   } finally {

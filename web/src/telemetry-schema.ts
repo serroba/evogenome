@@ -14,6 +14,8 @@ const sources = ['clock', 'protein', 'other', 'none'] as const;
 export interface Frame {
   blockingMs: number;
   scriptMs: number;
+  startMs?: number;
+  beforeRenderMs?: number;
   source: typeof sources[number];
 }
 export interface Reading { name: Signal; chapter: Chapter; ms: number; resource?: Resource; frame?: Frame }
@@ -27,6 +29,8 @@ const isDuration = (ms: unknown): ms is number =>
 const isFrame = (frame: unknown): frame is Frame =>
   typeof frame === 'object' && frame !== null &&
   'blockingMs' in frame && isDuration(frame.blockingMs) && 'scriptMs' in frame && isDuration(frame.scriptMs) &&
+  (!('startMs' in frame) || isDuration(frame.startMs)) &&
+  (!('beforeRenderMs' in frame) || isDuration(frame.beforeRenderMs)) &&
   'source' in frame && sources.some(s => s === frame.source);
 export const isReading = (value: unknown): value is Reading =>
   typeof value === 'object' && value !== null && 'name' in value && names.some(n => n === value.name) &&

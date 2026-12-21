@@ -96,6 +96,14 @@ test('build: the real preview page builds from the compiled app', { skip: !fs.ex
     assert.deepEqual(fs.readFileSync(path.join(out, folder + asset)), fs.readFileSync(path.join(web, asset)));
   }
   const css = fs.readFileSync(path.join(out, 'style.css'), 'utf8');
+  const page = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  assert.doesNotMatch(page, /<link rel="stylesheet"/);
+  assert.match(page, /data-chapter-styles="style\.css\?v=abcdef123456"/);
+  for (const file of ['base.css', 'home.css', 'dna-clock.css']) {
+    const initial = fs.readFileSync(path.join(web, file), 'utf8').trim();
+    assert.ok(page.includes(initial) && !css.includes(initial), file);
+  }
+  assert.ok(css.includes('.tree-stage') && !page.includes('.tree-stage'));
   for (const image of ['land.svg', 'cave.svg']) assert.ok(css.includes(folder + image) && files.includes(folder + image));
   assert.ok(files.every((f) => !f.endsWith('.map') && !f.startsWith('data/') && fs.statSync(path.join(out, f)).size <= 5 * 1024 * 1024));
   for (const cast of ['cro-magnon', 'la-ferrassie']) {

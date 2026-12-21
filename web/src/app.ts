@@ -1,6 +1,5 @@
 import { chapters, showHome } from './home.ts';
-import { showLife } from './life.ts';
-import { relatives } from './life-model.ts';
+import { relatives } from './life-species.ts';
 // Routing, page chrome, and the two overview pages (organisms, one genome).
 import type { Chromosome, Meta } from './data.ts';
 import type { Row } from './search.ts';
@@ -166,6 +165,7 @@ function staticChapter(show: (root: HTMLElement, q: URLSearchParams) => void) {
   return (root: HTMLElement, q: URLSearchParams) => { show(root, q); return null; };
 }
 const lessons = {
+  life: async () => (await import('./life.ts')).showLife,
   trail: async () => (await import('./trail.ts')).showTrail,
   tree: async () => (await import('./tree.ts')).showTree,
   chromosomes: async () => (await import('./chromosomes.ts')).showChromosomes,
@@ -188,6 +188,24 @@ const lessons = {
   },
 };
 const isLesson = (name: string): name is keyof typeof lessons => Object.hasOwn(lessons, name);
+
+// Fetch once, alongside the first chapter's code. A failed request can be
+// retried on the next navigation, and Home never waits for this stylesheet.
+let styles: Promise<void> | undefined;
+function chapterStyles(): Promise<void> {
+  const href = document.documentElement.dataset['chapterStyles'];
+  if (!href) return Promise.resolve();
+  return styles ??= new Promise<void>((resolve, reject) => {
+    const sheet = el('link', { rel: 'stylesheet', href });
+    sheet.onload = () => { resolve(); };
+    sheet.onerror = () => {
+      sheet.remove();
+      styles = undefined;
+      reject(new Error('The chapter styles could not be loaded.'));
+    };
+    document.head.append(sheet);
+  });
+}
 let navigation = 0;
 let leave: (() => void) | null = null;
 const monitoring = publicPreview ? startMonitoring() : undefined;
@@ -231,15 +249,14 @@ async function route(): Promise<void> {
     if (changed) monitoring?.open(section);
     if (first === undefined || first === 'skulls') {
       setCrumbs([], false); setSource(section === 'skulls' ? 'skulls' : 'home'); search.hidden = true;
-      const skulls = section === 'skulls' ? await import('./skull-story.ts') : undefined;
+      const [skulls] = section === 'skulls' ? await Promise.all([import('./skull-story.ts'), chapterStyles()]) : [];
       if (visit !== navigation) return;
       leave = showHome(view, q, skulls?.skullStory(q));
     }
-    else if (first === 'life') { setCrumbs([], false); setSource('life'); search.hidden = true; leave = showLife(view, q); }
     else if (isLesson(first)) {
       setCrumbs([], false); search.hidden = true;
       setSource(first === 'cell' ? 'journey' : first === 'humans' ? 'kin' : first);
-      const show = await lessons[first](q);
+      const [show] = await Promise.all([lessons[first](q), chapterStyles()]);
       if (visit !== navigation) return;
       leave = show(view, q);
     }

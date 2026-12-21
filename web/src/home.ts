@@ -1,5 +1,5 @@
 import { mountClock } from './dna-clock.ts';
-import { portrait } from './life.ts';
+import { portrait } from './draw.ts';
 import { asset, el, link, publicPreview, put, recall } from './ui.ts';
 
 // The navigation and the chapter index use the same titles. Saved places stay on this device.

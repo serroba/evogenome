@@ -1,5 +1,5 @@
 import { AMINO } from './genetics.ts';
-import { portrait } from './life.ts';
+import { portrait } from './draw.ts';
 import { compareSites, modelLink, readModels, type Model, type Pair, type Site } from './ribosome-model.ts';
 import { exposed, molecularCanvas, project, scaleFor, type Camera } from './ribosome-scene.ts';
 import { loadSharedProtein } from './shared-protein.ts';

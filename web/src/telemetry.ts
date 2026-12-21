@@ -33,6 +33,7 @@ const milliseconds = (ms: number): number => Math.min(60_000, Math.max(0, Math.r
 // script URLs or function names, only a fixed category for the longest script.
 interface LongFrame extends PerformanceEntry {
   blockingDuration: number;
+  renderStart: number;
   scripts: { duration: number; sourceURL: string }[];
 }
 function frameDetails(entry: LongFrame): Frame {
@@ -46,7 +47,11 @@ function frameDetails(entry: LongFrame): Frame {
     source = /\/(dna-clock|clock-helix)\.js$/.test(url) ? 'clock'
       : /\/ribosome(-scene)?\.js$/.test(url) ? 'protein' : 'other';
   }
-  return { source, blockingMs: milliseconds(entry.blockingDuration), scriptMs: milliseconds(total) };
+  // The interval before rendering can include both waiting and scripts.
+  // A zero renderStart means no rendering update was recorded for this frame.
+  return { source, blockingMs: milliseconds(entry.blockingDuration), scriptMs: milliseconds(total),
+    startMs: milliseconds(entry.startTime),
+    ...(entry.renderStart > 0 ? { beforeRenderMs: milliseconds(entry.renderStart - entry.startTime) } : {}) };
 }
 
 /** Called only in the packaged public app. All other hosts, including GitHub Pages, stay offline. */

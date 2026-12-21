@@ -38,6 +38,8 @@ test('Pages accepts only same-origin, bounded batches with known dimensions', as
     { frame }, { resource: 'cell' }, { name: 'error.resource', resource: '/secret.svg' },
     { name: 'render.slow_frame', frame: { ...frame, source: 'secret.js' } },
     { name: 'render.slow_frame', frame: { ...frame, blockingMs: '56' } },
+    { name: 'render.slow_frame', frame: { ...frame, startMs: 'secret' } },
+    { name: 'render.slow_frame', frame: { ...frame, beforeRenderMs: -1 } },
     { name: 'render.slow_frame', frame: { ...frame, scriptMs: 60001 } }]) {
     invalid.push([post({ ...batch, events: [event, { ...event, ...bad }] }), 400]);
   }
@@ -51,7 +53,7 @@ test('OTLP carries the release, duration and error category without visitor-cont
   const request = post({ ...batch, url: 'sensitive', events: [
     { ...event, search: 'sensitive' }, { ...event, name: 'error.script', ms: 0, message: 'sensitive' },
     { ...event, name: 'error.resource', ms: 0, resource: 'portrait', url: 'sensitive' },
-    { ...event, name: 'render.slow_frame', frame: { source: 'clock', scriptMs: 9, blockingMs: 0, url: 'sensitive' } },
+    { ...event, name: 'render.slow_frame', frame: { source: 'clock', scriptMs: 9, blockingMs: 0, startMs: 8, beforeRenderMs: 549, url: 'sensitive' } },
   ] }, { cookie: 'sensitive', referer: 'sensitive', 'x-forwarded-for': 'sensitive' });
   let outbound: Request | undefined;
   const result = await collect({ request, env }, (url, options) => {
@@ -81,12 +83,28 @@ test('OTLP carries the release, duration and error category without visitor-cont
     { key: 'app.frame.longest_script', value: { stringValue: 'clock' } },
     { key: 'app.frame.blocking_ms', value: { intValue: '0' } },
     { key: 'app.frame.script_ms', value: { intValue: '9' } },
+    { key: 'app.frame.start_ms', value: { intValue: '8' } },
+    { key: 'app.frame.before_render_ms', value: { intValue: '549' } },
   ]);
   assert.equal(BigInt(load.endTimeUnixNano) - BigInt(load.startTimeUnixNano), 1234000000n);
   assert.match(load.traceId, /^[0-9a-f]{32}$/);
   assert.match(load.spanId, /^[0-9a-f]{16}$/);
   assert.notEqual(load.traceId, error.traceId);
   assert.equal(error.status.code, 2);
+});
+
+test('frames from older pages still work and missing render times stay absent', async () => {
+  const frame = { source: 'other', scriptMs: 16, blockingMs: 0 };
+  const older = { ...event, name: 'render.slow_frame', ms: 561, frame };
+  const request = post({ ...batch, events: [older, { ...older, frame: { ...frame, startMs: 0 } }] });
+  let sent = '';
+  const result = await collect({ request, env }, async (url, options) => {
+    sent = await new Request(url, options).text();
+    return new Response(null, { status: 204 });
+  });
+  assert.equal(result.status, 204);
+  assert.equal(sent.match(/app\.frame\.start_ms/g)?.length, 1);
+  assert.doesNotMatch(sent, /app\.frame\.before_render_ms/);
 });
 
 test('Honeycomb redirects and failures stay private and are never followed or retried', async () => {

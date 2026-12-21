@@ -178,8 +178,10 @@ binary's SHA-256, and the git commit when built from a checkout). See `rust/evo/
 
 The public site includes twelve chapters that run without a genome store. The build marks the shared
 `web/index.html` as a preview, versions the JavaScript directory and includes only the listed media.
-Cloudflare Pages copies `index.html`, `style.css` and `js/` from that branch. The build combines the styles
-and puts modules and media under `js/<commit>/`. CI runs the public preview with exactly these files.
+Cloudflare Pages copies `index.html`, `style.css` and `js/` from that branch. The build inlines the styles
+marked `data-initial` so Home can draw the clock without waiting for a stylesheet request. The first
+chapter opened loads the remaining CSS alongside its code. Modules and media live under `js/<commit>/`.
+CI runs the public preview with exactly these files.
 The two fossil meshes are compressed losslessly to stay below the file size limit. The site is published by
 [`publish`](.github/workflows/publish.yml), which runs by itself after `check` passes on a push to `main`, so
 merging a pull request is all it takes. You can also run it manually from `main`.
@@ -213,7 +215,9 @@ pages.dev, the GitHub Pages mirror and the full genome explorer do not report.
 The browser sends chapter opens, selected feature uses, page load and first paint timings, the first
 slow frame (at least 100 ms, where supported), and error categories. Slow frames include main-thread
 blocking time, total reported script time and a category for the longest script (clock, protein, other
-or none). Resource errors include a fixed category such as a stylesheet or a Home illustration.
+or none). The frame start time is relative to navigation, capped at 60 seconds. When the browser
+reports a rendering update, the time before it began includes both waits and script execution.
+Resource errors include a fixed category such as a stylesheet or a Home illustration.
 Each signal counts at most once
 per chapter visit, up to 40 reports per page load. The site groups viewport widths below 768 pixels
 as small. These are counts of events, unsuitable for counting people or reconstructing sessions.
