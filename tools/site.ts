@@ -55,6 +55,11 @@ export const HEADERS = `/*
   Cross-Origin-Opener-Policy: same-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Referrer-Policy: strict-origin-when-cross-origin
+
+# Chapter links use fragments, so only the root document needs protection
+# against automatic Web Analytics injection. Keep asset compression enabled.
+/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 `;
 
 /** Writes the site for `commit` into `out` (emptied first) from the `web` folder; returns the files written. */

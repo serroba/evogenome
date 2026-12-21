@@ -67,6 +67,9 @@ test('build: the page, its style and its modules, stamped with the commit', () =
   assert.deepEqual(build(web, out, commit, []), files);
   assert.deepEqual(fs.readdirSync(out, { recursive: true }).map(String).sort(), [...files, 'js', folder].sort());
   const page = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  const headers = fs.readFileSync(path.join(out, '_headers'), 'utf8');
+  assert.match(headers, /^\/\n {2}Cache-Control: public, max-age=0, must-revalidate, no-transform$/m);
+  assert.equal(headers.match(/no-transform/g)?.length, 1, 'keep no-transform off the asset paths');
   assert.match(page, /content="0123456789ab"/);
   assert.match(page, /<html data-preview /);
   assert.match(page, /style\.css\?v=0123456789ab/);

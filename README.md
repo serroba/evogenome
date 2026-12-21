@@ -201,6 +201,10 @@ How to report a security problem: [SECURITY.md](SECURITY.md).
 
 ## Site diagnostics
 
+Every chapter uses a fragment of the root URL. The build sets `Cache-Control: no-transform` on
+`/` so Cloudflare [leaves its Web Analytics beacon out of the HTML](https://developers.cloudflare.com/web-analytics/get-started/).
+The script would otherwise fail the site's same-origin policy. Assets keep their normal compression.
+
 On **evogenome.bio** and **www.evogenome.bio**, the footer’s **Privacy and site diagnostics**
 checkbox controls reporting to Honeycomb. Turning it off clears pending reports and saves the preference
 in local storage. The site honors Do Not Track and Global Privacy Control. Local builds, previews on
