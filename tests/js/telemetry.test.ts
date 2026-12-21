@@ -55,7 +55,7 @@ test('OTLP carries the release, duration and error category without visitor-cont
   assert.equal(await result.text(), '');
   assert.ok(outbound);
   assert.equal(outbound.url, 'https://api.honeycomb.io/v1/traces');
-  assert.equal(outbound.redirect, 'error');
+  assert.equal(outbound.redirect, 'manual');
   assert.equal(outbound.headers.get('x-honeycomb-team'), env.HONEYCOMB_INGEST_KEY);
   assert.deepEqual([...outbound.headers.keys()], ['content-type', 'x-honeycomb-team']);
   const json = await outbound.text();
@@ -76,8 +76,12 @@ test('OTLP carries the release, duration and error category without visitor-cont
   assert.equal(error.status.code, 2);
 });
 
-test('Honeycomb failures stay private and are never retried', async () => {
-  for (const fail of [() => Promise.reject(new Error('timeout')), () => Promise.resolve(new Response('details', { status: 401 }))]) {
+test('Honeycomb redirects and failures stay private and are never followed or retried', async () => {
+  for (const fail of [
+    () => Promise.resolve(Response.redirect('https://other.example/', 307)),
+    () => Promise.reject(new Error('timeout')),
+    () => Promise.resolve(new Response('details', { status: 401 })),
+  ]) {
     let calls = 0;
     const response = await collect({ request: post(batch), env }, () => { calls++; return fail(); });
     assert.equal(calls, 1);
