@@ -13,7 +13,7 @@ export const chapters = [
     { route: 'change', title: 'How DNA changes', prompt: 'Follow DNA from parents to children.' },
     { route: 'variation', title: 'Genetic drift', prompt: 'Watch a DNA variant spread or disappear by chance.' },
     { route: 'cell', title: 'Inside a cell', prompt: 'Explore the parts of a cheek cell in 3D.' },
-    { route: 'humans', title: 'Human family', prompt: 'Compare faces, skulls and genes.' },
+    { route: 'humans', title: 'Human family', prompt: 'Trace Neandertal DNA into people alive today.' },
     { route: 'denny', title: 'Denny’s story', prompt: 'Discover a family in a Siberian cave.' },
     { route: 'skulls', title: 'Compare skulls', prompt: 'See which clues bones preserve.' },
     ...(publicPreview ? [] : [

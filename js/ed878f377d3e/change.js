@@ -6,6 +6,7 @@ import { threeSchema } from "./schemas.js";
 import { guide, guess, recap } from "./teach.js";
 import { svg, title } from "./draw.js";
 import { el, publicPreview, put, fmt, bp, remember } from "./ui.js";
+import { traceDNA } from "./introgression.js";
 import { passOn, piecesLeft, shareOf } from "./changing.js";
 const STEPS = ['A copying mistake', 'One copy from each parent', 'Shuffled every generation', 'Pieces get shorter', 'Differences as a clock'];
 const INK = '#14261f', MUTED = '#5c6f66', LINE = '#c9d3cc', STAIN = '#7a2e8e';
@@ -63,7 +64,7 @@ export function showChange(view, params) {
         put(nav, step > 0 ? btn('Back', `Back to: ${STEPS[step - 1] ?? ''}`, () => { goTo(step - 1); }) : null, step < STEPS.length - 1 ? btn('Next · ' + (STEPS[step + 1] ?? ''), 'Next step', () => { goTo(step + 1); }, 'go') : el('a', { class: 'go', href: '#/' }, 'Try the molecular clock'));
         put(tools, step === 2 ? btn('Another child', 'The same parents, another child: a different shuffle', () => { child++; show(); }) : null, step === 3 ? GENS.map((x, k) => el('button', { type: 'button', class: k === gen ? 'on' : '', 'aria-pressed': String(k === gen), onclick: () => { gen = k; show(); } }, x.label)) : null);
         const t = ([mistake, parents, shuffled, shorter, clock][step] ?? mistake)();
-        put(panel, el('p', { class: 'count' }, `Step ${step + 1} of ${STEPS.length}`), el('h2', {}, STEPS[step]), guide(t), step === STEPS.length - 1 ? recap('Two ways to read time in DNA', [
+        put(panel, el('p', { class: 'count' }, `Step ${step + 1} of ${STEPS.length}`), el('h2', {}, STEPS[step]), step === 3 ? el('a', { href: traceDNA }, 'See a real stretch of Neandertal DNA on chromosome 11 →') : null, guide(t), step === STEPS.length - 1 ? recap('Two ways to read time in DNA', [
             'New letters can accumulate on both branches of a family tree. Their number helps us estimate when two copies of DNA shared an ancestor.',
             'Shuffling tends to shorten inherited pieces over generations. Their lengths help us estimate when groups had children together.',
         ], [{ href: '#/', label: 'Try the molecular clock' }, { href: '#/variation', label: 'How common can a new letter become?' },

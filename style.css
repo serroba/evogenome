@@ -387,7 +387,7 @@ canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2
 .atlas-caption { padding: 18px 18px 0; }
 .atlas-caption a { display: inline-block; padding: 5px 0; margin-right: 20px; font-weight: 600; }
 .atlas-panel .fine { padding: 0 18px 6px; color: var(--muted); font-size: 13px; }
-.atlas-map { background: url("js/d0ec7994cdf4/land.svg") center/contain no-repeat; }
+.atlas-map { background: url("js/ed878f377d3e/land.svg") center/contain no-repeat; }
 .atlas-map span { position: absolute; white-space: nowrap; font-size: 13px; font-weight: 600; text-shadow: 0 1px 3px #001f19, 0 0 4px #001f19; }
 .atlas-bones { display: grid; grid-template-columns: 1fr 1fr; text-align: center; gap: 8px; padding-bottom: 22px; }
 .atlas-bones img { width: 100%; max-width: 250px; display: block; margin: auto; }
@@ -666,6 +666,85 @@ body:is([data-section=home], [data-section=skulls]) main { max-width: none; padd
 }
 @media (max-width: 380px) { .discovery { gap: 10px; grid-template-columns: 80px 1fr; } .discovery-arrow { display: none; } }
 
+/* A gold strand leaves the Neandertal branch. The moving dash follows the direction of inheritance. */
+.atlas-scale button { background: none; border: none; color: inherit; padding: 5px 0; text-decoration: underline; text-underline-offset: 3px; }
+.atlas-scale button:focus-visible { outline-color: white; }
+.atlas-flow { cursor: pointer; }
+.atlas-flow .signal { stroke-dasharray: 5 68; stroke-dashoffset: 6; }
+.atlas-flow:hover .signal, .atlas-flow:focus-visible .signal { stroke-dasharray: none; }
+.atlas-flow:focus-visible { outline-color: white; }
+.atlas-flow.future { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-flow:not(.future) .signal { animation: pass-dna 3s linear infinite; }
+  @keyframes pass-dna { to { stroke-dashoffset: -67; } }
+}
+.atlas-caption .trace-open { display: table; background: #ffdfac; color: #422709; border-radius: 8px; padding: 10px 14px; margin: 12px 0; text-decoration: none; }
+.atlas-caption .trace-open:hover { background: #ffbf69; }
+.trace .atlas-night { padding: 16px clamp(10px, 3vw, 26px); }
+.trace-back { color: #a4edd8; font-weight: 600; display: inline-block; padding: 4px 0 10px; }
+.trace .atlas-night p { color: #cee2db; font-size: 14px; margin: 4px 0 8px; }
+.trace-lens { width: 100%; display: block; }
+.trace-lens .selected path { stroke: white; stroke-width: 3; }
+.trace-grid { display: grid; grid-template-columns: repeat(10,minmax(0,1fr)); grid-template-rows: repeat(4, 26px 34px); }
+.trace-grid > span { grid-column: 1/-1; align-self: end; pointer-events: none; font-size: 14px; color: #edf8ee; padding-bottom: 2px; }
+.trace-grid button { display: grid; grid-template-rows: subgrid; grid-row: 1/9; padding: 0; background: none; border: none; color: #bae7dc; font: bold 18px var(--mono); }
+.trace-grid button > * { margin: 1px; display: flex; align-items: center; justify-content: center; border-radius: 5px; background: #ffffff10; }
+.trace-grid button > :first-child { grid-row: 2; font-size: clamp(12px, 3.4vw, 16px); }
+.trace-grid button > :nth-child(2) { grid-row: 4; }
+.trace-grid button > :nth-child(3) { grid-row: 6; }
+.trace-grid button > :nth-child(4) { grid-row: 8; }
+.trace-grid button > b.gold { color: #39200a; background: #ffbf69; }
+.trace-grid button span .gold { color: #ffbf69; }
+.trace-grid button[aria-pressed=true] > * { outline: 2px solid white; outline-offset: 1px; }
+.trace-grid button:hover > * { box-shadow: inset 0 0 0 1px #fff; }
+.trace-grid button:focus-visible { outline-color: white; }
+.trace .atlas-night .trace-tip { margin: 14px 0 0; }
+.trace-tip strong { display: block; color: #ffdb9d; font-size: clamp(14px, 3.7vw, 16px); }
+.trace-detail { border-left: 3px solid #d99130; padding-left: 12px; font-size: 15px; margin-top: 14px; }
+.trace-detail a { margin-left: 8px; }
+.trace-sources { padding: 12px 18px 18px; font-size: 14px; }
+.trace-sources summary { cursor: pointer; font-weight: 600; }
+@media (min-width: 800px) {
+  .trace-sources { padding: 0 24px 22px; }
+  .trace-sources[open] { grid-column: 1/-1; padding-top: 20px; }
+}
+
+/* Weigh a matching letter against a block of DNA and a separate ancient genome. */
+.trace button.trace-open { font-weight: 600; border: 0; }
+.evidence-lab { margin: 24px 0; scroll-margin-top: 16px; }
+.evidence-steps, .evidence-rates { display: flex; gap: 4px; }
+.evidence-steps { margin: 12px 0 8px; }
+.evidence-steps button, .evidence-rates button { flex: 1; padding: 9px 4px; font-size: clamp(13px, 3.6vw, 16px); }
+.evidence-steps button[aria-pressed=true] { background: var(--ink); color: white; }
+.evidence-lab .atlas-night { padding: 22px clamp(12px, 3vw, 26px); }
+.evidence-lab h3 { font-size: 20px; line-height: 1.25; margin: 0 0 10px; }
+.evidence-lab .atlas-night p { color: #d3e9e1; font-size: 15px; }
+.evidence-lab .atlas-night button:focus-visible { outline-color: white; }
+.evidence-lab .atlas-night .evidence-note { font-size: 14px; margin: 12px 0 0; }
+.evidence-lab .atlas-caption { padding-bottom: 20px; }
+.evidence-lab details { font-size: 14px; }
+.evidence-lab summary { font-weight: 600; cursor: pointer; padding: 6px 0; }
+.evidence-letters { font-size: 14px; }
+.evidence-row { display: grid; grid-template-columns: repeat(10,minmax(0,1fr)); gap: 3px; margin: 4px 0 12px; }
+.evidence-row > * { background: #ffffff14; color: #b5e8d6; text-align: center; font: bold 18px/34px var(--mono); border-radius: 4px; }
+.evidence-row .gold, .evidence-dots .gold, .evidence-reveal { background: #ffbf69; color: #352211; }
+.evidence-reveal { width: 100%; margin-top: 4px; border: none; font-weight: 600; padding: 10px; }
+.evidence-next { display: block; margin-top: 8px; color: #0f493a; font-weight: 600; background: #d5f3eb; border: 0; padding: 10px; }
+.evidence-next:hover { background: #aee9dc; }
+.evidence-reveal:hover { background: #ffdcab; }
+.evidence-rates button { color: white; background: none; border: 1px solid #80b4a5; }
+.evidence-rates button[aria-pressed=true] { background: #b2f2de; color: #0d382c; }
+.evidence-model { display: grid; grid-template-columns: 42% 1fr; align-items: center; gap: 5%; margin: 18px 0; }
+.evidence-dots { display: grid; grid-template-columns: repeat(10,1fr); gap: 3px; }
+.evidence-dots i { aspect-ratio: 1; background: #689388; border-radius: 50%; }
+.evidence-result strong { color: #ffbf69; font-size: clamp(18px, 3.7vw, 23px); line-height: 1.2; }
+.evidence-result span { display: block; font-size: 13px; }
+.evidence-fossil button { width: 100%; display: grid; grid-template-columns: 32px 1fr; align-items: center; background: none; color: white; border: 1px solid transparent; padding: 8px 5px 8px 0; }
+.evidence-fossil button:is([aria-pressed=true],:hover) { border-color: #aeeed8; background: #ffffff0c; }
+.evidence-fossil span { display: block; height: 14px; background: #659588; position: relative; overflow: hidden; border-radius: 8px; }
+.evidence-fossil i { position: absolute; top: 0; bottom: 0; background: #ffbf69; }
+.evidence-lab .atlas-night .evidence-lengths { color: #ffdb9d; font-weight: bold; margin-top: 12px; }
+
 /* Keep the same camera scale for both models, including the quick-loading still views. */
 .skull-story {
   --mint: #a6f1d4;
@@ -871,7 +950,7 @@ body[data-section=denny] footer { color: #bdd4cc; border-color: #a5edcf33; }
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
-  background: linear-gradient(#08282542, #082825d9), url("js/d0ec7994cdf4/cave.svg") center / cover;
+  background: linear-gradient(#08282542, #082825d9), url("js/ed878f377d3e/cave.svg") center / cover;
   border-radius: 16px;
   padding: 18px 6px;
 }
@@ -1230,6 +1309,8 @@ body[data-section=life] main { max-width: none; padding: 0; }
 .tree-discovery .life-ribbon:last-child:hover { background: #175766; }
 .tree-discovery .life-ribbon strong { font-size: clamp(21px, 2.2vw, 28px); }
 .tree-discovery .life-ribbon svg { width: clamp(44px, 5vw, 70px); }
+.tree-family { font-weight: 600; }
+.tree-family:not([hidden]) { display: block; margin-top: 10px; }
 .tree-chromosomes { display: block; width: fit-content; margin-top: 10px; font-weight: 600; }
 .tree-link { display: inline-block; padding: 6px 12px 11px; font-weight: 600; }
 

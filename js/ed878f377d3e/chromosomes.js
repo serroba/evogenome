@@ -1,5 +1,6 @@
 import { bandAt, stainOpacity, chromosomeName, chromosomeReferences, locationURL, scaleLimits, } from "./chromosome-model.js";
 import { drawChromosome } from "./chromosome-scene.js";
+import { traceDNA } from "./introgression.js";
 import { showMicroscopy } from "./microscopy.js";
 import { portrait } from "./life.js";
 import {} from "./life-model.js";
@@ -407,6 +408,9 @@ function mount(view, q, refs) {
         }
         if (other && other !== 'bonobo')
             story.append(el('p', {}, 'Most human cells have 23 pairs. This map shows each numbered chromosome once, plus X and Y. ', el('a', { href: '#/chromosomes?a=human&b=bonobo&gene=' + family }, 'Why do bonobos have one more pair? →')));
+        if (sides.some(i => genome(i).id === 'human' && selected[i].name === '11')) {
+            story.append(el('p', {}, 'Elsewhere on human chromosome 11, some people carry a stretch of Neandertal DNA. ', el('a', { href: traceDNA }, 'Find it near the PGR gene →')));
+        }
         const target = new URLSearchParams(params);
         target.set('gene', family);
         for (const i of sides)
