@@ -3,7 +3,7 @@
 import { arr, DataError, int, obj, parse, record, tuple } from "./check.js";
 import {} from "./chromosome-model.js";
 import {} from "./chromosome-scene.js";
-import { portrait } from "./life.js";
+import { portrait } from "./draw.js";
 import { gestures } from "./ribosome.js";
 import { names } from "./tree-model.js";
 import { el, fmt, put } from "./ui.js";

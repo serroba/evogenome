@@ -1,5 +1,5 @@
 import { mountClock } from "./dna-clock.js";
-import { portrait } from "./life.js";
+import { portrait } from "./draw.js";
 import { asset, el, link, publicPreview, put, recall } from "./ui.js";
 // The navigation and the chapter index use the same titles. Saved places stay on this device.
 export const chapters = [

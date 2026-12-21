@@ -1,7 +1,6 @@
 import { el, put } from "./ui.js";
 import { encounter } from "./introgression.js";
-import { svg } from "./draw.js";
-import { portrait } from "./life.js";
+import { portrait, svg } from "./draw.js";
 import { childrenOf, dateAt, descendants, forks, label as nodeLabel, lineages, meeting, names, parentOf, species } from "./tree-model.js";
 import { drawTree } from "./tree-scene.js";
 import { proteinPanel } from "./tree-protein.js";

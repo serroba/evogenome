@@ -15,6 +15,8 @@ export const isChapter = (value) => chapters.some(c => c === value);
 const isDuration = (ms) => typeof ms === 'number' && Number.isInteger(ms) && ms >= 0 && ms <= 60_000;
 const isFrame = (frame) => typeof frame === 'object' && frame !== null &&
     'blockingMs' in frame && isDuration(frame.blockingMs) && 'scriptMs' in frame && isDuration(frame.scriptMs) &&
+    (!('startMs' in frame) || isDuration(frame.startMs)) &&
+    (!('beforeRenderMs' in frame) || isDuration(frame.beforeRenderMs)) &&
     'source' in frame && sources.some(s => s === frame.source);
 export const isReading = (value) => typeof value === 'object' && value !== null && 'name' in value && names.some(n => n === value.name) &&
     'chapter' in value && isChapter(value.chapter) && 'ms' in value && isDuration(value.ms) &&

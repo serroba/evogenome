@@ -1,6 +1,6 @@
 import { cells } from "./cell-model.js";
 import { drawCell } from "./cell-scene.js";
-import { portrait } from "./life.js";
+import { portrait } from "./draw.js";
 import { gestures, loadRibosomes } from "./ribosome.js";
 import { modelLink } from "./ribosome-model.js";
 import { molecularCanvas, project, scaleFor } from "./ribosome-scene.js";

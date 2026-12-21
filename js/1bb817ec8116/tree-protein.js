@@ -1,6 +1,6 @@
 // Each row follows the same human protein position back to its own DNA.
 import { el, put } from "./ui.js";
-import { portrait } from "./life.js";
+import { portrait } from "./draw.js";
 import { AMINO } from "./genetics.js";
 import { loadSharedProtein } from "./shared-protein.js";
 import { names, species } from "./tree-model.js";

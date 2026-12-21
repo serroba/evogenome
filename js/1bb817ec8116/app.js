@@ -1,6 +1,5 @@
 import { chapters, showHome } from "./home.js";
-import { showLife } from "./life.js";
-import { relatives } from "./life-model.js";
+import { relatives } from "./life-species.js";
 import { el, put, fmt, bp, link, chromLabel, byId, publicPreview } from "./ui.js";
 import { startMonitoring } from "./telemetry.js";
 const view = byId('view'), crumbs = byId('crumbs'), source = byId('source'), search = byId('search');
@@ -147,6 +146,7 @@ function staticChapter(show) {
     return (root, q) => { show(root, q); return null; };
 }
 const lessons = {
+    life: async () => (await import("./life.js")).showLife,
     trail: async () => (await import("./trail.js")).showTrail,
     tree: async () => (await import("./tree.js")).showTree,
     chromosomes: async () => (await import("./chromosomes.js")).showChromosomes,
@@ -172,6 +172,24 @@ const lessons = {
     },
 };
 const isLesson = (name) => Object.hasOwn(lessons, name);
+// Fetch once, alongside the first chapter's code. A failed request can be
+// retried on the next navigation, and Home never waits for this stylesheet.
+let styles;
+function chapterStyles() {
+    const href = document.documentElement.dataset['chapterStyles'];
+    if (!href)
+        return Promise.resolve();
+    return styles ??= new Promise((resolve, reject) => {
+        const sheet = el('link', { rel: 'stylesheet', href });
+        sheet.onload = () => { resolve(); };
+        sheet.onerror = () => {
+            sheet.remove();
+            styles = undefined;
+            reject(new Error('The chapter styles could not be loaded.'));
+        };
+        document.head.append(sheet);
+    });
+}
 let navigation = 0;
 let leave = null;
 const monitoring = publicPreview ? startMonitoring() : undefined;
@@ -222,22 +240,16 @@ async function route() {
             setCrumbs([], false);
             setSource(section === 'skulls' ? 'skulls' : 'home');
             search.hidden = true;
-            const skulls = section === 'skulls' ? await import("./skull-story.js") : undefined;
+            const [skulls] = section === 'skulls' ? await Promise.all([import("./skull-story.js"), chapterStyles()]) : [];
             if (visit !== navigation)
                 return;
             leave = showHome(view, q, skulls?.skullStory(q));
-        }
-        else if (first === 'life') {
-            setCrumbs([], false);
-            setSource('life');
-            search.hidden = true;
-            leave = showLife(view, q);
         }
         else if (isLesson(first)) {
             setCrumbs([], false);
             search.hidden = true;
             setSource(first === 'cell' ? 'journey' : first === 'humans' ? 'kin' : first);
-            const show = await lessons[first](q);
+            const [show] = await Promise.all([lessons[first](q), chapterStyles()]);
             if (visit !== navigation)
                 return;
             leave = show(view, q);

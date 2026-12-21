@@ -40,7 +40,11 @@ function frameDetails(entry) {
         source = /\/(dna-clock|clock-helix)\.js$/.test(url) ? 'clock'
             : /\/ribosome(-scene)?\.js$/.test(url) ? 'protein' : 'other';
     }
-    return { source, blockingMs: milliseconds(entry.blockingDuration), scriptMs: milliseconds(total) };
+    // The interval before rendering can include both waiting and scripts.
+    // A zero renderStart means no rendering update was recorded for this frame.
+    return { source, blockingMs: milliseconds(entry.blockingDuration), scriptMs: milliseconds(total),
+        startMs: milliseconds(entry.startTime),
+        ...(entry.renderStart > 0 ? { beforeRenderMs: milliseconds(entry.renderStart - entry.startTime) } : {}) };
 }
 /** Called only in the packaged public app. All other hosts, including GitHub Pages, stay offline. */
 export function startMonitoring(origin = location.origin) {

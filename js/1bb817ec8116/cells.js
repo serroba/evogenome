@@ -1,6 +1,6 @@
 import { cells, cellSources, explainCell } from "./cell-model.js";
 import { drawCell, featureAt } from "./cell-scene.js";
-import { portrait } from "./life.js";
+import { portrait } from "./draw.js";
 import { showRibosomes } from "./ribosome.js";
 import { names, species } from "./tree-model.js";
 import { el, put } from "./ui.js";

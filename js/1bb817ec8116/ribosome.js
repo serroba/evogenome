@@ -1,5 +1,5 @@
 import { AMINO } from "./genetics.js";
-import { portrait } from "./life.js";
+import { portrait } from "./draw.js";
 import { compareSites, modelLink, readModels } from "./ribosome-model.js";
 import { exposed, molecularCanvas, project, scaleFor } from "./ribosome-scene.js";
 import { loadSharedProtein } from "./shared-protein.js";

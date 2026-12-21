@@ -2,8 +2,7 @@
 import { align } from "./align.js";
 import { arr, int, obj, record, str } from "./check.js";
 import { translate } from "./genetics.js";
-export const storeRelatives = ['bonobo', 'fly', 'honeybee', 'monarch', 'fireant', 'housespider', 'yeast', 'arabidopsis', 'ecoli'];
-export const relatives = [...storeRelatives, 'mouse', 'zebrafish'];
+export { relatives, storeRelatives } from "./life-species.js";
 export const families = ['ATP5F1B', 'GAPDH', 'RPS3'];
 export const geneSchema = obj({ name: str, id: str, protein: str, transcript: str, chrom: str, code: int, dna: str });
 export const lifeSchema = record(obj({ common: str, scientific: str, accession: str, length: int,

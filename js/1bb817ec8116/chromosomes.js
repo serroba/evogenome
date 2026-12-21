@@ -2,7 +2,7 @@ import { bandAt, stainOpacity, chromosomeName, chromosomeReferences, locationURL
 import { drawChromosome } from "./chromosome-scene.js";
 import { traceDNA } from "./introgression.js";
 import { showMicroscopy } from "./microscopy.js";
-import { portrait } from "./life.js";
+import { portrait } from "./draw.js";
 import {} from "./life-model.js";
 import { gestures } from "./ribosome.js";
 import { names, species } from "./tree-model.js";
