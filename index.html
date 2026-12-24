@@ -1,22 +1,23 @@
 <!doctype html>
-<html data-preview data-chapter-styles="style.css?v=467d20217556" lang="en">
+<html data-preview data-chapter-styles="style.css?v=f44dbad09b31" lang="en">
 <head>
-<meta name="evogenome-commit" content="467d20217556">
+<meta name="evogenome-commit" content="f44dbad09b31">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Evogenome · How DNA changes over time</title>
 <link rel="icon" href="data:,">
-<link rel="modulepreload" href="js/467d20217556/app.js">
-<link rel="modulepreload" href="js/467d20217556/changing.js">
-<link rel="modulepreload" href="js/467d20217556/clock-helix.js">
-<link rel="modulepreload" href="js/467d20217556/clock-model.js">
-<link rel="modulepreload" href="js/467d20217556/dna-clock.js">
-<link rel="modulepreload" href="js/467d20217556/draw.js">
-<link rel="modulepreload" href="js/467d20217556/home.js">
-<link rel="modulepreload" href="js/467d20217556/life-species.js">
-<link rel="modulepreload" href="js/467d20217556/telemetry-schema.js">
-<link rel="modulepreload" href="js/467d20217556/telemetry.js">
-<link rel="modulepreload" href="js/467d20217556/ui.js">
+<link rel="modulepreload" href="js/f44dbad09b31/app.js">
+<link rel="modulepreload" href="js/f44dbad09b31/changing.js">
+<link rel="modulepreload" href="js/f44dbad09b31/clock-helix.js">
+<link rel="modulepreload" href="js/f44dbad09b31/clock-model.js">
+<link rel="modulepreload" href="js/f44dbad09b31/dna-clock.js">
+<link rel="modulepreload" href="js/f44dbad09b31/draw.js">
+<link rel="modulepreload" href="js/f44dbad09b31/home.js">
+<link rel="modulepreload" href="js/f44dbad09b31/life-species.js">
+<link rel="modulepreload" href="js/f44dbad09b31/limits.js">
+<link rel="modulepreload" href="js/f44dbad09b31/telemetry-schema.js">
+<link rel="modulepreload" href="js/f44dbad09b31/telemetry.js">
+<link rel="modulepreload" href="js/f44dbad09b31/ui.js">
 <style>/* Evogenome prototype. No external fonts or scripts: nothing is requested from third parties. */
 :root {
   --paper: #edf1ee; --surface: #fff; --ink: #14261f; --muted: #5c6f66; --line: #c9d3cc;
@@ -52,6 +53,11 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 24px 48px; min-height: 70vh
 main.loading { opacity: 0.55; }
 footer { max-width: 1180px; margin: 0 auto; padding: 16px 24px 40px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }
 footer details { max-width: 64ch; margin-top: 12px; line-height: 1.5; }
+/* What a chapter does not show, stated where a visitor draws a conclusion. */
+#limits:not(:empty) { max-width: 64ch; margin: 0 0 16px; }
+#limits h2 { font-size: 13px; margin: 0 0 6px; color: inherit; }
+#limits ul { margin: 0; padding-left: 18px; }
+#limits li { margin-bottom: 5px; }
 footer summary, footer label { cursor: pointer; padding-block: 6px; }
 footer label { display: block; }
 .intro { padding: 40px 0 20px; max-width: 46rem; }
@@ -335,7 +341,7 @@ body:is([data-section=home], [data-section=skulls]) main { max-width: none; padd
   </div>
 </header>
 <main id="view" tabindex="-1"></main>
-<footer><div id="source"></div></footer>
-<script type="module" src="js/467d20217556/app.js"></script>
+<footer><div id="limits"></div><div id="source"></div></footer>
+<script type="module" src="js/f44dbad09b31/app.js"></script>
 </body>
 </html>
