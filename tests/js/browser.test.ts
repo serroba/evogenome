@@ -18,6 +18,7 @@ import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkFiles, walk } from './data-files.ts';
+import { forks, species } from '../../web/src/tree-model.ts';
 import { handler } from '../../tools/serve.ts';
 import { build } from '../../tools/site.ts';
 import { buildShowcase } from '../contract/showcase.ts';
@@ -536,6 +537,12 @@ test('the showcase data has the shapes the site expects', () => {
 test('the home page and the list of genomes', async () => {
   await go('#/');
   assert.match(String(await page.run('document.querySelector("h1")?.textContent')), /\w/);
+  // Every chapter ends by saying what it does not show, and the list follows the chapter.
+  const limits = async (): Promise<string[]> =>
+    await page.run('[...document.querySelectorAll("#limits li")].map(li => li.textContent)') as string[];
+  const onHome = await limits();
+  assert.ok(onHome.length >= 2 && onHome.some(line => line.includes('simulated')), JSON.stringify(onHome));
+  assert.equal(await page.run('document.querySelector("#limits h2").textContent'), 'What this doesn’t show');
   assert.match(String(await page.run('document.querySelector(".library a[href$=MC1R]").textContent')), /Hair pigment/);
   await page.run('document.querySelector(".evidence a[href*=faces]").click()');
   await ready();
@@ -550,6 +557,39 @@ test('the home page and the list of genomes', async () => {
   await ready();
   assert.equal(await page.run('document.querySelector("#chapters").offsetHeight'), 0);
   assert.ok(Number(await page.run('document.querySelectorAll(".organism").length')) >= 2);
+  const onGenomes = await limits();
+  assert.ok(onGenomes.length >= 2 && onGenomes.every(line => !onHome.includes(line)), JSON.stringify(onGenomes));
+  assert.deepEqual(take(), []);
+});
+
+test('every page points at the sources, and the list is built from the site’s own data', async () => {
+  await go('#/tree');
+  // The footer of each chapter is the way in, so a reader never has to go looking.
+  await page.run(`document.querySelector('#source a[href="#/sources"]').click()`);
+  await ready();
+  assert.equal(await page.run('location.hash'), '#/sources');
+  assert.equal(await page.run('document.querySelector("h1").textContent'), 'Where this comes from');
+  // Each dated fork is listed with the study behind it, read from the tree's own data.
+  assert.equal(await page.run('document.querySelectorAll("#dates tbody tr").length'), forks.length);
+  assert.equal(await page.run('document.querySelectorAll("#dates tbody tr td:last-child a[href^=http]").length'), forks.length);
+  // The references come from the same two files the chapters read.
+  await waitForElement('#genomes tbody tr');
+  assert.equal(await page.run('document.querySelectorAll("#genomes tbody tr").length'), species.length);
+  // The page states its own limits, and does not link to itself.
+  assert.ok(Number(await page.run('document.querySelectorAll("#limits li").length')) >= 2);
+  assert.equal(await page.run(`document.querySelectorAll('#source a[href="#/sources"]').length`), 0);
+  // Jumping to a section scrolls rather than leaving the page.
+  await page.run('[...document.querySelectorAll(".src-jump button")].at(-1).click()');
+  assert.equal(await page.run('location.hash'), '#/sources');
+  // Two wide tables on a phone: neither may push the page sideways.
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 780, deviceScaleFactor: 1, mobile: true });
+  try {
+    await go('#/sources');
+    await waitForElement('#genomes tbody tr');
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+  } finally {
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
   assert.deepEqual(take(), []);
 });
 
@@ -1603,6 +1643,8 @@ test('the packaged public preview works under a subpath with only the files Clou
     assert.ok(await shows(/4.2 billion years ago/));
     await go('#/human/11/gene/HBB');
     assert.ok(await shows(/needs the full genome collection/));
+    // A page that is not a chapter makes no claim, so it carries no list of limits either.
+    assert.equal(await page.run('document.querySelector("#limits").childElementCount'), 0);
     assert.equal(await page.run('document.querySelectorAll("link[rel=stylesheet]").length'), 1);
     assert.deepEqual(await page.run('performance.getEntriesByType("resource").filter(r => r.name.includes("/data/") || r.responseStatus >= 400).map(r => r.name)'), []);
     // A fresh deep link must load its own styles without visiting Home first.
