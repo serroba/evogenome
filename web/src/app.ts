@@ -4,9 +4,11 @@ import { relatives } from './life-species.ts';
 import type { Chromosome, Meta } from './data.ts';
 import type { Row } from './search.ts';
 import { el, put, fmt, bp, link, chromLabel, byId, publicPreview } from './ui.ts';
+import { showLimits } from './limits.ts';
 import { startMonitoring } from './telemetry.ts';
 
 const view = byId('view'), crumbs = byId('crumbs'), source = byId('source'), search = byId('search');
+const limits = byId('limits');
 
 function setCrumbs(parts: [string, string | null][], includeGenomes = true): void {
   if (includeGenomes) parts = [['Genomes', parts.length > 0 ? '#/genomes' : null], ...parts];
@@ -227,6 +229,7 @@ async function route(): Promise<void> {
   if (publicPreview && first && !chapters.some(c => c.route === first)) {
     view.classList.remove('loading');
     setCrumbs([], false);
+    showLimits(limits, first);   // not a chapter, so it has no limits of its own to state
     put(source, el('a', { href: 'https://github.com/serroba/evogenome' }, 'About the full explorer'));
     put(view, el('section', { class: 'intro' },
       el('h1', {}, 'This chapter needs the full genome collection'),
@@ -239,6 +242,7 @@ async function route(): Promise<void> {
   const section = active ?? 'home';
   const changed = document.body.dataset['section'] !== section;
   document.body.dataset['section'] = section;
+  showLimits(limits, section);
   for (const a of document.querySelectorAll<HTMLAnchorElement>('.top [data-route]')) {
     if (a.dataset['route'] === (active ?? '')) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');

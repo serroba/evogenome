@@ -536,6 +536,12 @@ test('the showcase data has the shapes the site expects', () => {
 test('the home page and the list of genomes', async () => {
   await go('#/');
   assert.match(String(await page.run('document.querySelector("h1")?.textContent')), /\w/);
+  // Every chapter ends by saying what it does not show, and the list follows the chapter.
+  const limits = async (): Promise<string[]> =>
+    await page.run('[...document.querySelectorAll("#limits li")].map(li => li.textContent)') as string[];
+  const onHome = await limits();
+  assert.ok(onHome.length >= 2 && onHome.some(line => line.includes('simulated')), JSON.stringify(onHome));
+  assert.equal(await page.run('document.querySelector("#limits h2").textContent'), 'What this doesn’t show');
   assert.match(String(await page.run('document.querySelector(".library a[href$=MC1R]").textContent')), /Hair pigment/);
   await page.run('document.querySelector(".evidence a[href*=faces]").click()');
   await ready();
@@ -550,6 +556,8 @@ test('the home page and the list of genomes', async () => {
   await ready();
   assert.equal(await page.run('document.querySelector("#chapters").offsetHeight'), 0);
   assert.ok(Number(await page.run('document.querySelectorAll(".organism").length')) >= 2);
+  const onGenomes = await limits();
+  assert.ok(onGenomes.length >= 2 && onGenomes.every(line => !onHome.includes(line)), JSON.stringify(onGenomes));
   assert.deepEqual(take(), []);
 });
 
@@ -1603,6 +1611,8 @@ test('the packaged public preview works under a subpath with only the files Clou
     assert.ok(await shows(/4.2 billion years ago/));
     await go('#/human/11/gene/HBB');
     assert.ok(await shows(/needs the full genome collection/));
+    // A page that is not a chapter makes no claim, so it carries no list of limits either.
+    assert.equal(await page.run('document.querySelector("#limits").childElementCount'), 0);
     assert.equal(await page.run('document.querySelectorAll("link[rel=stylesheet]").length'), 1);
     assert.deepEqual(await page.run('performance.getEntriesByType("resource").filter(r => r.name.includes("/data/") || r.responseStatus >= 400).map(r => r.name)'), []);
     // A fresh deep link must load its own styles without visiting Home first.

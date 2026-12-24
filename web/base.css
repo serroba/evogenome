@@ -33,6 +33,11 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 24px 48px; min-height: 70vh
 main.loading { opacity: 0.55; }
 footer { max-width: 1180px; margin: 0 auto; padding: 16px 24px 40px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }
 footer details { max-width: 64ch; margin-top: 12px; line-height: 1.5; }
+/* What a chapter does not show, stated where a visitor draws a conclusion. */
+#limits:not(:empty) { max-width: 64ch; margin: 0 0 16px; }
+#limits h2 { font-size: 13px; margin: 0 0 6px; color: inherit; }
+#limits ul { margin: 0; padding-left: 18px; }
+#limits li { margin-bottom: 5px; }
 footer summary, footer label { cursor: pointer; padding-block: 6px; }
 footer label { display: block; }
 .intro { padding: 40px 0 20px; max-width: 46rem; }

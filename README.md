@@ -8,7 +8,11 @@ Every supporting exhibit should help answer a question about that history. Cells
 changes in DNA can do. Ancient genomes and fossils show what survives, what we can compare and where
 our evidence runs out.
 
-The site names its data sources and labels illustrations and simulations. No account is needed.
+The site names its data sources and labels illustrations and simulations. Every chapter ends with
+**What this doesn't show**: the limits of its data, its models and its simulations, in the footer beside the
+sources, so they are read where a conclusion is formed rather than buried here. The lines live in
+`web/src/limits.ts`, one entry per chapter, and `tests/js/limits.test.ts` fails if a chapter has none.
+No account is needed.
 The browser loads static files and fetches just the pieces it needs with HTTP range requests.
 On evogenome.bio, you can turn off [site diagnostics](#site-diagnostics) in the footer.
 
