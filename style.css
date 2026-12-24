@@ -55,6 +55,27 @@ canvas.track { display: block; width: 100%; height: 380px; background: var(--sur
 .deeper summary { cursor: pointer; font-weight: 600; color: var(--stain); width: max-content; }
 .deeper > div { padding: 6px 0 0 calc(12rem + 16px); }
 @media (max-width: 760px) { .deeper > div { padding-left: 0; } }
+
+/* The evidence beside the step, not folded behind "Go deeper": a reader sees that a step
+   has backing without clicking for it, and the story gets a shorter, more readable measure. */
+.guide.paired { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 0 32px; align-items: start; max-width: 72rem; }
+.guide.paired .story { grid-column: 1; grid-row: 1; min-width: 0; }
+.guide.paired dl { max-width: none; }
+/* "Try this" carries the diagrams and controls, so it keeps the full width under both columns. */
+.guide.paired .doing { grid-column: 1 / -1; grid-row: 2; margin-top: 2px; }
+.guide.paired .evidence { grid-column: 2; grid-row: 1; }
+.evidence { min-width: 0; position: sticky; top: 12px; border-left: 1px dotted var(--line); padding: 2px 0 2px 20px; }
+.evidence.bare { border: 0; padding: 0; }
+.evidence h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.evidence > div { color: var(--muted); font-size: 15px; }
+@media (max-width: 900px) {
+  /* Side by side needs both columns readable; below that the evidence follows the step.
+     One column reserves no width, so a step without sources shows nothing at all. */
+  /* Stacked, the blocks fall in their written order: the step, what to try, then the evidence. */
+  .guide.paired { display: block; }
+  .evidence { position: static; border-left: 0; border-top: 1px dotted var(--line); margin-top: 12px; padding: 10px 0 0; }
+  .evidence.bare { display: none; }
+}
 /* a word that explains itself: reads as text, with a dotted underline that says "tap me" */
 button.term { border: 0; background: none; padding: 0; border-radius: 0; color: inherit; font: inherit; cursor: help;
   text-decoration: underline dotted var(--stain); text-decoration-thickness: 2px; text-underline-offset: 3px; }
@@ -336,7 +357,7 @@ canvas.karyo:focus-visible { outline: 2px solid var(--stain); outline-offset: -2
 .atlas-caption { padding: 18px 18px 0; }
 .atlas-caption a { display: inline-block; padding: 5px 0; margin-right: 20px; font-weight: 600; }
 .atlas-panel .fine { padding: 0 18px 6px; color: var(--muted); font-size: 13px; }
-.atlas-map { background: url("js/1bb817ec8116/land.svg") center/contain no-repeat; }
+.atlas-map { background: url("js/467d20217556/land.svg") center/contain no-repeat; }
 .atlas-map span { position: absolute; white-space: nowrap; font-size: 13px; font-weight: 600; text-shadow: 0 1px 3px #001f19, 0 0 4px #001f19; }
 .atlas-bones { display: grid; grid-template-columns: 1fr 1fr; text-align: center; gap: 8px; padding-bottom: 22px; }
 .atlas-bones img { width: 100%; max-width: 250px; display: block; margin: auto; }
@@ -802,7 +823,7 @@ body[data-section=denny] footer { color: #bdd4cc; border-color: #a5edcf33; }
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
-  background: linear-gradient(#08282542, #082825d9), url("js/1bb817ec8116/cave.svg") center / cover;
+  background: linear-gradient(#08282542, #082825d9), url("js/467d20217556/cave.svg") center / cover;
   border-radius: 16px;
   padding: 18px 6px;
 }

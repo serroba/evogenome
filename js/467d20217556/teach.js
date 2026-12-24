@@ -72,7 +72,28 @@ export function rich(c) {
     return pieces(c).map((p) => ('text' in p ? p.text : term(p.word, p.shown)));
 }
 export function guide(g) {
-    return el('div', { class: 'guide' }, g.lead !== undefined ? el('p', { class: 'lead' }, rich(g.lead)) : null, el('dl', {}, el('dt', {}, 'What you are looking at'), el('dd', {}, rich(g.see)), el('dt', {}, g.whyTitle ?? 'Why it matters'), el('dd', {}, rich(g.why)), el('dt', {}, 'Try this'), el('dd', {}, rich(g.try))), g.deeper !== undefined ? el('details', { class: 'deeper' }, el('summary', {}, 'Go deeper'), el('div', {}, rich(g.deeper))) : null);
+    const lead = g.lead !== undefined ? el('p', { class: 'lead' }, rich(g.lead)) : null;
+    const step = [
+        el('dt', {}, 'What you are looking at'), el('dd', {}, rich(g.see)),
+        el('dt', {}, g.whyTitle ?? 'Why it matters'), el('dd', {}, rich(g.why)),
+    ];
+    const doing = [el('dt', {}, 'Try this'), el('dd', {}, rich(g.try))];
+    if (g.paired !== true) {
+        return el('div', { class: 'guide' }, lead, el('dl', {}, step, doing), g.deeper === undefined ? null
+            : el('details', { class: 'deeper' }, el('summary', {}, 'Go deeper'), el('div', {}, rich(g.deeper))));
+    }
+    // Paired: what the step says on the left, what backs it on the right. "Try this" keeps the
+    // full width below, because it carries the diagrams and controls, which a column would squeeze.
+    // The children are in reading order, which is also the order they stack in on a narrow
+    // screen; grid puts the evidence beside the step when there is room, so nothing depends on
+    // CSS reordering what a keyboard follows.
+    return el('div', { class: 'guide paired' }, el('div', { class: 'story' }, lead, el('dl', {}, step)), el('dl', { class: 'doing' }, doing), 
+    // "The evidence", not "How we know": a step's own heading is often already "How we know".
+    // A step with no sources of its own still holds the column open, so the text a reader
+    // is following keeps the same width from step to step.
+    g.deeper === undefined
+        ? el('div', { class: 'evidence bare' })
+        : el('aside', { class: 'evidence', 'aria-label': 'The evidence for this step' }, el('h3', {}, 'The evidence'), el('div', {}, rich(g.deeper))));
 }
 /** A question with a few answers. Picking one shows its reply; the right answer is marked once any is picked. */
 export function guess(question, choices, picked = () => undefined) {
