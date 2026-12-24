@@ -502,7 +502,7 @@ export function showRelatives(view: HTMLElement, params: URLSearchParams): (() =
       el('p', { class: 'count' }, `Step ${i + 1} of ${STEPS.length}`),
       el('h2', {}, s.kind === 'gene' ? geneNow().title : s.name),
       s.kind === 'time' && s.years === 45000 ? el('a', { href: traceDNA }, 'Find an inherited stretch on chromosome 11 →') : null,
-      guide({ lead: s.lead, see: s.see, why, whyTitle: s.whyTitle ?? (s.kind === 'time' ? 'How we know' : 'Why it is drawn this way'), try: [rich(s.try), extra], deeper: s.deeper }),
+      guide({ lead: s.lead, see: s.see, why, whyTitle: s.whyTitle ?? (s.kind === 'time' ? 'How we know' : 'Why it is drawn this way'), try: [rich(s.try), extra], deeper: s.deeper, paired: true }),
       i === STEPS.length - 1 ? el('div', { class: 'genecard onward' },
         el('h3', {}, 'Where the data comes from'),
         el('p', {}, 'Neandertal and Denisovan genotypes: Max Planck Institute for Evolutionary Anthropology (Prüfer et al. 2014 and 2017; Meyer et al. 2012), compared against the human reference genome GRCh37. '
