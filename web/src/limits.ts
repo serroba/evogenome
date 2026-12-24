@@ -99,6 +99,11 @@ export const LIMITS: Readonly<Record<string, readonly string[]>> = {
     'Gene names, positions and pieces come from NCBI’s annotation. This site checks it by re-reading the letters, and reports how many proteins came out exactly as listed.',
     'Counts follow the reference labels. Assembly gaps and pieces in an unknown order affect the lengths shown.',
   ],
+  sources: [
+    'This lists what the site reads, not everything each source holds. We take a part of most of them, and the methods notes say which part.',
+    'A source being listed here says where a number came from. It does not mean the published work agrees with how this site explains it.',
+    'Licences are recorded as the publisher states them, and apply to that material rather than to this site’s code.',
+  ],
 };
 
 /** Fills `host` with the limits of `section`, or empties it where we have none. */

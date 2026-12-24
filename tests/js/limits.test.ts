@@ -12,10 +12,21 @@ const sections = [...source.matchAll(/\{ route: '([\w-]*)'/g)].map((m) => {
   return route === '' ? 'home' : route;
 });
 
-test('every chapter is listed, and nothing is listed that is not a chapter', () => {
+/** Routes that are not chapters but still state their limits. Kept in step with `pages` in app.ts. */
+const pages = ['sources'];
+
+test('every chapter is listed, and nothing is listed that is not a page', () => {
   assert.ok(sections.length >= 18, `found only ${String(sections.length)} chapters in home.ts`);
+  const known = [...sections, ...pages];
   assert.deepEqual(sections.filter((s) => !(s in LIMITS)), []);
-  assert.deepEqual(Object.keys(LIMITS).filter((k) => !sections.includes(k)), []);
+  assert.deepEqual(Object.keys(LIMITS).filter((k) => !known.includes(k)), []);
+});
+
+test('the routes that are not chapters are the ones app.ts says they are', () => {
+  const app = fs.readFileSync(new URL('../../web/src/app.ts', import.meta.url), 'utf8');
+  const listed = /^const pages = \[(.*)\];$/m.exec(app)?.[1];
+  assert.equal(listed, pages.map((p) => `'${p}'`).join(', '));
+  for (const page of pages) assert.ok(page in LIMITS, `${page} states no limits`);
 });
 
 test('each chapter states two to four limits, each one a plain sentence', () => {

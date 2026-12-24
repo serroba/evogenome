@@ -12,6 +12,13 @@ The site names its data sources and labels illustrations and simulations. Every 
 **What this doesn't show**: the limits of its data, its models and its simulations, in the footer beside the
 sources, so they are read where a conclusion is formed rather than buried here. The lines live in
 `web/src/limits.ts`, one entry per chapter, and `tests/js/limits.test.ts` fails if a chapter has none.
+
+Every footer also links **[Where this comes from](https://evogenome.bio/#/sources)**, one page listing every
+dataset, study and material the site reads, what we take from each, and the terms it carries. It is built in
+`web/src/sources.ts` from the site's own data — the dated forks come from `tree-model.ts` and the assembly
+list from the same files the chapters read — so the page cannot drift from what the site actually does.
+The four methods notes it links (`web/chromosome-sources.md`, `web/introgression-sources.md`,
+`web/fossils/sources.txt`, `web/proteins/sources.txt`) give the exact inputs, rows and conversions.
 No account is needed.
 The browser loads static files and fetches just the pieces it needs with HTTP range requests.
 On evogenome.bio, you can turn off [site diagnostics](#site-diagnostics) in the footer.

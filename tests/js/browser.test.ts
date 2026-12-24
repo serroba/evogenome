@@ -18,6 +18,7 @@ import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkFiles, walk } from './data-files.ts';
+import { forks, species } from '../../web/src/tree-model.ts';
 import { handler } from '../../tools/serve.ts';
 import { build } from '../../tools/site.ts';
 import { buildShowcase } from '../contract/showcase.ts';
@@ -558,6 +559,37 @@ test('the home page and the list of genomes', async () => {
   assert.ok(Number(await page.run('document.querySelectorAll(".organism").length')) >= 2);
   const onGenomes = await limits();
   assert.ok(onGenomes.length >= 2 && onGenomes.every(line => !onHome.includes(line)), JSON.stringify(onGenomes));
+  assert.deepEqual(take(), []);
+});
+
+test('every page points at the sources, and the list is built from the site’s own data', async () => {
+  await go('#/tree');
+  // The footer of each chapter is the way in, so a reader never has to go looking.
+  await page.run(`document.querySelector('#source a[href="#/sources"]').click()`);
+  await ready();
+  assert.equal(await page.run('location.hash'), '#/sources');
+  assert.equal(await page.run('document.querySelector("h1").textContent'), 'Where this comes from');
+  // Each dated fork is listed with the study behind it, read from the tree's own data.
+  assert.equal(await page.run('document.querySelectorAll("#dates tbody tr").length'), forks.length);
+  assert.equal(await page.run('document.querySelectorAll("#dates tbody tr td:last-child a[href^=http]").length'), forks.length);
+  // The references come from the same two files the chapters read.
+  await waitForElement('#genomes tbody tr');
+  assert.equal(await page.run('document.querySelectorAll("#genomes tbody tr").length'), species.length);
+  // The page states its own limits, and does not link to itself.
+  assert.ok(Number(await page.run('document.querySelectorAll("#limits li").length')) >= 2);
+  assert.equal(await page.run(`document.querySelectorAll('#source a[href="#/sources"]').length`), 0);
+  // Jumping to a section scrolls rather than leaving the page.
+  await page.run('[...document.querySelectorAll(".src-jump button")].at(-1).click()');
+  assert.equal(await page.run('location.hash'), '#/sources');
+  // Two wide tables on a phone: neither may push the page sideways.
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 780, deviceScaleFactor: 1, mobile: true });
+  try {
+    await go('#/sources');
+    await waitForElement('#genomes tbody tr');
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+  } finally {
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
   assert.deepEqual(take(), []);
 });
 

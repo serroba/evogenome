@@ -17,7 +17,8 @@ function setCrumbs(parts: [string, string | null][], includeGenomes = true): voi
     href ? el('a', { href }, text) : el('span', { 'aria-current': 'page' }, text),
   ]));
 }
-function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read' | 'run' | 'change' | 'home' | 'denny' | 'variation' | 'skulls' | 'life' | 'tree' | 'cells' | 'trail' | 'chromosomes' | null): void {
+function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read' | 'run' | 'change' | 'home' | 'denny' | 'variation' | 'skulls' | 'life' | 'tree' | 'cells' | 'trail' | 'chromosomes' | 'sources' | null): void {
+  // Every page's footer carries the way to the full list, except the list itself.
   put(source, publicPreview ? [el('a', { href: 'https://github.com/serroba/evogenome' }, 'Public preview'), ' · '] : null,
     publicPreview && m === 'journey' ? 'The cheek cell and its molecules are simplified models. This prototype has not been reviewed by experts.'
     : m
@@ -37,8 +38,10 @@ function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read
     : m === 'variation' ? 'A simulation of chance in inheritance. Real populations can also change through mutation, migration and natural selection.'
     : m === 'skulls' ? 'The 3D skulls are scans of fossil casts. Shape alone cannot tell us when two groups separated.'
     : m === 'denny' ? 'The bone sketches and cave landscape are illustrations. The studies linked in this story explain what scientists learned from the finds.'
+    : m === 'sources' ? 'Every dataset, study and model this site reads, and what we take from each.'
     : m ? `Data: ${m.source}, ${m.scientific}, assembly ${m.assembly} (${m.accession}). Prototype: text and examples have not been reviewed by experts.`
-    : 'Data: NCBI RefSeq reference genomes. Prototype: text and examples have not been reviewed by experts.');
+    : 'Data: NCBI RefSeq reference genomes. Prototype: text and examples have not been reviewed by experts.',
+    m === 'sources' ? null : [' · ', el('a', { href: '#/sources' }, 'All sources')]);
 }
 
 // ---------- organisms ----------
@@ -181,6 +184,7 @@ const lessons = {
   read: async () => (await import('./read.ts')).showRead,
   run: async () => (await import('./run.ts')).showRun,
   change: async () => (await import('./change.ts')).showChange,
+  sources: async () => staticChapter((await import('./sources.ts')).showSources),
   cell: async (q: URLSearchParams) => {
     const side = publicPreview ? 'explore' : q.get('path');
     if (publicPreview && q.get('path') === 'mito') q.set('at', 'mito');
@@ -190,6 +194,9 @@ const lessons = {
   },
 };
 const isLesson = (name: string): name is keyof typeof lessons => Object.hasOwn(lessons, name);
+// Routes that are not chapters: reached from the footer of every page, not the chapter list.
+const pages = ['sources'];
+const routed = (name: string): boolean => pages.includes(name) || chapters.some(c => c.route === name);
 
 // Fetch once, alongside the first chapter's code. A failed request can be
 // retried on the next navigation, and Home never waits for this stylesheet.
@@ -226,11 +233,12 @@ async function route(): Promise<void> {
       return;
     }
   }
-  if (publicPreview && first && !chapters.some(c => c.route === first)) {
+  if (publicPreview && first && !routed(first)) {
     view.classList.remove('loading');
     setCrumbs([], false);
     showLimits(limits, first);   // not a chapter, so it has no limits of its own to state
-    put(source, el('a', { href: 'https://github.com/serroba/evogenome' }, 'About the full explorer'));
+    put(source, el('a', { href: 'https://github.com/serroba/evogenome' }, 'About the full explorer'),
+      ' · ', el('a', { href: '#/sources' }, 'All sources'));
     put(view, el('section', { class: 'intro' },
       el('h1', {}, 'This chapter needs the full genome collection'),
       el('p', {}, 'The public preview includes the interactive stories. ', el('a', { href: '#/' }, 'Explore how DNA changes over time →'))));
@@ -238,7 +246,7 @@ async function route(): Promise<void> {
     return;
   }
   const active = first === undefined && q.has('clue') ? 'skulls'
-    : first && !chapters.some(c => c.route === first) ? 'genomes' : first;
+    : first && !routed(first) ? 'genomes' : first;
   const section = active ?? 'home';
   const changed = document.body.dataset['section'] !== section;
   document.body.dataset['section'] = section;
