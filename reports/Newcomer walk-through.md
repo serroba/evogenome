@@ -52,8 +52,17 @@ These come up in every chapter, so they are fixed once, in the shared parts ([#4
    should care), then the picture, then "Try this"; the method, the caveats, the citations and the exact counts go into
    "Go deeper". Nothing is deleted.
 
+   Shipped differently in Meet the relatives ([#87](https://github.com/serroba/evogenome/pull/87)): the second layer is not
+   folded but set beside the step, in a narrower grey column headed "The evidence". Folding hid it twice over — the "Go
+   deeper" link sat below the diagram and the controls, so a reader met it only once they had finished with the step and had
+   no reason left to open it. The column keeps what this point asks for, a plain story that reads on its own with the detail
+   visibly secondary, and adds something folding cannot: the reader sees that the step *has* backing without clicking for it.
+   It is the `paired` flag on `guide()` in `web/src/teach.ts`, opt-in per chapter; every other chapter still folds. Judge it
+   running before deciding which way the rest should go.
+
 3. **The headings disagree:** "Why it is drawn this way", "Why it matters", "How we know", "What it means", "Make a
-   guess". Pick three and keep them: *What you see*, *Why it matters*, *Try this*, plus *Go deeper* folded.
+   guess". Pick three and keep them: *What you see*, *Why it matters*, *Try this*, plus a fourth for the detail — folded
+   behind *Go deeper*, or set beside the step as "The evidence", which is what Meet the relatives now does.
 
 4. **Numbers with nothing to hold them.** "1.43 per 1,000", "7.6 per million", "10,164 per million", "1,749,815,574
    letters compared". Each needs a human-scale anchor ("about one typo per page of a book"), and the long exact figure
@@ -122,6 +131,10 @@ The chapter is new and mostly at the right level. Three places to stall:
 
 The richest chapter and the steepest. It tells two stories: our extinct relatives (1–8, 12–14), and how we know we
 share an ancestor with chimpanzees (9–11). Both are good; the jump between them is the problem.
+
+Where the rows below send something "to Go deeper", read it as the evidence column this chapter now has (point 2 above).
+The wording stands either way: which of the two layers a line belongs in is the same question whichever way the second
+layer is shown.
 
 | Step | Where a newcomer stalls | Step in between, or change |
 |---|---|---|
