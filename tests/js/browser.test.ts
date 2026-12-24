@@ -957,6 +957,46 @@ test('every step of Meet the relatives, turned and clicked', async () => {
   assert.deepEqual(take(), []);
 });
 
+test('Meet the relatives shows its evidence beside each step instead of folding it away', async () => {
+  const box = async (sel: string): Promise<{ x: number; y: number; w: number } | null> =>
+    await page.run(`(() => { const e = document.querySelector(${JSON.stringify(sel)});
+      if (!e) return null; const r = e.getBoundingClientRect();
+      return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) }; })()`) as { x: number; y: number; w: number } | null;
+
+  await go('#/relatives?step=2');
+  // Nothing is hidden behind "Go deeper": the sources read without a click.
+  assert.equal(await page.run('document.querySelectorAll("#view details.deeper").length'), 0);
+  assert.ok(await shows(/often well over 90%/), 'the evidence for step 2 is not on the page');
+  const story = await box('#view .guide.paired .story'), evidence = await box('#view .evidence');
+  assert.ok(story && evidence, 'the step and its evidence are not both there');
+  // Beside, not below: the evidence starts to the right of the step and level with it.
+  assert.ok(evidence.x > story.x + story.w - 10, `evidence at ${String(evidence.x)}, story ends ${String(story.x + story.w)}`);
+  assert.ok(Math.abs(evidence.y - story.y) < 120, `evidence at ${String(evidence.y)}, story at ${String(story.y)}`);
+  // "Try this" keeps the full width, so its diagrams are not squeezed into a column.
+  const doing = await box('#view .guide.paired .doing');
+  assert.ok(doing && doing.w > story.w + 200, `"Try this" is ${String(doing?.w)} wide, the step ${String(story.w)}`);
+
+  // A step with no sources of its own holds the column open, so the text does not jump about.
+  await go('#/relatives?step=1');
+  assert.equal(await page.run('document.querySelectorAll("#view .evidence.bare").length'), 1);
+  const bare = await box('#view .guide.paired .story');
+  assert.deepEqual([bare?.w], [story.w], 'the step changes width between steps');
+
+  // Narrow: one column, in the order it is written, and nothing pushed sideways.
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  try {
+    await go('#/relatives?step=2');
+    const order = await page.run(`[...document.querySelectorAll('#view .guide.paired > *')]
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+      .map((e) => e.className)`);
+    assert.deepEqual(order, ['story', 'doing', 'evidence']);
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+  } finally {
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
+  assert.deepEqual(take(), []);
+});
+
 test('every step of How a genome is read, with its choices, drawn flat from the data', async () => {
   for (let i = 1; i <= 8; i++) {
     await go(`#/read?step=${String(i)}`);
