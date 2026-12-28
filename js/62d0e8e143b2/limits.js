@@ -52,6 +52,12 @@ export const LIMITS = {
         'A real cheek cell is flatter and far more crowded. Almost everything is left out so that one thing stands out at each step.',
         'The molecules at the deepest zoom are models, not photographs.',
     ],
+    hormones: [
+        'A gene’s age is not a hormone’s age. The letters show which lock was copied first; only lab tests show what a lock answers to, and scientists still disagree about the very first one.',
+        'The tree uses thirteen proteins from five kinds of animal. The order in which the testosterone, progesterone and cortisol locks parted is not settled.',
+        'A lock that nobody has found may still exist, or may have been lost along that branch.',
+        'The keys and locks are drawings, not the shapes of the real molecules.',
+    ],
     humans: [
         'The timeline illustrates gene flow. Spacing and the ends of branches are schematic, and the dates are approximate.',
         'The ten sites around PGR are our own selection from one published interval. They travel together, so they are not ten independent tests, and matching letters alone cannot establish ancestry or date an encounter.',

@@ -32,10 +32,11 @@ function setSource(m) {
                                                         : m === 'home' ? 'Evogenome explores how genomes evolve over time. The clock is a teaching simulation. Its assumptions and sources are above.'
                                                             : m === 'variation' ? 'A simulation of chance in inheritance. Real populations can also change through mutation, migration and natural selection.'
                                                                 : m === 'skulls' ? 'The 3D skulls are scans of fossil casts. Shape alone cannot tell us when two groups separated.'
-                                                                    : m === 'denny' ? 'The bone sketches and cave landscape are illustrations. The studies linked in this story explain what scientists learned from the finds.'
-                                                                        : m === 'sources' ? 'Every dataset, study and model this site reads, and what we take from each.'
-                                                                            : m ? `Data: ${m.source}, ${m.scientific}, assembly ${m.assembly} (${m.accession}). Prototype: text and examples have not been reviewed by experts.`
-                                                                                : 'Data: NCBI RefSeq reference genomes. Prototype: text and examples have not been reviewed by experts.', m === 'sources' ? null : [' · ', el('a', { href: '#/sources' }, 'All sources')]);
+                                                                    : m === 'hormones' ? 'Receptor proteins: UniProt, cut to their working part and compared by this project. The lab results come from the studies linked beside each step.'
+                                                                        : m === 'denny' ? 'The bone sketches and cave landscape are illustrations. The studies linked in this story explain what scientists learned from the finds.'
+                                                                            : m === 'sources' ? 'Every dataset, study and model this site reads, and what we take from each.'
+                                                                                : m ? `Data: ${m.source}, ${m.scientific}, assembly ${m.assembly} (${m.accession}). Prototype: text and examples have not been reviewed by experts.`
+                                                                                    : 'Data: NCBI RefSeq reference genomes. Prototype: text and examples have not been reviewed by experts.', m === 'sources' ? null : [' · ', el('a', { href: '#/sources' }, 'All sources')]);
 }
 // ---------- organisms ----------
 async function showOrganisms() {
@@ -156,6 +157,11 @@ const lessons = {
     chromosomes: async () => (await import("./chromosomes.js")).showChromosomes,
     cells: async () => (await import("./cells.js")).showCells,
     variation: async () => staticChapter((await import("./variation.js")).showVariation),
+    hormones: async () => {
+        const { loadFamily, showHormones } = await import("./hormones.js");
+        const family = await loadFamily();
+        return staticChapter((root, q) => { showHormones(root, q, family); });
+    },
     denny: async () => staticChapter((await import("./denny.js")).showDenny),
     humans: async () => staticChapter((await import("./humans.js")).showHumans),
     relatives: async () => (await import("./relatives.js")).showRelatives,
