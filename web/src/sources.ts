@@ -98,7 +98,7 @@ export const GROUPS: readonly Group[] = [
       {
         name: 'UniProtKB', url: 'https://www.uniprot.org/',
         what: 'Curated protein sequences and their versions.',
-        use: 'The reference sequences the ribbon views are matched against.',
+        use: 'The reference sequences the ribbon views are matched against, and the fourteen hormone receptors compared in Which hormone came first, cut to their working part.',
         terms: CC_BY, termsUrl: CC_BY_URL,
       },
     ],
@@ -137,6 +137,24 @@ export const GROUPS: readonly Group[] = [
       },
     ],
     methods: { label: 'Exact files, rows and conversions', href: 'chromosome-sources.md' },
+  },
+  {
+    id: 'hormones', title: 'Hormones and their receptors',
+    blurb: 'Which animals have which receptor, and what each one answers to in the laboratory. The comparisons and the tree are our own.',
+    items: [
+      {
+        name: 'Baker, Steroid receptors and vertebrate evolution (2019)', url: 'https://arxiv.org/abs/1901.09944',
+        what: 'A review of where each steroid hormone receptor first appears among animals.',
+        use: 'Which receptors lancelets, lampreys, hagfish and sharks have, what the lancelet’s second receptor answers to, and that lampreys make testosterone.',
+      },
+      {
+        name: 'Paris et al., BMC Evolutionary Biology (2008)', url: 'https://doi.org/10.1186/1471-2148-8-219',
+        what: 'Laboratory tests of the oestrogen receptors of a lancelet and a lamprey.',
+        use: 'That the lancelet’s first receptor does not hold on to oestrogen, and the case that the earliest receptor did not either.',
+        terms: 'CC BY 2.0', termsUrl: 'https://creativecommons.org/licenses/by/2.0/',
+      },
+    ],
+    methods: { label: 'Which proteins, how they were cut and how the tree was made', href: 'hormone-sources.md' },
   },
   {
     id: 'fossils', title: 'Fossils, scans and maps',

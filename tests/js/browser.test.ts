@@ -783,6 +783,53 @@ test('a phone visitor follows a cave pin to Denny’s family and the evidence', 
   }
 });
 
+test('which hormone came first: a phone visitor guesses, follows the four clues and gets the answer', async () => {
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 1, mobile: true });
+  const click = async (selector: string, n = 0): Promise<void> => { await page.run(`document.querySelectorAll(${JSON.stringify(selector)})[${String(n)}].click()`); };
+  const next = async (step: number): Promise<void> => {
+    await click('.horm-next');
+    assert.equal(await page.run('location.hash'), '#/hormones?step=' + String(step));
+    assert.equal(await page.run('document.activeElement.tagName'), 'H1');
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true, `step ${String(step)} is wider than the phone`);
+  };
+  try {
+    await go('#/hormones?step=99');
+    assert.ok(await shows(/Which came first, oestrogen or testosterone/));
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+    await click('.horm-cell button', 1);
+    assert.ok(await shows(/fits a different lock/));
+    await click('.horm-cell button');
+    assert.equal(await page.run('document.querySelector(".horm-cell svg").dataset.sent'), 'oestrogen');
+    await click('.horm-guess button', 1);
+    assert.ok(await shows(/come back to that at the end/));
+    await next(2);
+    assert.equal(await page.run('document.querySelectorAll(".horm-letters span").length'), 66);
+    assert.ok(await shows(/39 of 66 building blocks match/));
+    await click('.horm-choices button', 1);
+    assert.ok(Number(await page.run('document.querySelectorAll(".horm-letters .same").length')) > 39);
+    await next(3);
+    assert.ok(await shows(/A lancelet has two locks/));
+    await click('.horm-animal', 1);
+    assert.ok(await shows(/closest to the hagfish’s cortisol lock \(66%\)/));
+    await click('.horm-animal', 2);
+    assert.ok(await shows(/matches ours at 71%/));
+    await next(4);
+    assert.equal(await page.run('document.querySelectorAll(".event").length'), 4);
+    await click('.horm-tree button', 1);
+    assert.equal(await page.run('document.querySelectorAll(".event.on").length'), 2);
+    await click('.horm-tree button', 2);
+    assert.ok(await shows(/One of those copies became the testosterone lock/));
+    await next(5);
+    assert.equal(await page.run('document.querySelectorAll(".horm-lab .yes").length'), 1);
+    await next(6);
+    assert.ok(await shows(/You guessed testosterone\. As an ingredient/));
+    assert.equal(await page.run('document.querySelector("a.horm-next").hash'), '#/tree');
+    await click('.horm-back');
+    assert.equal(await page.run('location.hash'), '#/hormones?step=5');
+    assert.deepEqual(take(), []);
+  } finally { await page.send('Emulation.clearDeviceMetricsOverride'); }
+});
+
 test('a genome as 3D chromosomes: turned, hovered, and one chosen', async () => {
   for (const slug of ['human', 'bonobo']) {
     await go(`#/${slug}`);
@@ -1322,7 +1369,7 @@ test('the packaged public preview works under a subpath with only the files Clou
     assert.equal(await page.run('getComputedStyle(document.querySelector(".tree-discovery")).display'), 'grid');
     assert.equal(await page.run('document.querySelector("link[rel=stylesheet]")'), null);
     await page.run('Promise.all([...document.images].map(i => i.decode()))');
-    assert.equal(await page.run('document.querySelectorAll("#chapters a").length'), 12);
+    assert.equal(await page.run('document.querySelectorAll("#chapters a").length'), 13);
     assert.equal(await page.run('document.querySelector(".starters")'), null);
     assert.deepEqual(await page.run(`performance.getEntriesByType('resource')
       .filter(e => e.name.includes('style.css') || ['life.js', 'align.js', 'tree.js', 'ribosome.js', 'gene.js',

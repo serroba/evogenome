@@ -36,6 +36,7 @@ On evogenome.bio, you can turn off [site diagnostics](#site-diagnostics) in the 
 - **Compare species** at [#/life](https://evogenome.bio/#/life) pairs human DNA with a bonobo, house mouse, zebrafish, fruit fly, honey bee, monarch butterfly, fire ant, house spider, baker’s yeast, thale cress or *E. coli*. [Try the monarch’s sugar-processing gene](https://evogenome.bio/#/life?species=monarch&gene=GAPDH). Tap a group of three letters to see what it spells, then change genes and see how the count changes. The dates and ranges come from [published studies](web/src/lineages.ts). A separate example lets you change the calibration of a molecular clock.
 - The **molecular clock** on the home page follows two simulated copies of a million DNA letters. Scrub through generations, change the assumed rate, then rerun the same time span. The simple clock dates shared DNA ancestry. It cannot directly date a population split. The model rounds a [measured human mutation rate](https://www.nature.com/articles/nature11396) to one change per 100 million letters per generation and assumes 25 years per generation to illustrate the conversion to years.
 - **Genetic drift** at `#/variation` follows one existing DNA variant over 40 generations in small and large groups. **How DNA changes** at `#/change` connects inheritance, a second clock based on the lengths of inherited stretches, and the differences measured between genomes. Illustrations are labeled when the genome store is missing.
+- **Which hormone came first?** at `#/hormones` asks whether oestrogen or testosterone is older. Six short steps compare the genes for their receptors in people, sharks, jawless fish and lancelets, then look at lab tests of the oldest ones. The similarities and the family tree come from [fourteen published proteins](web/hormone-sources.md) and are worked out by `evo family`.
 - Open `#/skulls` to turn two fossil casts together. Choose an answer to see the profiles and follow the highlighted detail. The three clues cover the brow, missing teeth and the bump at the back of the skull. A link such as `#/skulls?clue=2` opens a particular question. Devices without WebGL2 get still views of the same casts.
 - Open **Human family** at `#/humans`. Follow the gold arrow from Neandertals into Homo sapiens, then tap a column to inspect [ten sites around PGR on chromosome 11](web/introgression-sources.md). The timeline illustrates gene flow. The letters and sample counts come from the Altai genome and 1000 Genomes phase 3.
 - Follow **Denny’s story** at `#/denny`. Spin the globe to Denisova Cave, explore three different finds and see how one girl's DNA connected two branches of the human family. The cave and bones are illustrations. Each step has a shareable URL.
@@ -70,7 +71,7 @@ everything else, gzip and Zarr included, is written here from the specifications
 ## Running it
 
 To try the local stories, run `npm ci`, `npm run build` and `npm run serve -- --preview`. Open
-[the explorer](http://127.0.0.1:8737/). Preview mode serves the twelve standalone chapters without the genome store.
+[the explorer](http://127.0.0.1:8737/). Preview mode serves the thirteen standalone chapters without the genome store.
 Restart the preview after rebuilding. See [Publishing](#publishing) to package the same site.
 
 The full explorer needs data built from public sources (genomes, protein structures, archaic genomes). Downloads are
@@ -187,7 +188,7 @@ binary's SHA-256, and the git commit when built from a checkout). See `rust/evo/
 
 ## Publishing
 
-The public site includes twelve chapters that run without a genome store. The build marks the shared
+The public site includes thirteen chapters that run without a genome store. The build marks the shared
 `web/index.html` as a preview, versions the JavaScript directory and includes only the listed media.
 Cloudflare Pages copies `index.html`, `style.css` and `js/` from that branch. The build inlines the styles
 marked `data-initial` so Home can draw the clock without waiting for a stylesheet request. The first
@@ -263,6 +264,7 @@ Genome and protein data sources
 
 - Genomes and gene annotations: [NCBI RefSeq](https://www.ncbi.nlm.nih.gov/refseq/)
 - Protein structures: [Protein Data Bank](https://www.rcsb.org/) entries 2HHB and 2HBS (CC0)
+- Hormone receptors: fourteen [UniProt](https://www.uniprot.org/) sequences (CC BY 4.0), [cut to their working part](web/hormone-sources.md)
 - Neandertal and Denisovan genomes: [Max Planck Institute for Evolutionary Anthropology](https://www.eva.mpg.de/genetics/genome-projects/)
   (Prüfer et al. 2014, 2017; Meyer et al. 2012)
 - Present-day genomes: [1000 Genomes Project](https://www.internationalgenome.org/) phase 3

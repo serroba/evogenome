@@ -45,13 +45,13 @@
 
 /* The opening scene extends to the edges of the screen. */
 body:is([data-section=home], [data-section=skulls]) { background: #f7f6ef; }
-body:is([data-section=home], [data-section=denny], [data-section=skulls], [data-section=variation], [data-section=life]) .top, .exhibit {
+body:is([data-section=home], [data-section=denny], [data-section=skulls], [data-section=variation], [data-section=life], [data-section=hormones]) .top, .exhibit {
   background: #082825; color: #faf6e9; border-color: #b5ebd321;
 }
-body:is([data-section=home], [data-section=denny], [data-section=skulls], [data-section=variation], [data-section=life]) .top .wordmark svg { color: #a5edcf; }
-body:is([data-section=home], [data-section=denny], [data-section=skulls], [data-section=variation], [data-section=life]) #atlas-menu { border-color: #a5edcf55; }
-body:is([data-section=home], [data-section=denny], [data-section=skulls], [data-section=variation], [data-section=life]) .top > :focus-visible,
-body:is([data-section=home], [data-section=denny], [data-section=skulls], [data-section=variation], [data-section=life]) .shortcuts a:focus-visible { outline-color: #a5edcf; }
+body:is([data-section=home], [data-section=denny], [data-section=skulls], [data-section=variation], [data-section=life], [data-section=hormones]) .top .wordmark svg { color: #a5edcf; }
+body:is([data-section=home], [data-section=denny], [data-section=skulls], [data-section=variation], [data-section=life], [data-section=hormones]) #atlas-menu { border-color: #a5edcf55; }
+body:is([data-section=home], [data-section=denny], [data-section=skulls], [data-section=variation], [data-section=life], [data-section=hormones]) .top > :focus-visible,
+body:is([data-section=home], [data-section=denny], [data-section=skulls], [data-section=variation], [data-section=life], [data-section=hormones]) .shortcuts a:focus-visible { outline-color: #a5edcf; }
 body:is([data-section=home], [data-section=skulls]) main { max-width: none; padding: 0; }
 .discoveries { max-width: 1180px; margin-inline: auto; padding: clamp(24px, 3vw, 42px) 24px; }
 .discoveries h2 { font: 400 clamp(28px, 3.5vw, 39px)/1.1 Georgia, serif; letter-spacing: -.035em; margin-bottom: 20px; }
