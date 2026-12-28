@@ -54,12 +54,22 @@ export const GROUPS: readonly Group[] = [
   },
   {
     id: 'ancient', title: 'Ancient genomes and living variation',
-    blurb: 'Three archaic individuals and 2,504 living people. Everything compared here was compared by this project, from the published letters.',
+    blurb: 'Eight archaic people, one early modern man and 2,504 living people. Everything compared here was compared by this project, from the published letters.',
     items: [
       {
         name: 'MPI-EVA archaic genomes', url: 'https://cdna.eva.mpg.de/neandertal/',
         what: 'The Altai and Vindija Neandertal and the Denisovan genomes, from the Max Planck Institute for Evolutionary Anthropology (Prüfer et al. 2014, 2017; Meyer et al. 2012).',
-        use: 'The Neandertal and Denisovan letters in Meet the relatives, Three kinds of human and Run it yourself. Compared on GRCh37, with gene positions moved to GRCh38 by this project. Each is one individual, not a population.',
+        use: 'The Neandertal and Denisovan letters in Meet the relatives, Three kinds of human and Run it yourself, and the X chromosomes in Human family. Compared on GRCh37, with gene positions moved to GRCh38 by this project. Each is one individual, not a population.',
+      },
+      {
+        name: 'Archaic Y chromosomes', url: 'https://doi.org/10.1126/science.abb6460',
+        what: 'The Y chromosomes of three Neandertal and two Denisovan men, read at 6.9 million chosen letters, with Ust’-Ishim and present-day men beside them (Petr et al. 2020).',
+        use: 'The Y in Human family, X and Y. Living men appear only as an average.',
+      },
+      {
+        name: 'Ust’-Ishim genome', url: 'https://doi.org/10.1038/nature13810',
+        what: 'The genome of a man who lived in western Siberia about 45,000 years ago (Fu et al. 2014).',
+        use: 'The early modern man in Human family, X and Y.',
       },
       {
         name: '1000 Genomes Project phase 3', url: 'https://www.internationalgenome.org/',

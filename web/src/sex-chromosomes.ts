@@ -84,6 +84,15 @@ export function finding(p: Person, which: Which, rows: readonly Row[]): { title:
   return { title, text };
 }
 
+/** How the X itself shows a person's sex: two copies differ at thousands of letters, one copy at almost none. */
+export function sexEvidence(d: SexChromosomes, p: Person): string | null {
+  const two = d.chromosomes.X.read[p.id]?.two_letters;
+  if (two === undefined || p.male === null) return null;
+  return p.male
+    ? `How we know he was a man: he had one X, so almost no letter should look double. Only ${fmt(two)} do, and those are reading errors.`
+    : `How we know she was a woman: she had two X copies, and they differ at ${fmt(two)} letters. A man has only one.`;
+}
+
 async function load(): Promise<SexChromosomes> {
   const all = publicPreview ? null : await optionalJson('sex-chromosomes.json', sexChromosomesSchema);
   if (all !== null) return all;
@@ -118,10 +127,11 @@ function explore(d: SexChromosomes, start: Human, q: URLSearchParams, save: () =
         el('strong', {}, r.per1000.toFixed(2)),
         el('i', { style: `width:${String(Math.min(100, 100 * r.per1000 / longest))}%` }),
         el('small', {}, (r.few ? 'Only ' : '') + fmt(r.compared) + ' letters compared'))));
-    const f = finding(p, chromosome, others), read = d.chromosomes[chromosome].read[p.id];
+    const f = finding(p, chromosome, others), read = d.chromosomes[chromosome].read[p.id], evidence = sexEvidence(d, p);
     put(caption, el('h2', {}, f.title), el('p', {}, f.text),
       el('p', { class: 'sex-who' }, el('strong', {}, p.name), ' · ' + p.place, read && read.letters > 0 ? ` · ${fmt(read.letters)} letters of the ${chromosome} read` : ''),
-      el('a', { href: 'https://doi.org/10.1126/science.abb6460' }, 'The Y study ↗'),
+      chromosome === 'X' && evidence !== null ? el('p', { class: 'sex-who' }, evidence) : null,
+      chromosome === 'Y' ? el('a', { href: 'https://doi.org/10.1126/science.abb6460' }, 'The Y study ↗') : null,
       el('a', { href: asset('sex-chromosome-sources.md') }, 'How we compared them ↗'));
     q.set('person', p.id); q.set('chr', chromosome); save();
   }

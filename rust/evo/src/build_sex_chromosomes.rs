@@ -20,7 +20,8 @@
 //! how many newer letters exactly two of the three share, which says who is closer to whom.
 //!
 //! Output: <build>/sex-chromosomes.json          everyone
-//!         <build>/sex-chromosomes.public.json   without the people in PEOPLE marked `hold`
+//!         <build>/sex-chromosomes.public.json   without the people in PEOPLE marked `hold`, and without the
+//!                                               sample names of living men
 //! <build> is $EVOGENOME_DATA_DIR/build/v0. A person whose files are missing is left out, and the log says so.
 
 use std::collections::HashMap;
@@ -581,7 +582,8 @@ fn named(dir: &Path, start: &str, end: &str) -> Vec<PathBuf> {
     found
 }
 
-/// Files read, with whether they belong to a person who is held back.
+/// Files read, with whether the public file leaves them out: those of a person who is held back, and those of
+/// living men, whose sample names would say who stands behind the average.
 type Inputs = Vec<(PathBuf, bool)>;
 
 fn chromosome_x(data: &Path, inputs: &mut Inputs, log: &mut impl Write) -> io::Result<Chromosome<'static>> {
@@ -645,7 +647,7 @@ fn chromosome_y(data: &Path, inputs: &mut Inputs, log: &mut impl Write) -> io::R
     let mut men = Vec::new();
     for path in named(&archive.join("vcf"), "full_S_", ".vcf.gz") {
         men.push(read_y(&path, YFile::Reads(""), &targets, &letters)?.track);
-        inputs.push((path, false));
+        inputs.push((path, true));
     }
     writeln!(log, "Y: {} living men, only as an average", men.len())?;
     let chimp_letters = targets.pick(&fs::read(&chimp)?);
@@ -665,7 +667,7 @@ pub fn run(data: &Path, log: &mut impl Write) -> io::Result<()> {
             .filter(known)
             .map(|p| json!({"id": p.id, "group": p.group, "sex": if p.male { "male" } else { "female" }}))
             .collect();
-        let files: Vec<PathBuf> = inputs.iter().filter(|(_, hold)| !(public && *hold)).map(|(p, _)| p.clone()).collect();
+        let files: Vec<PathBuf> = inputs.iter().filter(|(_, private)| !(public && *private)).map(|(p, _)| p.clone()).collect();
         let out = json!({
             "built_utc": provenance::utc_now(),
             "reference": "hg19/GRCh37",
@@ -856,7 +858,9 @@ mod tests {
         let public = fs::read_to_string(d.join("build/v0/sex-chromosomes.public.json")).unwrap();
         assert!(all.contains("denisova25") && all.contains("Denisova25.chrY"));
         assert!(!public.to_lowercase().contains("denisova25") && !public.contains("Den25"), "not even among the inputs");
-        assert!(public.contains("denisova8") && public.contains("full_S_One-1.vcf.gz"));
+        assert!(public.contains("denisova8") && public.contains("full_den8.vcf.gz"));
+        assert!(all.contains("full_S_One-1.vcf.gz") && !public.contains("full_S_"), "no living man by name");
+        assert!(public.contains("\"living_men\":2"));
         fs::remove_dir_all(d).unwrap();
     }
 

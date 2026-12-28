@@ -40,6 +40,7 @@ export function closure(js: string, entry: string, includeLazy = true): string[]
 const media = [
   'life.svg', 'life.json', 'tree-examples.json', 'chromosome-maps.json', 'chromosome-cells.json',
   'chromosome-sources.md', 'introgression-sources.md', 'hormone-sources.md', 'receptors.json',
+  'sex-chromosome-sources.md', 'sex-chromosomes.json',
   'cave.svg', 'cell.svg', 'drift.svg', 'pieces.svg', 'land.svg', 'earth.svg',
   'human.svg', 'human.jpg', 'neandertal.svg', 'neandertal.jpg', 'denisovan.svg', 'denisovan.jpg',
   'fossils/cro-magnon.webp', 'fossils/la-ferrassie.webp', 'fossils/harbin.mp4', 'fossils/sources.txt',
