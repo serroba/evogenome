@@ -28,8 +28,10 @@ start() {
 
 # Altai Neandertal, then Denisova, then the GRCh37 human reference they are measured against.
 start fetch_neandertal.sh fetch_archaic.nas.log ./scripts/fetch_neandertal.sh Altai Denisova
-# Ranis and Zlatý kůň early modern humans (ENA study PRJEB78725).
-start "fetch_ena_study.sh PRJEB78725" fetch_ena_PRJEB78725.nas.log ./scripts/fetch_ena_study.sh PRJEB78725
+# Ranis and Zlatý kůň early modern humans (ENA study PRJEB78725). ENA delivered 233 of its 240 files; the last seven
+# (the largest BAMs) kept stalling there, so they come from NCBI's copy instead, in .sra format (fetch_sra_runs.sh says why).
+start fetch_sra_runs.sh fetch_sra_PRJEB78725.nas.log ./scripts/fetch_sra_runs.sh \
+  ERR13475329 ERR13475326 ERR13475331 ERR13475325 ERR13475332 ERR13475330 ERR13475327
 # Thorin, a late Neandertal from Grotte Mandrin, France (ENA study PRJEB73284, 7 GB).
 start "fetch_ena_study.sh PRJEB73284" fetch_ena_PRJEB73284.nas.log ./scripts/fetch_ena_study.sh PRJEB73284
 # Chimpanzee alignment and present-day genomes (1000 Genomes), for the relatives chapter.
