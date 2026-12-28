@@ -12,7 +12,7 @@ export const LIVING = 'living';
 const groups: readonly Human[] = ['human', 'neandertal', 'denisovan'];
 const groupNames = { human: 'Homo sapiens', neandertal: 'Neandertals', denisovan: 'Denisovans' };
 /** Under this many letters, a handful of changes moves the result. */
-const FEW = 100_000;
+const FEW = 200_000;
 
 const places: Readonly<Record<string, readonly [name: string, place: string]>> = {
   living: ['People today', 'Averages only, never one person'],
@@ -29,7 +29,10 @@ const places: Readonly<Record<string, readonly [name: string, place: string]>> =
 };
 
 export interface Person { id: string; group: Human; male: boolean | null; name: string; place: string }
-export interface Row { person: Person; per1000: number; compared: number; few: boolean }
+export interface Row { person: Person; apart: number; compared: number; few: boolean }
+
+/** Different letters in every 100,000, counting only the kinds of change that damage to old DNA cannot imitate. */
+export const apart = (p: SexPair): number => 100_000 * p.transversions / p.compared;
 
 const isHuman = (g: string): g is Human => (groups as readonly string[]).includes(g);
 
@@ -45,43 +48,57 @@ export function rowsFor(d: SexChromosomes, which: Which, id: string): Row[] {
   const people = new Map(peopleIn(d).map((p) => [p.id, p]));
   const row = (p: SexPair): Row[] => {
     const other = p.a === id ? p.b : p.b === id ? p.a : null, person = other === null ? undefined : people.get(other);
-    return person ? [{ person, per1000: p.per_1000, compared: p.compared, few: p.compared < FEW }] : [];
+    return person ? [{ person, apart: apart(p), compared: p.compared, few: p.compared < FEW }] : [];
   };
-  return d.chromosomes[which].pairs.flatMap(row).sort((x, y) => x.per1000 - y.per1000);
+  return d.chromosomes[which].pairs.flatMap(row).sort((x, y) => x.apart - y.apart);
 }
 
-/** The average distance to each of the other groups, leaving out comparisons that rest on few letters. */
-export function toGroups(rows: readonly Row[], own: Human): { group: Human; per1000: number }[] {
-  return groups.filter((g) => g !== own).flatMap((group) => {
-    const r = rows.filter((x) => x.person.group === group && !x.few);
-    return r.length === 0 ? [] : [{ group, per1000: r.reduce((s, x) => s + x.per1000, 0) / r.length }];
-  }).sort((x, y) => x.per1000 - y.per1000);
+export interface Closest { pair: readonly [Human, Human]; third: Human; shared: number; next: number }
+
+/**
+ * Which two of the three groups share the most changes, in the best-read trio that `p` belongs to.
+ * This holds up better than the distances: damage hits one old bone at a time, so it hardly ever makes two agree.
+ */
+export function closest(d: SexChromosomes, which: Which, p: Person): Closest | null {
+  const [trio] = d.chromosomes[which].shared
+    .filter((s) => s.compared >= FEW && (p.group === 'human' || s[p.group] === p.id)).sort((x, y) => y.compared - x.compared);
+  if (!trio) return null;
+  const pairs: Omit<Closest, 'next'>[] = [
+    { pair: ['human', 'neandertal'], third: 'denisovan', shared: trio.living_neandertal },
+    { pair: ['human', 'denisovan'], third: 'neandertal', shared: trio.living_denisovan },
+    { pair: ['neandertal', 'denisovan'], third: 'human', shared: trio.neandertal_denisovan },
+  ];
+  const [first, second] = pairs.sort((x, y) => y.shared - x.shared);
+  return first && second && first.shared >= 2 * second.shared ? { ...first, next: second.shared } : null;
 }
 
 const whose = { human: 'ours', neandertal: 'a Neandertal’s', denisovan: 'a Denisovan’s' };
 
-/** What the comparison says, worked out from the numbers on screen. */
-export function finding(p: Person, which: Which, rows: readonly Row[]): { title: string; text: string } {
+/** What the comparison says, worked out from the numbers in the file. */
+export function finding(d: SexChromosomes, which: Which, p: Person): { title: string; text: string; evidence: string | null } {
   const his = p.male === null ? 'Our' : p.male ? 'His' : 'Her';
   if (which === 'Y' && p.male === false) {
-    return { title: 'She had no Y', text: 'Women usually have two X chromosomes, and men an X and a Y. A Y passes from father to son, so her bones cannot tell us about it. Pick someone marked XY.' };
+    return { title: 'She had no Y', text: 'Women usually have two X chromosomes, and men an X and a Y. A Y passes from father to son, so her bones cannot tell us about it. Pick someone marked XY.', evidence: null };
   }
-  if (rows.length === 0) {
-    return { title: `${his} ${which} is not read here`, text: which === 'X' ? 'Little DNA survives in most old bones. Researchers fished out pieces of his Y, and that is the part we compare. Try the Y.' : 'Too few letters of this Y could be read to compare it with anybody.' };
+  if (rowsFor(d, which, p.id).length === 0) {
+    return { title: `${his} ${which} is not read here`, text: which === 'X' ? 'Little DNA survives in most old bones. Researchers fished out pieces of his Y, and that is the part we compare. Try the Y.' : 'Too few letters of this Y could be read to compare it with anybody.', evidence: null };
   }
-  const [near, far] = toGroups(rows, p.group);
-  if (!near || !far) return { title: `${his} ${which}, letter by letter`, text: 'A shorter bar means fewer different letters, so a more recent shared ancestor.' };
-  if (far.per1000 < near.per1000 * 1.1) {
-    return { title: `${his} ${which} is about as far from both`, text: `The two other groups differ from it by nearly the same amount, as expected when they share a more recent ancestor with each other.` };
-  }
-  const title = `${his} ${which} is closer to ${whose[near.group]} than to ${whose[far.group]}`;
-  const sisters = p.group !== 'human' && near.group !== 'human';
-  const text = sisters
-    ? 'That fits the rest of the genome. Neandertals and Denisovans are sister lineages, and share a more recent ancestor with each other than either does with us.'
-    : which === 'Y' && p.group !== 'denisovan'
-      ? 'The rest of the genome says something else: there, Neandertals and Denisovans are the closest pair. Researchers think early relatives of ours passed a Y to Neandertals, and it replaced the older one.'
-      : 'The rest of the genome says something else: there, Neandertals and Denisovans are the closest pair.';
-  return { title, text };
+  const c = closest(d, which, p);
+  if (!c) return { title: `${his} ${which}, letter by letter`, text: 'A shorter bar means fewer different letters, so a more recent shared ancestor.', evidence: null };
+  const [one, two] = c.pair[1] === p.group ? [c.pair[1], c.pair[0]] : c.pair;
+  const title = c.third === p.group
+    ? `${his} ${which} is about as far from ${whose[one]} as from ${whose[two]}`
+    : `${his} ${which} is closer to ${whose[two]} than to ${whose[c.third]}`;
+  const name = (g: Human): string => (g === 'human' ? (which === 'Y' ? 'men today' : 'people today')
+    : g !== p.group ? (g === 'neandertal' ? 'a Neandertal' : 'a Denisovan') : p.male === true ? 'he' : 'she');
+  return {
+    title,
+    text: c.third === 'human'
+      ? 'That fits the rest of the genome. Neandertals and Denisovans are sister lineages, and share a more recent ancestor with each other than either does with us.'
+      : 'The rest of the genome says something else: there, Neandertals and Denisovans are the closest pair.'
+        + (which === 'Y' && c.third === 'denisovan' ? ' Researchers think early relatives of ours passed a Y to Neandertals, and it replaced the older one.' : ''),
+    evidence: `The clue: ${name(one)} and ${name(two)} share about ${fmt(Math.round(c.shared))} changes that ${name(c.third)} ${c.third === 'human' ? 'lack' : 'lacks'}. No other two share more than ${fmt(Math.round(c.next))}.`,
+  };
 }
 
 /** How the X itself shows a person's sex: two copies differ at thousands of letters, one copy at almost none. */
@@ -118,17 +135,17 @@ function explore(d: SexChromosomes, start: Human, q: URLSearchParams, save: () =
     if (!person) return;
     const p = person, rows = rowsFor(d, chromosome, p.id), others = rows.filter((r) => r.person.id !== p.id || p.id === LIVING);
     // One scale for the whole chromosome, so bars keep their length from person to person.
-    const longest = Math.max(0.001, ...d.chromosomes[chromosome].pairs.filter((x) => x.compared >= FEW).map((x) => x.per_1000));
+    const longest = Math.max(0.001, ...d.chromosomes[chromosome].pairs.filter((x) => x.compared >= FEW).map(apart));
     chips.forEach((chip, i) => { chip.setAttribute('aria-pressed', String(people[i] === p)); });
     which.forEach((w) => { w.button.setAttribute('aria-pressed', String(w.c === chromosome)); });
-    put(chart, others.length === 0 ? null : el('p', {}, `Different letters in every 1,000 on the ${chromosome}`), others.map((r) =>
+    put(chart, others.length === 0 ? null : el('p', {}, `Different letters in every 100,000 on the ${chromosome}, leaving out changes that damage can fake`), others.map((r) =>
       el('div', { class: 'sex-row ' + r.person.group + (r.few ? ' few' : '') },
         el('span', {}, r.person.id === LIVING && p.id === LIVING ? 'Two people today' : r.person.name),
-        el('strong', {}, r.per1000.toFixed(2)),
-        el('i', { style: `width:${String(Math.min(100, 100 * r.per1000 / longest))}%` }),
+        el('strong', {}, r.apart.toFixed(r.apart < 10 ? 1 : 0)),
+        el('i', { style: `width:${String(Math.min(100, 100 * r.apart / longest))}%` }),
         el('small', {}, (r.few ? 'Only ' : '') + fmt(r.compared) + ' letters compared'))));
-    const f = finding(p, chromosome, others), read = d.chromosomes[chromosome].read[p.id], evidence = sexEvidence(d, p);
-    put(caption, el('h2', {}, f.title), el('p', {}, f.text),
+    const f = finding(d, chromosome, p), read = d.chromosomes[chromosome].read[p.id], evidence = sexEvidence(d, p);
+    put(caption, el('h2', {}, f.title), f.evidence === null ? null : el('p', {}, f.evidence), el('p', {}, f.text),
       el('p', { class: 'sex-who' }, el('strong', {}, p.name), ' · ' + p.place, read && read.letters > 0 ? ` · ${fmt(read.letters)} letters of the ${chromosome} read` : ''),
       chromosome === 'X' && evidence !== null ? el('p', { class: 'sex-who' }, evidence) : null,
       chromosome === 'Y' ? el('a', { href: 'https://doi.org/10.1126/science.abb6460' }, 'The Y study ↗') : null,
@@ -140,7 +157,7 @@ function explore(d: SexChromosomes, start: Human, q: URLSearchParams, save: () =
       groups.map((g) => el('div', { class: 'sex-group', role: 'group', 'aria-label': groupNames[g] }, el('span', { class: g }, groupNames[g]),
         el('div', {}, chips.filter((_, i) => people[i]?.group === g)))),
       el('div', { class: 'orbit-tools', role: 'group', 'aria-label': 'Chromosome' }, which.map((w) => w.button)), chart),
-    caption, el('p', { class: 'fine' }, 'XX marks a woman, XY a man, read from their DNA. A shorter bar means more alike. Ancient DNA is damaged and patchy, so small gaps between bars mean little.'));
+    caption, el('p', { class: 'fine' }, 'XX marks a woman, XY a man, read from their DNA. A shorter bar means more alike. Ancient DNA is damaged and patchy, so small gaps between bars mean little. The Ys of Spy 94a, Denisova 4 and Denisova 8 rest on very little DNA: read their bars as rough.'));
   draw();
   return panel;
 }

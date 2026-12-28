@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parse } from '../../web/src/check.ts';
-import { sexChromosomesSchema, type SexPair } from '../../web/src/schemas.ts';
-import { finding, LIVING, peopleIn, rowsFor, sexEvidence, toGroups, type Person, type Which } from '../../web/src/sex-chromosomes.ts';
+import { sexChromosomesSchema, type SexChromosomes, type SexPair } from '../../web/src/schemas.ts';
+import { apart, closest, finding, LIVING, peopleIn, rowsFor, sexEvidence, type Person, type Which } from '../../web/src/sex-chromosomes.ts';
 
 const text = fs.readFileSync(new URL('../../web/sex-chromosomes.json', import.meta.url), 'utf8');
 const data = parse(sexChromosomesSchema, JSON.parse(text), 'web/sex-chromosomes.json');
@@ -19,10 +19,7 @@ const pair = (which: Which, a: string, b: string): SexPair => {
   assert.ok(p, `no ${a} and ${b} on the ${which}`);
   return p;
 };
-const says = (id: string, which: Which): { title: string; text: string } => {
-  const p = someone(id);
-  return finding(p, which, rowsFor(data, which, id).filter((r) => r.person.id !== id || id === LIVING));
-};
+const says = (id: string, which: Which): ReturnType<typeof finding> => finding(data, which, someone(id));
 
 test('the public file holds nothing from Denisova 25, whose data asks others to wait', () => {
   assert.doesNotMatch(text, /denisova[ _]?25|den25/i);
@@ -60,35 +57,59 @@ test('the page shows the evidence for each person’s sex, where the X was read'
 
 test('the X and the Y tell different stories, as published', () => {
   // X: Neandertals and Denisovans are the closest pair
-  assert.ok(pair('X', 'altai', 'denisova3').per_1000 < pair('X', 'altai', LIVING).per_1000);
-  assert.ok(pair('X', 'altai', 'vindija').per_1000 < pair('X', 'altai', 'denisova3').per_1000);
+  assert.ok(apart(pair('X', 'altai', 'denisova3')) < apart(pair('X', 'altai', LIVING)));
+  assert.ok(apart(pair('X', 'altai', 'vindija')) < apart(pair('X', 'altai', 'denisova3')));
   // Y: a Neandertal's is closer to ours, and the Denisovans' stand apart (Petr et al. 2020)
-  const near = pair('Y', 'mezmaiskaya2', LIVING).per_1000, far = pair('Y', 'mezmaiskaya2', 'denisova8').per_1000;
+  const near = apart(pair('Y', 'mezmaiskaya2', LIVING)), far = apart(pair('Y', 'mezmaiskaya2', 'denisova8'));
   assert.ok(near < 0.75 * far, `${String(near)} and ${String(far)}`);
-  assert.ok(pair('Y', 'ustishim', LIVING).per_1000 < near);
-  for (const s of data.chromosomes.Y.shared.filter((x) => x.compared > 100_000)) {
-    assert.ok(s.living_neandertal > s.neandertal_denisovan && s.living_neandertal > s.living_denisovan, JSON.stringify(s));
+  assert.ok(apart(pair('Y', 'ustishim', LIVING)) < near);
+  // every trio, however few letters it rests on, agrees by a wide margin
+  assert.equal(data.chromosomes.Y.shared.length, 6);
+  for (const s of data.chromosomes.Y.shared) {
+    assert.ok(s.living_neandertal > 1.5 * Math.max(s.neandertal_denisovan, s.living_denisovan), JSON.stringify(s));
+  }
+  for (const s of data.chromosomes.X.shared) {
+    assert.ok(s.neandertal_denisovan > 2 * Math.max(s.living_neandertal, s.living_denisovan), JSON.stringify(s));
+  }
+});
+
+test('a badly damaged Y still lands among its own group', () => {
+  // Counting every different letter puts Spy 94a far from everyone; leaving out what damage can fake does not.
+  assert.equal(rowsFor(data, 'Y', 'spy94a')[0]?.person.id, 'mezmaiskaya2');
+  assert.ok(pair('Y', 'spy94a', 'mezmaiskaya2').per_1000 > 2 * pair('Y', 'mezmaiskaya2', LIVING).per_1000);
+  for (const [a, b] of [['denisova4', 'denisova8'], ['denisova8', 'denisova4'], ['sidron1253', 'mezmaiskaya2']] as const) {
+    assert.equal(rowsFor(data, 'Y', a)[0]?.person.id, b);
   }
 });
 
 test('the page says what the numbers say', () => {
   assert.equal(says('altai', 'X').title, 'Her X is closer to a Denisovan’s than to ours');
   assert.equal(says('denisova3', 'X').title, 'Her X is closer to a Neandertal’s than to ours');
-  assert.equal(says('mezmaiskaya2', 'Y').title, 'His Y is closer to ours than to a Denisovan’s');
+  assert.match(says('denisova3', 'X').evidence ?? '', /^The clue: she and a Neandertal share about 14,\d{3} changes that people today lack\. No other two share more than 5,\d{3}\.$/);
+  assert.equal(says('ustishim', 'X').title, 'His X is about as far from a Neandertal’s as from a Denisovan’s');
+  assert.equal(says(LIVING, 'Y').title, 'Our Y is closer to a Neandertal’s than to a Denisovan’s');
+  for (const man of ['mezmaiskaya2', 'spy94a', 'sidron1253']) assert.equal(says(man, 'Y').title, 'His Y is closer to ours than to a Denisovan’s');
+  assert.equal(says('mezmaiskaya2', 'Y').evidence, 'The clue: he and men today share about 620 changes that a Denisovan lacks. No other two share more than 26.');
   assert.match(says('mezmaiskaya2', 'Y').text, /passed a Y to Neandertals/);
+  for (const man of ['denisova4', 'denisova8']) assert.equal(says(man, 'Y').title, 'His Y is about as far from ours as from a Neandertal’s');
+  assert.match(says('denisova8', 'Y').evidence ?? '', /^The clue: men today and a Neandertal share about 620 changes that he lacks\./);
   assert.equal(says('altai', 'Y').title, 'She had no Y');
   assert.equal(says('mezmaiskaya2', 'X').title, 'His X is not read here');
-  assert.match(says('denisova8', 'Y').title, /about as far from both|closer to/);
 });
 
-test('few letters are marked, sorted nearest first, and left out of the averages', () => {
-  const rows = rowsFor(data, 'Y', 'mezmaiskaya2');
-  assert.deepEqual(rows.map((r) => r.per1000), rows.map((r) => r.per1000).sort((x, y) => x - y));
-  for (const r of rows) assert.equal(r.few, r.compared < 100_000);
-  const p = someone('mezmaiskaya2');
-  const row = { person: someone('denisova8'), per1000: 9, compared: 10, few: true };
-  assert.deepEqual(toGroups([row], p.group), []);
-  assert.equal(finding(p, 'Y', [row]).title, 'His Y, letter by letter');
-  assert.equal(finding(p, 'Y', []).title, 'His Y is not read here');
+test('few letters are marked, and too few or an unclear result make no claim', () => {
+  const rows = rowsFor(data, 'Y', 'sidron1253');
+  assert.deepEqual(rows.map((r) => r.apart), rows.map((r) => r.apart).sort((x, y) => x - y));
+  assert.deepEqual(rows.filter((r) => r.few).map((r) => r.person.id).sort(), ['denisova4', 'spy94a']);
   assert.deepEqual(rowsFor(data, 'Y', 'nobody'), []);
+  const p = someone('mezmaiskaya2');
+  const withY = (change: Partial<SexChromosomes['chromosomes']['Y']>): SexChromosomes => ({ ...data, chromosomes: { ...data.chromosomes, Y: { ...data.chromosomes.Y, ...change } } });
+  const trio = data.chromosomes.Y.shared.find((s) => s.neandertal === p.id);
+  assert.ok(trio);
+  const thin = withY({ shared: [{ ...trio, compared: 10 }] }), unclear = withY({ shared: [{ ...trio, living_neandertal: 1.5 * trio.living_denisovan }] });
+  for (const d of [thin, unclear]) {
+    assert.equal(closest(d, 'Y', p), null);
+    assert.equal(finding(d, 'Y', p).title, 'His Y, letter by letter');
+  }
+  assert.equal(finding(withY({ pairs: [] }), 'Y', p).title, 'His Y is not read here');
 });
