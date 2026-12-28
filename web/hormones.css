@@ -1,0 +1,127 @@
+/* Which hormone came first? A step at a time: the evidence on one side, the words on the other. */
+body[data-section=hormones] { background: #082825; }
+body[data-section=hormones] footer { color: #bdd4cc; border-color: #a5edcf33; }
+body[data-section=hormones] footer a { color: #a5edcf; }
+.hormones {
+  --mint: #a5edcf; --oestrogen: #ffc477; --testosterone: #cdb8ff;
+  color: #faf6e9; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: 1fr 1fr; gap: 0 clamp(32px, 6vw, 80px); padding: clamp(24px, 5vw, 64px) 0;
+  min-height: min(740px, calc(100svh - 68px));
+}
+.horm-visual { grid-area: 1 / 1 / 3 / 2; align-self: center; }
+.horm-copy { grid-area: 1 / 2; align-self: end; }
+.horm-foot { grid-area: 2 / 2; }
+.hormones :focus-visible { outline-color: var(--mint); outline-offset: 3px; }
+.hormones h1 { font: 400 clamp(32px, 4vw, 54px)/1.07 Georgia, serif; letter-spacing: -.033em; margin: 14px 0 18px; outline: none; }
+.horm-place { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; font-weight: 650; color: var(--mint); }
+.horm-copy > p { font-size: clamp(17px, 1.5vw, 19px); line-height: 1.55; color: #e0eee6; max-width: 46ch; }
+.hormones a { color: var(--mint); }
+.hormones button { min-height: 44px; color: inherit; background: none; border: 1px solid #a5edcf66; border-radius: 22px; padding: 8px 16px; }
+.hormones button:hover { border-color: var(--mint); }
+.hormones button[aria-pressed=true] { background: #a5edcf26; border-color: var(--mint); font-weight: 650; }
+.horm-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.horm-guess { display: grid; gap: 10px; margin-top: 18px; }
+.horm-guess span { color: #f3d6a7; min-height: 1.5em; }
+.horm-copy .horm-guessed { color: #f3d6a7; }
+.horm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 24px 0 14px; }
+.hormones .horm-next { display: inline-flex; align-items: center; min-height: 46px; padding: 10px 21px; border: 0; border-radius: 99px;
+  background: var(--mint); color: #082825; font-weight: 650; text-decoration: none; }
+.hormones .horm-next:hover { background: #d7fff0; }
+.hormones .horm-back { border-color: transparent; padding-inline: 4px; }
+.hormones .horm-back:hover { text-decoration: underline; border-color: transparent; }
+.horm-foot summary { cursor: pointer; padding-block: 10px; color: var(--mint); font-weight: 600; }
+.horm-foot details p { font-size: 16px; color: #e0eee6; }
+.horm-foot details a { display: block; width: fit-content; padding-block: 8px; }
+.horm-say { color: #f3d6a7; margin: 14px 0 0; min-height: 4.5em; }
+.horm-say strong { color: #faf6e9; }
+.horm-visual svg { display: block; width: 100%; }
+.horm-visual text { font: 13px var(--sans); fill: #e0eee6; }
+
+/* 1: keys and locks */
+.horm-cell { max-width: 460px; margin: auto; }
+.horm-cell .horm-choices { justify-content: center; }
+.horm-cell .horm-say { text-align: center; margin-inline: auto; min-height: 3em; }
+.hormones .cell { fill: #15443d; stroke: #a5edcf80; stroke-width: 2; }
+.key.oestrogen { fill: var(--oestrogen); }
+.key.testosterone { fill: var(--testosterone); }
+.lock path { fill: #0b302b; stroke-width: 3; transition: fill .4s .5s; }
+.lock.oestrogen path { stroke: var(--oestrogen); }
+.lock.testosterone path { stroke: var(--testosterone); }
+.lock .key { fill: #15443d; stroke-width: 0; }
+.sent { transition: transform .7s ease-in-out; }
+[data-sent=oestrogen] .sent.oestrogen, [data-sent=testosterone] .sent.testosterone { transform: translateY(132px); }
+[data-sent=oestrogen] .lock.oestrogen path { fill: #7a5521; }
+[data-sent=testosterone] .lock.testosterone path { fill: #54447f; }
+
+/* 2: letters */
+.horm-letters { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 10px 3px; margin-top: 18px; max-width: 480px; }
+.horm-letters span { display: grid; text-align: center; font: 15px/1.6 var(--mono); border-radius: 5px; color: #8fb0a6; }
+.horm-letters b { font-weight: 400; }
+.horm-letters .same { background: #a5edcf; color: #082825; }
+.horm-letters .same b { font-weight: 700; }
+
+/* 3: animals */
+.horm-animals { display: grid; grid-template-columns: 34px minmax(0, 1fr); }
+.horm-branches svg { height: 100%; }
+.horm-branches path { fill: none; stroke: #a5edcf; stroke-width: 2; }
+.horm-rows { display: grid; grid-template-rows: repeat(4, minmax(96px, 1fr)); }
+.hormones .horm-animal { display: grid; grid-template-columns: 1.15fr 1fr 1fr 1fr; gap: 6px; align-items: center; margin-block: 4px;
+  text-align: left; border-radius: 12px; padding: 6px 8px; border-color: transparent; font-weight: 400; }
+.hormones .horm-animal:hover { border-color: #a5edcf66; }
+.hormones .horm-animal[aria-pressed=true] { border-color: var(--mint); font-weight: 400; }
+.horm-animal .who { display: grid; line-height: 1.25; }
+.horm-animal small, .horm-lab small { color: #bdd4cc; font-size: 13px; font-weight: 400; }
+.horm-animal .has { align-self: stretch; display: grid; place-items: center; text-align: center; font-size: 13px; line-height: 1.25; font-weight: 600;
+  border-radius: 8px; padding: 6px 4px; color: #082825; }
+.has.oestrogen { background: var(--oestrogen); }
+.has.middle { background: var(--mint); }
+.has.testosterone { background: var(--testosterone); }
+.has.forerunner { grid-column: span 2; background: linear-gradient(90deg, var(--mint), var(--testosterone)); }
+.horm-animal .has.none { border: 1px dashed #bdd4cc99; color: #d5e5df; font-weight: 400; }
+
+/* 4: the tree */
+.horm-tree svg { margin-top: 14px; max-width: 520px; }
+.horm-tree path { fill: none; stroke-width: 2.5; stroke: #a5edcf; }
+.horm-tree path.oestrogen { stroke: var(--oestrogen); }
+.horm-tree path.testosterone { stroke: var(--testosterone); }
+.horm-tree path.forerunner { stroke: #faf6e9; }
+.horm-tree text.oestrogen { fill: var(--oestrogen); }
+.horm-tree text.testosterone { fill: var(--testosterone); }
+.horm-tree text.middle { fill: var(--mint); }
+.horm-tree text.forerunner { fill: #faf6e9; }
+.event circle { fill: #082825; stroke: #faf6e9; stroke-width: 1.5; }
+.event text { text-anchor: middle; font-weight: 700; fill: #faf6e9; }
+.event.on circle { fill: #faf6e9; }
+.event.on text { fill: #082825; }
+
+/* 5: the lab */
+.horm-lab { width: 100%; border-collapse: separate; border-spacing: 6px; }
+.horm-lab caption { text-align: left; padding: 0 6px 10px; color: #bdd4cc; }
+.horm-lab th { text-align: left; font-weight: 650; padding: 8px 4px; }
+.horm-lab small { display: block; }
+.horm-lab thead th { text-align: center; }
+.horm-lab thead th:nth-child(2) { color: var(--oestrogen); }
+.horm-lab thead th:nth-child(3) { color: var(--testosterone); }
+.horm-lab tbody td { text-align: center; border-radius: 10px; padding: 26px 6px; }
+.horm-lab .yes { background: var(--oestrogen); color: #082825; font-weight: 700; }
+.horm-lab .no { border: 1px dashed #bdd4cc80; color: #d5e5df; }
+
+/* 6: the twist */
+.horm-recipe svg { max-width: 460px; margin: 0 auto 18px; }
+.horm-recipe text { text-anchor: middle; font-size: 15px; }
+.horm-recipe .arrow { fill: none; stroke: #faf6e9; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.horm-recipe dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 18px; margin: 0 auto; max-width: 460px; }
+.horm-recipe dt { color: var(--mint); font-weight: 650; }
+.horm-recipe dd { margin: 0; }
+@media (max-width: 760px) {
+  .hormones { grid-template: none / minmax(0, 1fr); gap: 20px; min-height: 0; padding: 20px 0; }
+  .horm-visual, .horm-copy, .horm-foot { grid-area: auto; align-self: auto; }
+  .horm-actions { margin-top: 0; }
+  .horm-say { min-height: 0; }
+  .horm-rows { grid-template-rows: repeat(4, 1fr); }
+  .hormones .horm-animal { grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; }
+  .horm-animal .who { grid-column: 1 / -1; }
+  .horm-animal .has { font-size: 12px; min-height: 46px; padding: 4px 2px; }
+  .horm-animals { grid-template-columns: 22px minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .sent, .lock path { transition: none; } }

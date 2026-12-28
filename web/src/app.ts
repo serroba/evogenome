@@ -17,7 +17,7 @@ function setCrumbs(parts: [string, string | null][], includeGenomes = true): voi
     href ? el('a', { href }, text) : el('span', { 'aria-current': 'page' }, text),
   ]));
 }
-function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read' | 'run' | 'change' | 'home' | 'denny' | 'variation' | 'skulls' | 'life' | 'tree' | 'cells' | 'trail' | 'chromosomes' | 'sources' | null): void {
+function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read' | 'run' | 'change' | 'home' | 'denny' | 'variation' | 'skulls' | 'life' | 'tree' | 'cells' | 'trail' | 'chromosomes' | 'hormones' | 'sources' | null): void {
   // Every page's footer carries the way to the full list, except the list itself.
   put(source, publicPreview ? [el('a', { href: 'https://github.com/serroba/evogenome' }, 'Public preview'), ' · '] : null,
     publicPreview && m === 'journey' ? 'The cheek cell and its molecules are simplified models. This prototype has not been reviewed by experts.'
@@ -37,6 +37,7 @@ function setSource(m: Meta | 'relatives' | 'journey' | 'compare' | 'kin' | 'read
     : m === 'home' ? 'Evogenome explores how genomes evolve over time. The clock is a teaching simulation. Its assumptions and sources are above.'
     : m === 'variation' ? 'A simulation of chance in inheritance. Real populations can also change through mutation, migration and natural selection.'
     : m === 'skulls' ? 'The 3D skulls are scans of fossil casts. Shape alone cannot tell us when two groups separated.'
+    : m === 'hormones' ? 'Receptor proteins: UniProt, cut to their working part and compared by this project. The lab results come from the studies linked beside each step.'
     : m === 'denny' ? 'The bone sketches and cave landscape are illustrations. The studies linked in this story explain what scientists learned from the finds.'
     : m === 'sources' ? 'Every dataset, study and model this site reads, and what we take from each.'
     : m ? `Data: ${m.source}, ${m.scientific}, assembly ${m.assembly} (${m.accession}). Prototype: text and examples have not been reviewed by experts.`
@@ -176,6 +177,11 @@ const lessons = {
   chromosomes: async () => (await import('./chromosomes.ts')).showChromosomes,
   cells: async () => (await import('./cells.ts')).showCells,
   variation: async () => staticChapter((await import('./variation.ts')).showVariation),
+  hormones: async () => {
+    const { loadFamily, showHormones } = await import('./hormones.ts');
+    const family = await loadFamily();
+    return staticChapter((root, q) => { showHormones(root, q, family); });
+  },
   denny: async () => staticChapter((await import('./denny.ts')).showDenny),
   humans: async () => staticChapter((await import('./humans.ts')).showHumans),
   relatives: async () => (await import('./relatives.ts')).showRelatives,

@@ -5,6 +5,7 @@
 //!   evo zarr archaic COUNTS_DIR OUT.zarr --individuals Altai,Denisova --window N
 //!   evo match A.fa B.fa [--exhaustive]                        > matches.tsv   (reciprocal best hits)
 //!   evo align PROTEIN_A PROTEIN_B                             (one alignment, as JSON)
+//!   evo family PROTEINS.fa ROOT                               (one gene family compared and drawn as a tree, as JSON; family.rs)
 //!   gzip -dc hg19.panTro6.net.axt.gz | evo chimp OUTDIR      (one file of chimpanzee letters per chromosome)
 //!   evo three ALTAI DENISOVA PEOPLE MASK CHIMP.bin [--window N] [--sites OUT.tsv] [--reference DIR]   > patterns.tsv
 //!   gzip -dc human_g1k_v37.fasta.gz | evo reference OUTDIR   (one file of reference letters per chromosome)
@@ -41,6 +42,7 @@ mod build_synteny;
 mod build_three;
 mod build_traits;
 mod calls;
+mod family;
 mod genetics;
 mod gzip;
 mod hash;
@@ -64,6 +66,7 @@ const USAGE: &str = "usage:
   evo zarr archaic COUNTS_DIR OUT.zarr --individuals A,B --window N
   evo match A.fa B.fa [--exhaustive]     (reciprocal best hits between two protein sets)
   evo align PROTEIN_A PROTEIN_B          (one Smith-Waterman alignment, as JSON)
+  evo family PROTEINS.fa ROOT            (one gene family compared and drawn as a tree, as JSON)
   evo chimp OUTDIR                       (UCSC .axt text on standard input)
   evo three ALTAI DENISOVA PEOPLE.vcf.gz MASK.bed CHIMP.bin [--window N] [--sites OUT.tsv] [--reference DIR]
                                          (ALTAI and DENISOVA: .vcf.gz, or .calls read with --reference)
@@ -235,6 +238,7 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
             three::run(&files, window, sites.as_deref().map(Path::new), &mut out)
         }
         ["match", a, b] => matches::run(Path::new(a), Path::new(b), exhaustive, &mut out),
+        ["family", file, root] => family::run(Path::new(file), root, &mut out),
         ["align", a, b] => {
             let al = protein::align_rows(&protein::encode(a.as_bytes()), &protein::encode(b.as_bytes()));
             let (ra, rb) = al.rows.unwrap_or_default();
@@ -366,6 +370,14 @@ mod tests {
         assert!(out.starts_with("{\"score\":"), "{out}");
         assert!(out.contains("\"rows\":[\"KVLAWHH\",\"KVLGWHH\"]"), "{out}");
         assert!(out.contains("\"identical\":6,"), "{out}");
+    }
+
+    #[test]
+    fn family_reads_one_file() {
+        let path = std::env::temp_dir().join(format!("evo-main-family-{}.fa", std::process::id()));
+        std::fs::write(&path, ">a\nMKVLAWHHE\n>b\nMKVLGWHHE\n>c\nMKVLGWHHD\n").unwrap();
+        assert!(go(&format!("family {} a", path.display()), "").unwrap().contains("\"tree\": [\"b\",\"c\"]"));
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]
