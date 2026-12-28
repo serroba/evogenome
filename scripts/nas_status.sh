@@ -36,6 +36,10 @@ for study in "PRJEB78725 Ranis / Zlaty kun" "PRJEB73284 Thorin, Grotte Mandrin";
   else echo "  not started"; fi
 done
 
+report "Ranis / Zlaty kun, the last seven runs (NCBI SRA)" fetch_sra_runs.sh fetch_sra_PRJEB78725.nas.log
+d=raw/sra
+[ -f "$d/manifest.tsv" ] && echo "  $(($(wc -l < "$d/manifest.tsv") - 1)) of 7 runs verified, $(gb "$(bytes "$d")") of 49 GB on disk"
+
 report "Chimpanzee alignment and 1000 Genomes" fetch_relatives.sh fetch_relatives.nas.log
 [ -f raw/ucsc/hg19.panTro6/hg19.panTro6.net.axt.gz ] && echo "  chimpanzee alignment: complete" || echo "  chimpanzee alignment: not yet"
 d=raw/1000genomes/phase3
