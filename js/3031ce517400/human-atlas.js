@@ -6,6 +6,7 @@ import { contactAge, traceDNA } from "./introgression.js";
 import { dnaTrace } from "./dna-trace.js";
 import { svg } from "./draw.js";
 import { skulls3D } from "./skulls.js";
+import { sexChromosomes } from "./sex-chromosomes.js";
 const names = { human: 'Homo sapiens', neandertal: 'Neandertals', denisovan: 'Denisovans' };
 const colour = { human: '#81e6ca', neandertal: '#ffbf69', denisovan: '#c9adff' };
 const split = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4031459/';
@@ -157,8 +158,8 @@ export function atlas(a, b, q, pairs) {
             link.href = '#/humans?' + next.toString();
         }
     }
-    const modes = ['Time', 'Fossils', 'Anatomy', 'Globe', 'Genes'];
-    const buttons = modes.map(mode => el('button', { type: 'button', onclick: () => { choose(mode); } }, mode));
+    const modes = ['Time', 'Fossils', 'Anatomy', 'Globe', 'Genes', 'XY'];
+    const buttons = modes.map(mode => el('button', { type: 'button', onclick: () => { choose(mode); } }, mode === 'XY' ? 'X and Y' : mode));
     function choose(mode, openTrace = false) {
         if (!openTrace)
             q.delete('trace');
@@ -169,7 +170,8 @@ export function atlas(a, b, q, pairs) {
                 : mode === 'Fossils' ? fossils(a, b, q, save)
                     : mode === 'Anatomy' ? anatomy(a, b, q, save)
                         : mode === 'Globe' ? migrations(a, b, q, save)
-                            : timeline(a, b, q, save));
+                            : mode === 'XY' ? sexChromosomes(a, b, q, save)
+                                : timeline(a, b, q, save));
         save();
     }
     tabs.append(...buttons);
