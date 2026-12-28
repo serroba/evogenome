@@ -11,8 +11,8 @@
 //!   gzip -dc human_g1k_v37.fasta.gz | evo reference OUTDIR   (one file of reference letters per chromosome)
 //!   gzip -dc A.vcf.gz | evo compact REFDIR OUTDIR            (a compact copy of one archaic genome)  > report.tsv
 //!   evo calls count A.calls --reference DIR [--window N]     (the same as `vcf count`, from a compact copy)
-//!   evo build calls [--force] [--jobs N] [--who Altai,Denisova]   (compact copies of every archaic genome, in
-//!                                                               $EVOGENOME_DATA_DIR; see build_calls.rs)
+//!   evo build calls [--force] [--jobs N] [--who Altai,Denisova] [--chroms 1,2,X]   (compact copies of every archaic
+//!                                                               genome, in $EVOGENOME_DATA_DIR; see build_calls.rs)
 //!   evo build three [--force] [--jobs N] [--chroms 1,2,X]        (the "Three kinds of human" chapter; build_three.rs)
 //!   evo build traits [--sites FILE]                            (a few letters linked to looks, read in everyone; build_traits.rs)
 //!   evo build reading [GENE]                                   (one gene's letters in each genome, for the browser
@@ -21,6 +21,7 @@
 //!   evo build letters [--force] [--jobs N]                     (two-bit copies of every genome's letters; letters.rs)
 //!   evo build synteny [AXT]                                    (chimpanzee chromosome per human stretch; build_synteny.rs)
 //!   evo build relatives [COUNTS_DIR]                           (genome-wide archaic numbers; build_relatives.rs)
+//!   evo build sex-chromosomes                                  (the X and the Y of individual people; build_sex_chromosomes.rs)
 //!   evo build structures ID... [--onto REF]                    (3D protein structures; build_structures.rs)
 //!   evo build matches [--force] [--min-length N]               (the "Compare two" chapter; build_matches.rs)
 //!   evo build archaic [WHO] [--genes FILE]                     (an archaic genome gene by gene; build_archaic.rs)
@@ -37,6 +38,7 @@ mod build_genome;
 mod build_matches;
 mod build_reading;
 mod build_relatives;
+mod build_sex_chromosomes;
 mod build_structures;
 mod build_synteny;
 mod build_three;
@@ -74,13 +76,14 @@ const USAGE: &str = "usage:
   evo compact REFDIR OUTDIR              (one archaic genome's VCF text on standard input)
   evo calls count A.calls --reference DIR [--window N]
   evo calls pair A.calls B.calls --reference DIR [--window N]
-  evo build calls [--force] [--jobs N] [--who Altai,Denisova]   (data in $EVOGENOME_DATA_DIR)
+  evo build calls [--force] [--jobs N] [--who Altai,Denisova] [--chroms 1,2,X]   (data in $EVOGENOME_DATA_DIR)
   evo build three [--force] [--jobs N] [--chroms 1,2,X]          (the chapter Three kinds of human)
   evo build traits [--sites FILE]        (eye, skin and hair colour letters and more, for Three kinds of human)
   evo build reading [GENE]               (one gene's letters in every genome, for the browser to read; TAS2R38 by default)
   evo build letters [--force] [--jobs N]                         (two-bit copies of every genome's letters)
   evo build synteny [AXT]                (UCSC's hg19.panTro6 net in $EVOGENOME_DATA_DIR, or the file named)
   evo build relatives [COUNTS_DIR]       (the archaic counts in $EVOGENOME_DATA_DIR, or the folder named)
+  evo build sex-chromosomes              (the X and the Y compared between individual people)
   evo build structures ID... [--onto REF]   (Protein Data Bank files in $EVOGENOME_DATA_DIR/raw/pdb)
   evo build matches [--force] [--min-length N]   (matched genes of every pair of organisms built)
   evo search-index [--rows N] [--postings N]   (the gene search files of the JSON rows on standard input)
@@ -148,6 +151,9 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
             }
             if let Some(w) = who {
                 o.who = w.split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+            }
+            if let Some(c) = chroms {
+                o.chroms = c.split(',').filter(|s| !s.is_empty()).map(String::from).collect();
             }
             build_calls::run(&o, &data_dir(), &mut out)
         }
@@ -223,6 +229,7 @@ fn run(mut args: Vec<String>, input: impl Read, out: impl Write) -> Result<(), S
             }
             archaic_letters::run(&o, &data_dir(), &mut out)
         }
+        ["build", "sex-chromosomes"] => build_sex_chromosomes::run(&data_dir(), &mut out),
         ["build", "relatives"] => build_relatives::run(None, &data_dir(), &mut out),
         ["build", "relatives", counts] => build_relatives::run(Some(Path::new(counts)), &data_dir(), &mut out),
         ["reference", dir] => calls::reference(input, Path::new(dir)),

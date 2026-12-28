@@ -76,3 +76,26 @@
 .evidence-fossil span { display: block; height: 14px; background: #659588; position: relative; overflow: hidden; border-radius: 8px; }
 .evidence-fossil i { position: absolute; top: 0; bottom: 0; background: #ffbf69; }
 .evidence-lab .atlas-night .evidence-lengths { color: #ffdb9d; font-weight: bold; margin-top: 12px; }
+
+/* X and Y: one button per person, then a bar per comparison. */
+.sex-view .atlas-night { padding: 16px clamp(10px, 3vw, 24px) 18px; align-content: start; }
+.sex-view .atlas-night > strong { padding-left: 0; margin-bottom: 6px; }
+.sex-view .human { --who: #81e6ca; }
+.sex-view .neandertal { --who: #ffbf69; }
+.sex-view .denisovan { --who: #c9adff; }
+.sex-group > span { display: block; color: var(--who); font-size: 14px; font-weight: 600; margin: 8px 0 4px; }
+.sex-group > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.sex-group button { display: flex; align-items: center; gap: 7px; padding: 7px 9px; font-size: 14px; background: #ffffff0c; border: 1px solid #ffffff50; color: white; }
+.sex-group button b { font: 700 12px var(--mono); color: var(--who); white-space: nowrap; }
+.sex-group button[aria-pressed=true] { background: var(--who); border-color: var(--who); color: #12221f; }
+.sex-group button[aria-pressed=true] b { color: inherit; }
+.sex-view .atlas-night button:focus-visible { outline-color: white; }
+.sex-view .orbit-tools { justify-content: flex-start; margin: 16px 0 4px; }
+.atlas-night .orbit-tools button[aria-pressed=true] { background: #faf8ed; color: #12221f; font-weight: 600; }
+.sex-rows > p { color: #cee2db; font-size: 14px; margin: 8px 0; }
+.sex-row { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; margin: 0 0 9px; font-size: 14px; }
+.sex-row strong { font: 700 15px var(--mono); }
+.sex-row i { grid-column: 1 / -1; height: 9px; border-radius: 3px; background: var(--who); }
+.sex-row small { grid-column: 1 / -1; color: #cee2db; font-size: 12px; }
+.sex-row.few i { background: repeating-linear-gradient(135deg, var(--who) 0 4px, transparent 4px 8px); }
+.sex-who { font-size: 14px; color: var(--muted); }

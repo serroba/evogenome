@@ -7,6 +7,7 @@ import { dnaTrace } from './dna-trace.ts';
 import { svg } from './draw.ts';
 
 import { skulls3D } from './skulls.ts';
+import { sexChromosomes } from './sex-chromosomes.ts';
 
 export type Human = 'human' | 'neandertal' | 'denisovan';
 const names = { human: 'Homo sapiens', neandertal: 'Neandertals', denisovan: 'Denisovans' };
@@ -183,8 +184,8 @@ export function atlas(a: Human, b: Human, q: URLSearchParams, pairs: HTMLElement
       link.href = '#/humans?' + next.toString();
     }
   }
-  const modes = ['Time', 'Fossils', 'Anatomy', 'Globe', 'Genes'];
-  const buttons = modes.map(mode => el('button', { type: 'button', onclick: () => { choose(mode); } }, mode));
+  const modes = ['Time', 'Fossils', 'Anatomy', 'Globe', 'Genes', 'XY'];
+  const buttons = modes.map(mode => el('button', { type: 'button', onclick: () => { choose(mode); } }, mode === 'XY' ? 'X and Y' : mode));
   function choose(mode: string, openTrace = false): void {
     if (!openTrace) q.delete('trace');
     q.set('view', mode.toLowerCase());
@@ -194,6 +195,7 @@ export function atlas(a: Human, b: Human, q: URLSearchParams, pairs: HTMLElement
       : mode === 'Fossils' ? fossils(a, b, q, save)
       : mode === 'Anatomy' ? anatomy(a, b, q, save)
       : mode === 'Globe' ? migrations(a,b,q,save)
+      : mode === 'XY' ? sexChromosomes(a, b, q, save)
       : timeline(a, b, q, save));
     save();
   }

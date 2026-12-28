@@ -156,3 +156,33 @@ export const readingSchema = obj({
   reference: str, gene: readingGeneSchema, genomes: arr(readingGenomeSchema), provenance: provenanceSchema,
 });
 export type Reading = Infer<typeof readingSchema>;
+
+// ----- the X and the Y of individual people, under sex-chromosomes.json (`evo build sex-chromosomes`,
+// rust/evo/src/build_sex_chromosomes.rs). The public site carries its own copy, web/sex-chromosomes.json, made from
+// sex-chromosomes.public.json: the same without the people whose data asks others to wait. -----
+/** Two people, or one and "living" people on average: letters readable in both, and how many differ. */
+export const sexPairSchema = obj({
+  a: str, b: str, compared: int, differ: num, per_1000: num,
+  /** the differences that damage to old DNA cannot imitate */
+  transversions: num,
+});
+export type SexPair = Infer<typeof sexPairSchema>;
+/** Newer letters that exactly two of the three share. */
+export const sexSharedSchema = obj({
+  neandertal: str, denisovan: str, compared: int, living_neandertal: num, living_denisovan: num, neandertal_denisovan: num,
+});
+export type SexShared = Infer<typeof sexSharedSchema>;
+export const sexChromosomeSchema = obj({
+  /** how many letters could be compared at most, and how many living men stand behind "living" on the Y */
+  targets: int, living_men: nullable(int),
+  read: record(obj({ letters: int, two_letters: optional(int) })),
+  pairs: arr(sexPairSchema), shared: arr(sexSharedSchema),
+});
+export type SexChromosome = Infer<typeof sexChromosomeSchema>;
+export const sexChromosomesSchema = obj({
+  built_utc: str, reference: str,
+  people: arr(obj({ id: str, group: str, sex: str })),
+  chromosomes: obj({ X: sexChromosomeSchema, Y: sexChromosomeSchema }),
+  provenance: provenanceSchema,
+});
+export type SexChromosomes = Infer<typeof sexChromosomesSchema>;

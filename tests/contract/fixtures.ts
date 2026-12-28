@@ -475,6 +475,45 @@ function archaicLetters(d: string): void {
 const ARCHAIC_LETTERS = (rel: string): boolean => ['', 'v0', 'v0/archaic', 'v0/compare'].includes(rel) || rel.startsWith('v0/archaic/letters') || rel.startsWith('v0/reading')
   || /^v0\/compare\/(human__(neandertal|denisovan)|neandertal__denisovan)\.json$/.test(rel);
 
+// ----- the X and the Y of individual people (evo build sex-chromosomes) -----
+
+/** Twelve letters of X just after the end it shares with the Y, and twelve of Y, for a few of the people compared. */
+function sexChromosomes(d: string): void {
+  const letters = 'ACGTACGTACGT', shared = 2_699_520;   // PAR1 on GRCh37, left out
+  const v0 = path.join(d, 'build', 'v0'), phase3 = path.join(d, 'raw', '1000genomes', 'phase3');
+  const data = path.join(d, 'raw', 'archaic-ychr', 'calls', 'data');
+  for (const folder of ['reference/GRCh37', 'three/chimp']) {
+    put(path.join(v0, folder, 'X.bin'), 'N'.repeat(shared) + letters);
+    put(path.join(v0, folder, 'Y.bin'), letters);
+  }
+  put(path.join(phase3, '20141020.strict_mask.whole_genome.bed'), `chrX\t${String(shared)}\t${String(shared + letters.length)}\n`);
+  writeVcf(path.join(phase3, 'ALL.chrX.phase3_tiny.genotypes.vcf.gz'), [`X\t${String(shared + 1)}\t.\tA\tT\t.\t.\tAC=1;AN=4\tGT\t0`]);
+  // changes: position (from 0) and the two letters there
+  const person = (who: string, changes: Record<number, string>): void => {
+    const body = Array.from(letters, (ref, i) => {
+      const two = changes[i] ?? ref + ref, alt = Array.from(two).find((l) => l !== ref) ?? '.';
+      return `X\t${String(shared + i + 1)}\t.\t${ref}\t${alt}\t.\t.\t.\tGT:GQ\t${Array.from(two, (l) => (l === ref ? '0' : '1')).join('/')}:50\n`;
+    }).join('');
+    execFileSync(EVO, ['compact', path.join(v0, 'reference', 'GRCh37'), path.join(v0, 'calls', who)], { input: body, stdio: ['pipe', 'ignore', 'pipe'] });
+  };
+  person('Altai', { 2: 'GT', 11: 'AA' });
+  person('Denisova', { 11: 'AA' });
+  person('Denisova25', { 5: 'TT' });
+  person('Ust_Ishim', { 0: 'TT' });
+  put(path.join(data, 'coord', 'capture_full.bed'), `Y\t0\t${String(letters.length)}\n`);
+  const man = (file: string, theirs: string): void => {
+    writeVcf(path.join(data, 'vcf', file), Array.from(letters, (ref, i) =>
+      `Y\t${String(i + 1)}\t.\t${ref}\t${theirs[i] === ref ? '.' : theirs[i] ?? '.'}\t.\t.\t.\tGT:DP\t${theirs[i] === ref ? '0' : '1'}:9`));
+  };
+  man('full_mez2.vcf.gz', 'TCGTACGTACGT');
+  man('full_den8.vcf.gz', 'ACGTACGTACCA');
+  man('full_ustishim.vcf.gz', 'TCGTACGTACGT');
+  man('full_S_One-1.vcf.gz', 'TCGTACGTACGT');
+  man('full_S_Two-1.vcf.gz', 'TAGTACGTACGT');
+  evo(d, 'build', 'sex-chromosomes');
+}
+const SEX_CHROMOSOMES = (rel: string): boolean => ['', 'v0'].includes(rel) || rel.startsWith('v0/sex-chromosomes');
+
 /** Runs `step` in a folder of its own and copies what it built into `out`. */
 export function inFolder(out: string, step: (d: string) => void, keep: (rel: string) => boolean = () => true): void {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'evo-fixture-'));
@@ -490,6 +529,7 @@ export function inFolder(out: string, step: (d: string) => void, keep: (rel: str
 export function buildFixtures(out: string): void {
   for (const step of [genome, archaicGenes, relatives, synteny, structures, matches, three, traits]) inFolder(out, step);
   inFolder(out, archaicLetters, ARCHAIC_LETTERS);
+  inFolder(out, sexChromosomes, SEX_CHROMOSOMES);
   evo(out, 'build', 'letters');
 }
 
