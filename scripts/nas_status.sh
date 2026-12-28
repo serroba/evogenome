@@ -41,6 +41,10 @@ report "Chimpanzee alignment and 1000 Genomes" fetch_relatives.sh fetch_relative
 d=raw/1000genomes/phase3
 [ -f "$d/files.tsv" ] && echo "  1000 Genomes: $(count "$d" '*genotypes.vcf.gz') of $(awk -F'\t' '$1 ~ /genotypes[.]vcf[.]gz$/' "$d/files.tsv" | wc -l | tr -d ' ') chromosome files complete, $(gb "$(bytes "$d")") on disk"
 
+for part in ust-ishim denisova25 vindija archive; do
+  report "X and Y chromosomes: $part" "fetch_sex_chromosomes.sh $part" "fetch_sex_$part.nas.log"
+done
+
 part=$(find raw -name '*.part' 2>/dev/null)
 if [ -n "$part" ]; then
   a=$(bytes "$part"); sleep 20; b=$(bytes "$part")

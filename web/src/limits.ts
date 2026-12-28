@@ -63,6 +63,7 @@ export const LIMITS: Readonly<Record<string, readonly string[]>> = {
     'The timeline illustrates gene flow. Spacing and the ends of branches are schematic, and the dates are approximate.',
     'The ten sites around PGR are our own selection from one published interval. They travel together, so they are not ten independent tests, and matching letters alone cannot establish ancestry or date an encounter.',
     'The portraits are imagined. Bone constrains a face; hair, lips and expression are artistic choices, and no portrait stands for a population.',
+    'The X and the Y are each one line of inheritance out of many. XX and XY here are read from DNA in bone. They say nothing about how a person lived, and rarer combinations exist.',
   ],
   denny: [
     'The cave, the landscape and the bones are illustrations, drawn at different scales.',

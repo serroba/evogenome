@@ -155,14 +155,14 @@ fn parse_people(line: &[u8]) -> Option<PeopleRow> {
     Some(PeopleRow { pos, living, snp: true })
 }
 
-struct People {
+pub(crate) struct People {
     input: Input<'static>,
     line: Vec<u8>,
     next: Option<PeopleRow>,
 }
 
 impl People {
-    fn open(path: &str) -> io::Result<People> {
+    pub(crate) fn open(path: &str) -> io::Result<People> {
         let mut p = People { input: Input::open(path)?, line: Vec::with_capacity(1 << 16), next: None };
         p.advance()?;
         Ok(p)
@@ -187,6 +187,23 @@ impl People {
             }
             self.advance()?;
         }
+        self.gather(p)
+    }
+
+    /// The next position with a row, and what living people carry there.
+    pub(crate) fn next_position(&mut self) -> io::Result<Option<(u64, Living)>> {
+        match self.next {
+            Some(r) => Ok(Some((r.pos, self.gather(r.pos)?))),
+            None => Ok(None),
+        }
+    }
+
+    pub(crate) fn finish(self) -> io::Result<()> {
+        self.input.finish()
+    }
+
+    /// Reads every row at `p`, where the next row is at `p` or after it.
+    fn gather(&mut self, p: u64) -> io::Result<Living> {
         let mut found = Living::Absent;
         while let Some(r) = self.next {
             if r.pos != p {
@@ -203,14 +220,14 @@ impl People {
 
 // ---------- the mask of reliable positions ----------
 
-struct Mask {
+pub(crate) struct Mask {
     spans: Vec<(u64, u64)>,
     i: usize,
 }
 
 impl Mask {
     /// The spans (0-based, end excluded) of one chromosome, from a BED file naming it "chr1" or "1".
-    fn load(path: &str, chrom: &[u8]) -> io::Result<Mask> {
+    pub(crate) fn load(path: &str, chrom: &[u8]) -> io::Result<Mask> {
         let mut input = Input::open(path)?;
         let (mut line, mut spans) = (Vec::new(), Vec::new());
         while input.line(&mut line)? {
@@ -227,6 +244,10 @@ impl Mask {
         input.finish()?;
         spans.sort_unstable();
         Ok(Mask { spans, i: 0 })
+    }
+
+    pub(crate) fn spans(&self) -> &[(u64, u64)] {
+        &self.spans
     }
 
     /// Whether 1-based position `p` is inside. Calls must come in increasing order of position.
@@ -405,7 +426,7 @@ pub fn run(files: &Files, size: u64, sites: Option<&Path>, out: &mut impl Write)
     }
     a.finish()?;
     b.finish()?;
-    people.input.finish()?;
+    people.finish()?;
 
     let chrom = String::from_utf8_lossy(&chrom);
     for (k, (c, t)) in counts.iter().zip(&totals).enumerate() {

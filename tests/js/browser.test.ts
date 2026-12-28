@@ -204,6 +204,44 @@ async function go(hash: string): Promise<void> {
 function take(): string[] { return problems.splice(0); }
 
 // ---------- input ----------
+test('who had an X and a Y: a phone visitor picks people and compares their X and their Y', async () => {
+  const click = async (selector: string, label: RegExp): Promise<void> => {
+    assert.equal(await page.run(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(selector)})].find((x) => ${String(label)}.test(x.textContent)); b?.click(); return Boolean(b); })()`), true, `no ${String(label)}`);
+  };
+  await page.send('Network.enable');
+  // The made-up genome store has a file of its own; without it the page shows the one the public site ships.
+  await page.send('Network.setBlockedURLs', { urls: ['*data/sex-chromosomes.json*'] });
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 1, mobile: true });
+  try {
+    await go('#/humans');
+    await click('.atlas-tabs button', /^X and Y$/);
+    await waitForElement('.sex-row');
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+    assert.ok(await shows(/His Y is closer to ours than to a Denisovan’s/));
+    assert.equal(await page.run('document.querySelectorAll(".sex-group button").length'), 10);
+    assert.doesNotMatch(String(await page.run('document.querySelector(".sex-view").textContent')), /Denisova 25/);
+    await click('.sex-group button', /^Altai/);
+    assert.ok(await shows(/She had no Y/));
+    assert.equal(await page.run('document.querySelectorAll(".sex-row").length'), 0);
+    await click('.sex-view .orbit-tools button', /X$/);
+    assert.ok(await shows(/Her X is closer to a Denisovan’s than to ours/));
+    assert.ok(await shows(/How we know she was a woman/));
+    assert.match(String(await page.run('location.hash')), /view=xy.*person=altai.*chr=X/);
+    assert.equal(await page.run('[...document.querySelectorAll(".sex-row i")].every((b) => b.getBoundingClientRect().width > 0)'), true);
+    assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+    await go('#/humans?view=xy&person=denisova8&chr=Y');
+    await waitForElement('.sex-row');
+    assert.match(String(await page.run('document.querySelector(".sex-group button[aria-pressed=true]").textContent')), /^Denisova 8/);
+    assert.deepEqual(take(), []);
+    await page.send('Network.setBlockedURLs', { urls: ['*sex-chromosomes.json*'] });
+    await go('#/humans?view=xy&person=altai');
+    assert.ok(await shows(/could not be loaded/));
+  } finally {
+    take();
+    await page.send('Network.setBlockedURLs', { urls: [] });
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
+});
 test('human family fits a phone and explains missing genome counts', async () => {
   await page.send('Network.enable');
   await page.send('Network.setBlockedURLs', { urls: ['*three/genome.json*'] });

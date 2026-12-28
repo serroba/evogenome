@@ -39,3 +39,7 @@ start fetch_cellgemma.sh fetch_cellgemma.nas.log ./scripts/fetch_cellgemma.sh
 # Arthropods: common house spider, honey bee, red fire ant, monarch butterfly (NCBI RefSeq, annotated).
 start fetch_ncbi_assembly.sh fetch_arthropods.nas.log ./scripts/fetch_ncbi_assembly.sh \
   GCF_016802725.1 GCF_003254395.2 GCF_018135715.1 GCF_982258835.1
+# X and Y of more ancient people, so both sexes are covered (17 GB): one job each, since each is slow on its own.
+for part in ust-ishim denisova25 vindija archive; do
+  start "fetch_sex_chromosomes.sh $part" "fetch_sex_$part.nas.log" ./scripts/fetch_sex_chromosomes.sh "$part"
+done

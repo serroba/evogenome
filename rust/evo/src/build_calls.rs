@@ -64,7 +64,11 @@ impl Paths {
     }
 
     fn vcf(&self, who: &str, chrom: &str) -> PathBuf {
-        self.data.join("raw/mpi-eva/VCF").join(who).join(format!("chr{chrom}_mq25_mapab100.vcf.gz"))
+        let name = match who {
+            "Denisova25" => format!("chr{chrom}.Den25.L35MQ25.B30.map35_100.vcf.gz"),
+            _ => format!("chr{chrom}_mq25_mapab100.vcf.gz"),
+        };
+        self.data.join("raw/mpi-eva/VCF").join(who).join(name)
     }
 
     fn copy(&self, who: &str, chrom: &str) -> PathBuf {

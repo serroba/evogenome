@@ -39,6 +39,7 @@ On evogenome.bio, you can turn off [site diagnostics](#site-diagnostics) in the 
 - **Which hormone came first?** at `#/hormones` asks whether oestrogen or testosterone is older. Six short steps compare the genes for their receptors in people, sharks, jawless fish and lancelets, then look at lab tests of the oldest ones. The similarities and the family tree come from [fourteen published proteins](web/hormone-sources.md) and are worked out by `evo family`.
 - Open `#/skulls` to turn two fossil casts together. Choose an answer to see the profiles and follow the highlighted detail. The three clues cover the brow, missing teeth and the bump at the back of the skull. A link such as `#/skulls?clue=2` opens a particular question. Devices without WebGL2 get still views of the same casts.
 - Open **Human family** at `#/humans`. Follow the gold arrow from Neandertals into Homo sapiens, then tap a column to inspect [ten sites around PGR on chromosome 11](web/introgression-sources.md). The timeline illustrates gene flow. The letters and sample counts come from the Altai genome and 1000 Genomes phase 3.
+- In **Human family → X and Y** (`#/humans?view=xy`), see which ancient people were women and which were men, then pick one and compare their X or Y with everybody else’s. [How the X and the Y were compared](web/sex-chromosome-sources.md).
 - Follow **Denny’s story** at `#/denny`. Spin the globe to Denisova Cave, explore three different finds and see how one girl's DNA connected two branches of the human family. The cave and bones are illustrations. Each step has a shareable URL.
 - Use **Chapters** for the full collection. The index below the stories also links to places saved on this device. The clock, genetic drift, skull comparison and cave story run entirely from the files in `web/` after compilation, without the external genome store.
 
@@ -125,6 +126,11 @@ the human reference to `build/v0/archaic/<who>/`.
 "Compare two" chapter can show them beside the human reference at the same positions. It reads the compact copies
 from `evo build calls`, moves them from hg19 with UCSC's chain file (`scripts/fetch_liftover.sh`), and writes
 `build/v0/archaic/letters/` and their matched genes in `build/v0/compare/` (about 160 MB, 8 minutes over a network share).
+`evo build sex-chromosomes` compares the X and the Y of individual ancient people. Its data comes from
+`scripts/fetch_sex_chromosomes.sh` (about 17 GB); run `evo build calls --who Vindija33.19,Ust_Ishim,Denisova25 --chroms X`
+before it. It writes two files. Only `build/v0/sex-chromosomes.public.json` may be copied to `web/sex-chromosomes.json`:
+it leaves out Denisova 25, whose producers ask others not to publish a genome-wide analysis before they do, and the
+sample names of living men.
 
 `evo build genome` turns each NCBI RefSeq assembly into the files the site reads: the organism's `meta.json`, its
 genes with one representative transcript each (MANE Select where NCBI tags one), the gene search index, and the
@@ -267,6 +273,7 @@ Genome and protein data sources
 - Hormone receptors: fourteen [UniProt](https://www.uniprot.org/) sequences (CC BY 4.0), [cut to their working part](web/hormone-sources.md)
 - Neandertal and Denisovan genomes: [Max Planck Institute for Evolutionary Anthropology](https://www.eva.mpg.de/genetics/genome-projects/)
   (Prüfer et al. 2014, 2017; Meyer et al. 2012)
+- Archaic Y chromosomes: [Petr et al. 2020](https://doi.org/10.1126/science.abb6460), and Ust’-Ishim: [Fu et al. 2014](https://doi.org/10.1038/nature13810)
 - Present-day genomes: [1000 Genomes Project](https://www.internationalgenome.org/) phase 3
 - Chimpanzee alignment: [UCSC Genome Browser](https://genome.ucsc.edu/) hg19 vs panTro6
 
