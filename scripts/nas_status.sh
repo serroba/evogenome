@@ -28,17 +28,24 @@ for who in Altai Denisova; do
 done
 [ -f raw/1000genomes/GRCh37/human_g1k_v37.fasta.gz ] && echo "  GRCh37 reference: complete" || echo "  GRCh37 reference: not yet"
 
-for study in "PRJEB78725 Ranis / Zlaty kun" "PRJEB73284 Thorin, Grotte Mandrin"; do
-  id=${study%% *}; d=raw/ena/$id
-  report "${study#* } (ENA $id)" "fetch_ena_study.sh $id" "fetch_ena_$id.nas.log"
+# files verified of an ENA study: "N of M files verified, X GB of Y GB on disk"
+ena_files() {
+  local d=raw/ena/$1
   if [ -s "$d/files.tsv" ] && [ -f "$d/manifest.tsv" ]; then
     echo "  $(($(wc -l < "$d/manifest.tsv") - 1)) of $(wc -l < "$d/files.tsv" | tr -d ' ') files verified, $(gb "$(bytes "$d")") of $(awk '{s+=$1} END{printf "%.0f", s/1e9}' "$d/files.tsv") GB on disk"
   else echo "  not started"; fi
-done
+}
 
-report "Ranis / Zlaty kun, the last seven runs (NCBI SRA)" fetch_sra_runs.sh fetch_sra_PRJEB78725.nas.log
+# Ranis / Zlatý kůň: ENA delivered all but its seven largest BAMs, which come from NCBI instead (fetch_sra_runs.sh),
+# so the ENA job is no longer started and only the NCBI job's state counts.
+report "Ranis / Zlaty kun (ENA PRJEB78725, last seven runs from NCBI SRA)" fetch_sra_runs.sh fetch_sra_PRJEB78725.nas.log
+d=raw/ena/PRJEB78725
+[ -f "$d/manifest.tsv" ] && echo "  from ENA: $(($(wc -l < "$d/manifest.tsv") - 1)) of $(wc -l < "$d/files.tsv" | tr -d ' ') files verified, $(gb "$(bytes "$d")") on disk (the 7 largest come from NCBI instead)"
 d=raw/sra
-[ -f "$d/manifest.tsv" ] && echo "  $(($(wc -l < "$d/manifest.tsv") - 1)) of 7 runs verified, $(gb "$(bytes "$d")") of 49 GB on disk"
+[ -f "$d/manifest.tsv" ] && echo "  from NCBI: $(($(wc -l < "$d/manifest.tsv") - 1)) of 7 runs verified, $(gb "$(bytes "$d")") of 49 GB on disk"
+
+report "Thorin, Grotte Mandrin (ENA PRJEB73284)" "fetch_ena_study.sh PRJEB73284" fetch_ena_PRJEB73284.nas.log
+ena_files PRJEB73284
 
 report "Chimpanzee alignment and 1000 Genomes" fetch_relatives.sh fetch_relatives.nas.log
 [ -f raw/ucsc/hg19.panTro6/hg19.panTro6.net.axt.gz ] && echo "  chimpanzee alignment: complete" || echo "  chimpanzee alignment: not yet"
