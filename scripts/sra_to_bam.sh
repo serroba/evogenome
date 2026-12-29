@@ -11,6 +11,10 @@
 # of the BAM the authors submitted. NCBI does not keep the original read names, so reads are named by number.
 # The BAM is not byte-identical to ENA's copy, so ENA's .bai files do not fit it; it gets its own index.
 #
+# The .sra files do not hold the human reference: sam-dump fetches each reference sequence from NCBI as it goes, so it
+# needs the internet as well as the NAS. One such fetch once failed partway through a run, so a failed run is tried
+# again, up to three times.
+#
 # Each BAM is checked before it is kept: samtools must read it to the end, and it must hold exactly as many aligned
 # reads as NCBI records for the run. Safe to re-run: checked BAMs are skipped, anything half-written starts over.
 # A run takes about an hour per 300 million reads; -j runs that many at once (default 3).
@@ -55,12 +59,25 @@ convert() {
   echo "   ok $run: $mapped aligned, $unmapped unaligned, $(awk -v b="$(wc -c < "$bam")" 'BEGIN{printf "%.1f GB", b/1e9}')"
 }
 
-# Run up to JOBS conversions at once; the exit status counts the runs that failed.
-failures=0; pids=()
+attempts() {
+  local try
+  for try in 1 2 3; do
+    convert "$1" && return 0
+    [ "$try" -lt 3 ] && { echo "   .. $1: trying again in a minute (attempt $((try + 1)) of 3)"; sleep 60; }
+  done
+  return 1
+}
+
+# Run up to JOBS conversions at once. Success is read from each run's bam.ok afterwards, not from wait: bash forgets a
+# background job's exit status once `jobs` has reported it finished.
 for run in "$@"; do
   while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 5; done
-  convert "$run" & pids+=("$!")
+  attempts "$run" &
 done
-for pid in "${pids[@]}"; do wait "$pid" || failures=$((failures+1)); done
+wait
+failures=0
+for run in "$@"; do
+  [ -f "$DEST/$run/bam.ok" ] || { echo "!! $run: not converted" >&2; failures=$((failures+1)); }
+done
 echo "done, failures: $failures"
 exit "$failures"
