@@ -9,4 +9,4 @@ publish = false
 # Few dependencies, each pinned and each earning its place (see the README's Languages section). Compressed input
 # is decompressed by piping through `gzip -dc`; gzip, Zarr, MD5 and SHA-256 are written here from their specs.
 [dependencies]
-serde_json = "=1.0.154" # reading the JSON other steps write
+serde_json = "=1.0.157" # reading the JSON other steps write
